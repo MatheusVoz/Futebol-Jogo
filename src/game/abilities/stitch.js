@@ -988,7 +988,7 @@ registerLevel({
     put(58, 11, 'a');                         // inimigo para laçar
     fill(60, 8, 62, 8, '=');                  // escorregador íngreme (grupo d)
     put(61, 7, '@'); put(64, 11, '@');
-    fill(72, 12, 81, 15, '.');                // abismo sob um teto: GANCHO DE FIO
+    fill(72, 12, 79, 15, '.');                // abismo sob um teto: GANCHO DE FIO
     fill(70, 4, 84, 5, '#');
     put(86, 11, 'a');
     put(90, 11, 'E');

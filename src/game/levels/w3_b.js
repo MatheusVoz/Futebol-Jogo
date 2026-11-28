@@ -179,7 +179,7 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.fill(96, 8, 101, 8, '^'); m.fill(102, 7, 102, 8, '%'); m.fill(103, 8, 108, 8, '^');
   clk(m, 97, 6, 2, 1, 2.4); clk(m, 105, 6, 2, 0, 2.4); m.line(97, 107, 4, 'o', 2);
   m.put(80, 8, 'd');
-  m.put(70, 4, 'v', { trigger: 'below' });
+  m.put(70, 8, 'a');
   m.put(60, 8, 'a'); m.put(50, 8, 'b');
   // segredo T4 (★3): rachadura no terraço
   m.put(36, 9, 'H'); m.put(37, 9, 'H');
