@@ -1,10 +1,13 @@
 // =============================================================================
 // abilities/unstitch.js — DESCOSTURAR A REALIDADE
 //
-// Habilidade 'unstitch' (custo 25, recarga 1.0 s): pulso de ~4 tiles (deslocado para a
+// Habilidade 'unstitch' (custo 25, recarga 1.2 s): pulso de ~4 tiles (deslocado para a
 // frente do Tico). Para cada entidade no raio:
 //   - hidden === true && reveal()  → reveal()   (ilhós escondidos, baús secretos...)
 //   - unstitch(player) → bool      → efeito     (inimigos armored, paredes, armadilhas...)
+// + TESOURADA EM ÁREA: explosão circular de tesouras (raio 60 px ao redor do Tico) que
+//   também descostura o que estiver nela e fere TODOS os inimigos no raio
+//   (2 × poder, depois de tirar a armadura). Tesouras girando, fios cortados voando, tremor.
 // Entidades deste módulo:
 //   seam_wall    'S'  parede de tecido costurada (sólida, autotile com vizinhas do mesmo
 //                     props.group). Descosturada: o bloco CONECTADO inteiro se desfaz em onda,
@@ -22,14 +25,17 @@ import { Entity } from '../../engine/entity.js';
 import { TILE, rand } from '../../engine/util.js';
 import { defineImage, drawImage, getImage } from '../../engine/sprites.js';
 import { getParticlePreset } from '../../engine/particles.js';
-import { audio } from '../../engine/audio.js';
+import { audio, registerSfx } from '../../engine/audio.js';
 import { registerAbility, registerEntity, registerLevel } from '../registry.js';
 import { getStats } from '../stats.js';
 import { buildTestMap } from './stitch.js';
 import * as VFX from '../art/vfx.js';
+import { Enemy, EnemyProjectile } from '../enemies/base.js';
 
 // ----------------------------------------------------------------- ajustes
-const COST = 25, COOLDOWN = 1.0;
+const COST = 25, COOLDOWN = 1.2;
+const BURST_R = 60;            // raio da tesourada em área (px, ao redor do Tico)
+const BURST_DMG = 2;           // dano da tesourada (× poder × mods.damage)
 const RADIUS = 4 * TILE + 8;   // raio do pulso (px)
 const FORWARD = 14;            // deslocamento do centro para a frente
 const WARN = 1.2;              // aviso antes de recosturar (s)
@@ -461,22 +467,125 @@ class UnstitchFx extends Entity {
 }
 
 // ============================================================================
+// Tesourada em área: tesouras girando + cortes em arco + anel
+// ============================================================================
+const SILVER = ['#ffffff', '#e8eef8', '#b8c2d4', '#7a8698'];
+registerSfx('scissor_snip', [
+  { wave: 'noise', freq: 5000, dur: 0.05, vol: 0.35, filter: { type: 'highpass', freq: 3500 } },
+  { wave: 'noise', freq: 5000, dur: 0.05, vol: 0.32, delay: 0.07, filter: { type: 'highpass', freq: 4200 } },
+  { wave: 'fm', freq: 1800, freqEnd: 2400, ratio: 3.1, index: 2, dur: 0.18, vol: 0.12, delay: 0.07 },
+  { wave: 'sawtooth', freq: 260, freqEnd: 90, dur: 0.22, vol: 0.12, filter: { type: 'lowpass', freq: 1400 } },
+]);
+/** Linha de pixels (passo de 1 px). */
+function pxLine(ctx, x0, y0, x1, y1, color) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  ctx.fillStyle = color;
+  for (let i = 0; i <= n; i++) ctx.fillRect(Rn(x0 + (x1 - x0) * i / n), Rn(y0 + (y1 - y0) * i / n), 1, 1);
+}
+/** Tesoura em (x,y) apontando para `a`, com abertura `open` (rad). */
+function drawScissor(ctx, x, y, a, open, alpha) {
+  ctx.globalAlpha = alpha;
+  for (const s of [-1, 1]) {
+    const b = a + s * open;
+    const tx = x + Math.cos(b) * 9, ty = y + Math.sin(b) * 9;
+    pxLine(ctx, x + 1, y + 1, tx + 1, ty + 1, '#2a1838');            // sombra
+    pxLine(ctx, x, y, tx, ty, s < 0 ? SILVER[1] : SILVER[2]);        // lâmina
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(Rn(tx), Rn(ty), 1, 1);   // ponta brilhando
+    // cabo (argola lilás) do lado oposto
+    const hb = a + Math.PI - s * open * 1.4;
+    const hx = x + Math.cos(hb) * 5, hy = y + Math.sin(hb) * 5;
+    ctx.fillStyle = '#2a1838'; ctx.fillRect(Rn(hx) - 2, Rn(hy) - 2, 5, 5);
+    ctx.fillStyle = LILAC; ctx.fillRect(Rn(hx) - 1, Rn(hy) - 2, 3, 5); ctx.fillRect(Rn(hx) - 2, Rn(hy) - 1, 5, 3);
+    ctx.fillStyle = '#2a1838'; ctx.fillRect(Rn(hx), Rn(hy), 1, 1);
+  }
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(Rn(x), Rn(y), 1, 1);       // parafuso
+  ctx.globalAlpha = 1;
+}
+class ScissorBurstFx extends Entity {
+  constructor(level, owner, hits) {
+    super(level, owner.cx - BURST_R, owner.cy - BURST_R, {});
+    this.owner = owner; this.hits = hits;
+    this.w = this.h = BURST_R * 2;
+    this.alwaysDraw = true; this.alwaysUpdate = true; this.z = 57;
+    this.dir = owner.facing || 1;
+    this.slashes = Array.from({ length: 7 }, (_, i) => ({ a: rand(0, Math.PI * 2), r: rand(0.55, 1) * BURST_R, at: 0.04 + i * 0.045 }));
+  }
+  update(dt) {
+    this.t += dt;
+    const o = this.owner;
+    this.x = o.cx - BURST_R; this.y = o.cy - BURST_R;
+    if (this.t > 0.5) this.remove();
+  }
+  draw(ctx) {
+    const o = this.owner, cx = o.cx, cy = o.cy - 2, t = this.t;
+    const k = Math.min(1, t / 0.28), e = 1 - Math.pow(1 - k, 3), fade = t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.2);
+    const R = BURST_R * e;
+    const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+    // disco lilás translúcido + anel pontilhado do alcance
+    ctx.globalCompositeOperation = 'lighter';
+    VFX.drawGlow(ctx, cx, cy, Math.max(4, R * 0.6), LILAC, 0.35 * fade);
+    ctx.globalAlpha = 0.9 * fade;
+    const N = Math.max(16, Rn(R * 2.2));
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + t * 3 * this.dir;
+      ctx.fillStyle = i % 4 === 0 ? '#ffffff' : (i % 4 === 2 ? '#ffd23f' : LILAC);
+      if (i % 2 === 0 || t < 0.2) ctx.fillRect(Rn(cx + Math.cos(a) * R), Rn(cy + Math.sin(a) * R), 1, 1);
+    }
+    // cortes em arco (meia-lua branca) aparecendo em sequência
+    for (const sl of this.slashes) {
+      const lt = t - sl.at;
+      if (lt < 0 || lt > 0.12) continue;
+      const kk = lt / 0.12;
+      ctx.globalAlpha = (1 - kk) * fade;
+      for (let j = -6; j <= 6; j++) {
+        const a = sl.a + j * 0.09, rr = sl.r * (0.92 + kk * 0.1) - Math.abs(j) * 0.25;
+        ctx.fillStyle = Math.abs(j) < 3 ? '#ffffff' : LILAC;
+        ctx.fillRect(Rn(cx + Math.cos(a) * rr), Rn(cy + Math.sin(a) * rr), Math.abs(j) < 4 ? 2 : 1, 1);
+      }
+    }
+    ctx.globalCompositeOperation = op;
+    // 4 tesouras orbitando e cortando (abre/fecha)
+    const spin = t * 13 * this.dir;
+    for (let i = 0; i < 4; i++) {
+      const a = spin + i * Math.PI / 2;
+      const rr = Math.max(6, R * 0.82);
+      const sx = cx + Math.cos(a) * rr, sy = cy + Math.sin(a) * rr;
+      const open = 0.12 + 0.38 * Math.abs(Math.sin(t * 34 + i));
+      drawScissor(ctx, sx, sy, a + Math.PI / 2 * this.dir, open, fade);
+    }
+    ctx.globalAlpha = pa;
+    // fios até os inimigos cortados
+    for (const h of this.hits) {
+      const a = 1 - t / 0.3;
+      if (a <= 0) break;
+      VFX.drawThreadLine(ctx, cx, cy, h.cx, h.cy, t, LILAC, { alpha: a, glow: 1.2, stitches: false, sag: 3 * a });
+    }
+  }
+}
+/** Distância do ponto ao retângulo da entidade. */
+function rdist(e, x, y) {
+  const dx = Math.max(e.x - x, 0, x - (e.x + e.w)), dy = Math.max(e.y - y, 0, y - (e.y + e.h));
+  return Math.hypot(dx, dy);
+}
+
+// ============================================================================
 // HABILIDADE
 // ============================================================================
 registerAbility('unstitch', {
   name: 'Descosturar a Realidade', icon: 'icon_ab_unstitch', cost: COST, cooldown: COOLDOWN, color: LILAC,
-  desc: 'Solta as costuras próximas: abre paredes costuradas, rasga barreiras, desarma armadilhas, tira armaduras e revela o que está escondido.',
+  desc: 'Tesourada em área: tesouras giram ao seu redor e ferem TODOS os inimigos perto. Também solta costuras: abre paredes costuradas, rasga barreiras, desarma armadilhas, tira armaduras e revela segredos.',
   onPress(p, level) {
     if (!p.spendEnergy(COST)) return;
     p.setCooldown('unstitch', COOLDOWN);
     p.castT = 0.4;
     audio.sfx('unstitch_cast');
+    audio.sfx('scissor_snip');
     const ox = p.cx + p.facing * FORWARD, oy = p.cy - 2;
+    const bx = p.cx, by = p.cy - 2;
     const hits = [];
     for (const e of [...level.entities]) {
       if (e.dead || e === p) continue;
-      const dx = Math.max(e.x - ox, 0, ox - (e.x + e.w)), dy = Math.max(e.y - oy, 0, oy - (e.y + e.h));
-      if (Math.hypot(dx, dy) > RADIUS) continue;
+      if (rdist(e, ox, oy) > RADIUS && rdist(e, bx, by) > BURST_R) continue;
       let ok = false;
       try {
         if (e.hidden === true && typeof e.reveal === 'function') ok = !!e.reveal(p);
@@ -484,11 +593,33 @@ registerAbility('unstitch', {
       } catch (err) { console.error('[unstitch]', err); }
       if (ok) hits.push(e);
     }
+    // ---- tesourada em área: fere todos os inimigos no raio
+    const cut = [];
+    const dmg = BURST_DMG * (p.stats?.power || 1) * (p.mods?.damage || 1);
+    for (const e of [...level.entities]) {
+      if (e.dead || e === p || e.dying || !e.hittable || e instanceof EnemyProjectile) continue;
+      if (!(e.enemy || e.boss || e instanceof Enemy)) continue;
+      if (rdist(e, bx, by) > BURST_R) continue;
+      let res = false;
+      try { res = e.onHit ? e.onHit(dmg, p, { kind: 'unstitch' }) : e.hurt(dmg, p, { knockback: 140 }); } catch (err) { console.error('[unstitch burst]', err); }
+      if (res !== false) {
+        cut.push(e);
+        emit(level, 'hit', e.cx, e.cy, 5);
+        emit(level, 'thread', e.cx, e.cy, 6, { colors: [LILAC, '#ffffff', '#ffd23f'] });
+        emit(level, 'fabric', e.cx, e.cy, 3);
+      }
+    }
+    if (cut.length) {
+      p.unravelMeter = Math.min(1, (p.unravelMeter || 0) + 0.025 * cut.length);
+      audio.sfx('hit', { randomPitch: 0.1 });
+      level.hitstop?.(0.06);
+    }
+    level.add(new ScissorBurstFx(level, p, cut.slice(0, 8)));
     const paw = { x: p.cx + p.facing * 6, y: p.cy + 2 };
     level.add(new UnstitchFx(level, paw.x, paw.y, hits.slice(0, 8), RADIUS, p.facing));
-    emit(level, 'unravel_fiber', paw.x, paw.y, 8);
-    emit(level, 'thread', paw.x, paw.y, 10, { colors: [LILAC, '#ffffff', '#ffd23f'], speed: [40, 110] });
-    if (hits.length) level.shake?.(0.12);
+    emit(level, 'unravel_fiber', bx, by, 10);
+    emit(level, 'thread', bx, by, 18, { colors: [LILAC, '#ffffff', '#ffd23f'], speed: [70, 160] });
+    level.shake?.(cut.length || hits.length ? 0.28 : 0.18);
     level.events?.emit('unstitch', p, hits);
   },
 });
