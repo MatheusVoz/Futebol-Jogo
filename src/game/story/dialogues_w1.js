@@ -101,13 +101,13 @@ registerDialogues({
     { who: 'tico', expr: 'scared', text: 'Eu já sou de pelúcia. Não preciso de mais furinhos, obrigado.' },
   ],
   w1_sign_run: placa('Segure CORRER (ou continue andando) para disparar. Correndo, o pulo vai mais longe!'),
-  w1_sign_attack: placa('ATACAR: chicote de fio! Aperte 3 vezes para um combo e quebre esses blocos.'),
+  w1_sign_attack: placa('ATACAR: soco de luvinha! Aperte 3 vezes para um combo e quebre os blocos dentro da toca.'),
   w1_sign_downstrike: [
     ...placa('O chão aqui soa oco... No ar, segure BAIXO e aperte ATACAR para golpear para baixo.'),
     { who: 'tico', expr: 'confused', text: 'Oco? Chão oco esconde coisa. Todo mundo sabe disso.' },
   ],
   w1_sign_dash: placa('DASH: um impulso rápido! Funciona no ar também (uma vez por pulo).'),
-  w1_sign_stomp: placa('Besourinhos de retalho! Pule na cabeça deles ou use o chicote.'),
+  w1_sign_stomp: placa('Besourinhos de retalho! Pule na cabeça deles ou dê um soco.'),
 
   // ------------------------------------------------------- placas — w1_2
   w1_sign_stitch: placa(
@@ -128,8 +128,8 @@ registerDialogues({
     ...placa('Trilha dos Brinquedos Quebrados. Aqui descansam carrinhos sem rodas e piões sem ponta.'),
     { who: 'tico', expr: 'sad', text: 'Será que os donos deles sentem saudade? ...Será que a Lia sente a minha?' },
   ],
-  w1_sign_boom: placa('Cogumelos-bomba! Incham quando você chega perto. Estoure com o chicote antes do BUM.'),
-  w1_sign_birds: placa('Pássaros de papel mergulham em quem passa embaixo. Corra, ou chicoteie para cima!'),
+  w1_sign_boom: placa('Cogumelos-bomba! Incham quando você chega perto. Estoure com um soco antes do BUM.'),
+  w1_sign_birds: placa('Pássaros de papel mergulham em quem passa embaixo. Corra, ou soque para cima (↑ + ATACAR)!'),
   w1_sign_climb: placa(
     'Ravina dos Blocos. Plataformas que tremem, caem! O elevador de carretel é mais calmo.',
     'Os blocos caídos voltam depois de um tempinho. Paciência é uma virtude (de pelúcia).',
@@ -155,7 +155,7 @@ registerDialogues({
   // ------------------------------------------------------- placas — w1_5
   w1_sign_fog: placa('Névoa do Coelho. Volte enquanto pode. (Alguém riscou embaixo: "NÃO VOLTE. AJUDE ELE.")'),
   w1_sign_faceless1: [
-    ...placa('Um ursinho pendurado num galho. No lugar do rosto, só pano liso.'),
+    ...placa('Um ursinho pendurado no galho logo ali. No lugar do rosto, só pano liso.'),
     { who: 'tico', expr: 'scared', text: 'Ele... não tem rosto. Quem faria isso com um brinquedo?' },
   ],
   w1_sign_faceless2: placa('Bonecas sem rosto balançam sem vento. Uma ainda segura um bilhete: "Davi".'),

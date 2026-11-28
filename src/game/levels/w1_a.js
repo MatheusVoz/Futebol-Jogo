@@ -164,7 +164,6 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.fill(114, 14, 121, 16, '#'); m.fill(114, 17, 121, 18, ':'); // morrinho com túnel (fundo escuro = toca)
   m.put(117, 17, 'B'); m.put(117, 18, 'B');                   // porta de blocos quebráveis
   m.put(115, 18, 'o'); m.put(116, 18, 'o'); m.put(119, 18, 'o'); m.put(120, 18, 'o');
-  m.line(115, 120, 13, 'o', 2);                               // telhado do forte (pela copa)
   m.put(124, 18, 'c', { contents: 'buttons:5' });
   m.sign(126, 18, 'w1_sign_downstrike');
   hideRoom(m, 126, 20, 134, 21);                              // câmara escondida (sob o chão)

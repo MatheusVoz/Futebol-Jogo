@@ -51,7 +51,7 @@ import { grid, hideRoom, spikePit } from './w1_a.js';
   m.put(99, 24, 'X'); m.line(101, 104, 24); m.put(105, 24, 'h');
   m.sign(103, 21, 'w1_sign_faceless2');
   m.line(105, 109, 20, 'o', 2);
-  m.plat(106, 109, 17); m.put(108, 9, 'g');
+  m.plat(106, 109, 18); m.put(107, 17, 'e'); m.put(108, 9, 'g');   // galho baixo da árvore das bonecas
   m.put(112, 21, 'f');
   m.fill(118, 20, 119, 21, '%');                                // tora: o ursinho bate e fica tonto
   // --- C: árvore com ilhó alto que abre o portão sob o morro -------------------
@@ -100,6 +100,9 @@ import { grid, hideRoom, spikePit } from './w1_a.js';
     music: 'w1_level', tileset: 'w1', background: 'w1', timeOfDay: 'night', parTime: 230,
     darkness: 0.22, ambient: 'w1_spores', oxygen: false,
     decor: [
+      { t: 'tree', x: 32, base: 22, top: 12 }, { t: 'faceless', kind: 'hang', x: 30.6, y: 15.2 },
+      { t: 'tree', x: 111, base: 22, top: 11 }, { t: 'faceless', kind: 'dolls', x: 112.5, y: 15.5 },
+      { t: 'faceless', kind: 'crowd', x: 259.5, y: 22, n: 6 },
       { t: 'tree', x: 128, base: 22, top: 9 }, { t: 'tree', x: 140.5, base: 22, top: 8 },
       { t: 'tree', x: 207, base: 22, top: 9, dead: true }, { t: 'tree', x: 230.5, base: 22, top: 11, dead: true, canopy: false, w: 22 },
     ],

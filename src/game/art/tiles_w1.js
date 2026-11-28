@@ -807,6 +807,28 @@ function paintFlowerPatch(pc, x, yb, seed) {
   for (let i = 0; i < n; i++) paintFlower(pc, x + i * 3 + r.int(-1, 1), yb, seed + i * 977);
 }
 
+
+/** Brinquedo SEM ROSTO (história da w1_5): ursinho/boneca de pano liso. Fundo, sem colisão.
+ *  kind: 'bear' | 'doll'; pendurado (hang) mostra o fio até o galho. */
+function paintFaceless(pc, x, y, kind, tod, hangLen = 0, flip = false) {
+  const night = tod === 'night';
+  const C = kind === 'doll'
+    ? [night ? '#6a5a6a' : '#c8a0a8', night ? '#4a3e4c' : '#9a7480', night ? '#8a7a8a' : '#e8c8c8']
+    : [night ? '#6a5040' : '#a07450', night ? '#4a3628' : '#74523a', night ? '#8a6a52' : '#c49468'];
+  if (hangLen) for (let k = 0; k < hangLen; k++) pc.px(x, y - k - 6, ((k >> 1) & 1) ? '#d4b27a' : '#8a6a44');
+  const s = flip ? -1 : 1;
+  if (kind === 'doll') {
+    pc.rect(x - 3, y - 1, 7, 8, OUT); pc.rect(x - 2, y, 5, 6, C[1]); pc.vline(x - 2, y, 6, C[0]);   // vestidinho
+    pc.circle(x, y - 3, 3.4, OUT); pc.circle(x, y - 3, 2.6, C[2]);                                   // cabeça lisa
+    pc.hline(x - 3, y - 6, 7, '#5a3a2a'); pc.px(x - 3, y - 5, '#5a3a2a'); pc.px(x + 3, y - 5, '#5a3a2a'); // cabelo de lã
+    pc.vline(x - 1, y + 6, 2, OUT); pc.vline(x + 1, y + 6, 2, OUT);
+  } else {
+    pc.circle(x - 3, y - 6, 1.8, OUT); pc.circle(x + 3, y - 6, 1.8, OUT); pc.px(x - 3, y - 6, C[1]); pc.px(x + 3, y - 6, C[1]);
+    pc.ellipse(x, y + 3, 4.2, 4, OUT); pc.ellipse(x, y + 3, 3.4, 3.2, C[1]); pc.px(x - 2, y + 1, C[0]);
+    pc.circle(x, y - 2, 3.8, OUT); pc.circle(x, y - 2, 3, C[0]); pc.px(x - 1 * s, y - 4, C[2]);      // cabeça lisa
+    pc.px(x + 2 * s, y + 3, '#d4b27a'); pc.px(x + 2 * s, y + 4, '#d4b27a');                           // costura solta
+  }
+}
 /** Árvore grande da fase (dados `decor` da fase): tronco de feltro, copa de pompom e
  *  galhos que seguram as tábuas próximas. Pintada no fundo (atrás dos tiles). */
 function treePainter(d, runs, tod) {
@@ -946,6 +968,22 @@ function decorate(map, rng, data) {
   }
   const trees = (data?.decor || []).filter((d) => d.t === 'tree');
   const treeDecor = trees.map((d) => treePainter(d, runs, tod));
+  // brinquedos sem rosto citados pelas placas (fundo, sem colisão)
+  for (const d of (data?.decor || []).filter((q) => q.t === 'faceless')) {
+    const fx = Math.round(d.x * 16), fy = Math.round(d.y * 16);
+    if (d.kind === 'crowd') {
+      const n = d.n || 5;
+      treeDecor.push({ x: fx - 8, y: fy - 20, w: n * 13 + 16, h: 24, layer: 'back', paint: (pc) => {
+        for (let i = 0; i < n; i++) paintFaceless(pc, fx + i * 13, fy - 7 - (i % 2), i % 3 === 1 ? 'doll' : 'bear', tod, 0, false);
+      } });
+    } else if (d.kind === 'dolls') {
+      treeDecor.push({ x: fx - 20, y: fy - 40, w: 44, h: 52, layer: 'back', paint: (pc) => {
+        paintFaceless(pc, fx - 12, fy, 'doll', tod, 18); paintFaceless(pc, fx + 2, fy + 6, 'doll', tod, 24); paintFaceless(pc, fx + 14, fy - 2, 'bear', tod, 16);
+      } });
+    } else {
+      treeDecor.push({ x: fx - 10, y: fy - 34, w: 22, h: 46, layer: 'back', paint: (pc) => paintFaceless(pc, fx, fy, 'bear', tod, 26) });
+    }
+  }
   const solidL = (t) => t === T.SOLID || t === T.ALT || t === T.FAKE;
   for (const run of runs) {
     const { x0, x1, ty } = run;

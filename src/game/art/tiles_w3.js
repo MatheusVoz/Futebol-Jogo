@@ -1178,7 +1178,7 @@ function decorate(map, rng, data) {
           // varal de bandeirinhas até o poste anterior (mesma rua, sem obstáculo no meio)
           if (lampRow.ty === ty && tx - lampRow.tx >= 4 && tx - lampRow.tx <= 11) {
             let ok = true;
-            for (let k = lampRow.tx; k <= tx && ok; k++) { if (!solidLike(map.get(k, ty))) ok = false; for (let j = 1; j <= 4; j++) if (!emptyish(k, ty - j) || 'GuSBYDn'.includes(chAt(k, ty - j))) ok = false; }
+            for (let k = lampRow.tx - 2; k <= tx + 2 && ok; k++) { if (!solidLike(map.get(k, ty))) ok = false; for (let j = 1; j <= 4; j++) if (!emptyish(k, ty - j) || 'GuSBYDn'.includes(chAt(k, ty - j))) ok = false; }
             if (ok) { const ax = lampRow.tx * 16 + 8, bx = x + 6, by = y + 5; add({ x: ax - 2, y: by - 2, w: bx - ax + 4, h: 24, layer: 'mid', anim: buntingAnim(ax, by, bx, by, seed) }); }
           }
           lampRow = { tx, ty };

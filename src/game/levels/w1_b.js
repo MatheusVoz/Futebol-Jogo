@@ -64,18 +64,18 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   m.put(172, 11, 'W', { width: 2 }); m.put(173, 9, 'o');
   m.put(176, 10, 'W', { width: 2 }); m.put(176, 8, 'o');
   m.put(180, 10, 'W', { width: 2 }); m.put(181, 8, 'o');
-  // escadaria de blocos (volta de quem cai; degraus de 3)
-  m.fill(178, 19, 179, 21, '%'); m.fill(180, 16, 181, 21, '%');
-  m.fill(182, 13, 183, 21, '%'); m.fill(184, 10, 185, 21, '%');
+  // terraços de terra encostados no penhasco (volta de quem cai; degraus de 3)
+  m.fill(178, 19, 179, 21, '#'); m.fill(180, 16, 181, 21, '#');
+  m.fill(182, 13, 183, 21, '#'); m.fill(184, 10, 187, 21, '#');
   m.put(179, 18, 'o'); m.put(181, 15, 'o'); m.put(183, 12, 'o');
+  // sala secreta 1 dentro dos terraços (parede falsa no pé do primeiro degrau)
+  m.fill(178, 20, 179, 21, 'H'); hideRoom(m, 180, 20, 187, 21);
+  m.put(181, 21, 'X'); m.line(182, 184, 21); m.put(185, 21, 'r'); m.put(186, 21, 'h');
   // casa na árvore à esquerda (★2): elevador → plataforma que cai → tábuas
   m.put(155, 10, 'W', { width: 2 });
   m.plat(148, 153, 9); m.put(149, 8, '*'); m.line(150, 152, 8);
   // penhasco + trilha alta
   m.ground(188, 229, 9);
-  // sala secreta 1 na base do penhasco (parede falsa)
-  m.fill(188, 20, 188, 21, 'H'); hideRoom(m, 189, 18, 195, 21);
-  m.put(190, 21, 'X'); m.line(191, 193, 19); m.put(194, 21, 'r'); m.put(195, 21, 'h');
   // --- E: trilha alta, chão falso (segredo 2 / ★3) e descida -------------------
   m.put(192, 8, 'o'); m.put(194, 8, 'o');
   m.put(199, 3, 'g');

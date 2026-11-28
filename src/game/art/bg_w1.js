@@ -200,9 +200,11 @@ function birds(speed) {
 }
 
 // ------------------------------------------------------------------ camadas
-const GLYPH_A = ['.###.', '#...#', '#####', '#...#', '#...#'];
-const GLYPH_B = ['####.', '#...#', '####.', '#...#', '####.'];
-const GLYPH_C = ['.####', '#....', '#....', '#....', '.####'];
+// símbolos dos blocos de fundo: formas (coração, estrela, lua) em vez de letras —
+// um "A" escuro no chão parecia um botão de "aperte A" interativo
+const GLYPH_A = ['.#.#.', '#####', '#####', '.###.', '..#..'];
+const GLYPH_B = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
+const GLYPH_C = ['.###.', '##...', '#....', '##...', '.###.'];
 
 const layers = [
   // 1) colinas distantes + castelo de brinquedo abandonado
@@ -331,8 +333,10 @@ const layers = [
         // fio solto descendo até o chão
         pc.curve(bx + bw, top + shh * 0.4, x + sw / 2 + 20, top + shh * 0.7, x + sw / 2 + 30, h - 6, thread[2]);
       });
-      spool(80, 120, 46, 130, P.s1);
-      spool(380, 170, 30, 82, P.s2);
+      // carretéis gigantes desbotados pela névoa (não podem parecer o checkpoint)
+      const fade = (cols) => cols.map((c) => mix(c, P.mg, 0.5));
+      spool(80, 120, 46, 130, fade(P.s1));
+      spool(380, 170, 30, 82, fade(P.s2));
       // torre de blocos com letras
       const blocks = [[296, h - 28, 26, P.mb[0], GLYPH_A], [300, h - 54, 26, P.mb[1], GLYPH_B], [293, h - 80, 26, P.mb[2], GLYPH_C], [298, h - 102, 22, P.mb[3], GLYPH_A]];
       for (const [bx, by, s, c, gl] of blocks) wrap(w, (o) => {
