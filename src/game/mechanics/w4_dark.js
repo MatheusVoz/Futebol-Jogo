@@ -171,7 +171,11 @@ class Luzinha extends Entity {
     this.w = 12; this.h = 12; this.x = x + 2; this.y = y + 2;
     this.found = !!p.follow;
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 55; this.flip = false; this.mv = 0;
-    this.light = { r: this.found ? 70 : 24, color: '#ffe9a0', i: 1, flicker: 0.12 };
+    // Fases escuras: luz forte (r 70 ≥ 40 → conta como luz para poças/sombras/mãos).
+    // Fases iluminadas (darkness baixa): brilho pequeno de companhia (r 30 < 40) — quem
+    // protege são os abajures, senão poças e sombras nunca fariam nada.
+    this.fullR = (l.data?.darkness ?? 0) > 0.3 ? 70 : 30;
+    this.light = { r: this.found ? this.fullR : 24, color: '#ffe9a0', i: 1, flicker: 0.12 };
     this.isLuzinha = true;
     l._luzinha = this;
   }
@@ -193,7 +197,7 @@ class Luzinha extends Entity {
     else { const k = 1 - Math.exp(-4 * dt); this.x += dx * k; this.y += dy * k; }
     this.mv = Math.abs(dx);
     if (dx < -3) this.flip = true; else if (dx > 3) this.flip = false;
-    this.light.r = approach(this.light.r, 70, 80 * dt);
+    this.light.r = approach(this.light.r, this.fullR, 80 * dt);
     if (Math.random() < dt * 3) L.particles.emit('sparkle', this.cx + rand(-3, 3), this.cy + 4, 1, { colors: [LAMP.lt, LAMP.hi] });
   }
   draw(ctx) {

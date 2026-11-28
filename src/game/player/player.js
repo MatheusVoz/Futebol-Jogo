@@ -1,9 +1,11 @@
 // =============================================================================
 // player.js — TICO, o dinossauro de pelúcia. Controlador de plataforma com
 // aceleração, coyote time, jump buffer, pulo variável, pulo duplo, corrida,
-// esquiva (dash), duas armas (Soco com combo / Arco de linha — player/weapons.js,
-// troca com 'swap'), ataque carregado (agulha), nado, interação e habilidades
-// dimensionais (via registro R.abilities).
+// esquiva (dash), SOCO em combo (visual em player/weapons.js + anims attack* do
+// sprite), ataque carregado (agulha), nado, interação e habilidades dimensionais
+// (via registro R.abilities). Anti-"preso no chão": unstick() empurra o Tico para
+// fora de tiles/entidades sólidas todo quadro. player.vehicle = montaria atual
+// (fases dinâmicas; definido por mechanics/dynamic.js).
 // Vida em MEIOS corações (hp pode ser x.5); recupera ½ coração a cada 20 s sem
 // apanhar. Dano só empurra (nunca teletransporta) — só o abismo devolve ao último
 // chão seguro. Perder todos os corações → volta ao checkpoint (die()).
@@ -24,7 +26,7 @@ import { approach, clamp, TILE, rectsOverlap } from '../../engine/util.js';
 import { R } from '../registry.js';
 import { getStats } from '../stats.js';
 import { drawCosmetics } from '../art/cosmetics.js';
-import { WEAPONS, BOW, currentWeapon, setWeapon, drawPunch, drawPows, drawBow } from './weapons.js';
+import { drawPunch, drawPows } from './weapons.js';
 
 // ---- Tunables (px, s)
 export const P = {
@@ -94,15 +96,11 @@ export class Player extends Entity {
     this.trail = [];
     this.squashT = 0;
     this.prevGrounded = true;
-    // armas
+    // soco
     this.attackTotal = P.ATTACK_T;
-    this.shootCd = 0;      // recarga do arco
-    this.shootBuf = 0;     // toque de ataque guardado enquanto o arco recarrega
-    this.bowT = 0;         // mostra o arco nas mãos
-    this.bowUp = false;
-    this.swapT = 0;        // ícone da arma sobre a cabeça após trocar
     this.pows = [];        // estrelas de impacto
-    this.pose = null;      // [anim, quadro] forçado (socos)
+    this.vehicle = null;   // montaria (dyn_turtle / dyn_flyer) — touch.js troca o layout
+    this.embedT = 0;       // quadros seguidos preso (anti-embed)
     // vida
     this.regenT = 0;
   }
@@ -112,8 +110,6 @@ export class Player extends Entity {
   get ability() { return R.abilities.get(this.equipped); }
   get dashing() { return this.state === 'dash'; }
   get controllable() { return this.state === 'normal' || this.state === 'dash'; }
-  get weaponId() { return currentWeapon(); }
-  get weapon() { return WEAPONS[this.weaponId]; }
   /** 0..1 progresso até o próximo meio coração (para a HUD). */
   get regenK() { return this.hp > 0 && this.hp < this.maxHp ? Math.min(1, this.regenT / this.regenTime) : 0; }
   get regenTime() { return this.stats.heartRegen || P.REGEN_T; }
@@ -138,7 +134,6 @@ export class Player extends Entity {
   update(dt) {
     this.tickTimers(dt);
     this.animT += dt;
-    this.pose = null;
     const st = this.stats;
     this.maxHp = st.maxHp; this.maxEnergy = st.maxEnergy;
     if (this.state === 'dead') { this.updateDead(dt); return; }
@@ -159,9 +154,6 @@ export class Player extends Entity {
     if (this.dropT > 0) this.dropT -= dt;
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.hurtInv > 0) this.hurtInv -= dt;
-    if (this.shootCd > 0) this.shootCd -= dt;
-    if (this.bowT > 0) this.bowT -= dt;
-    if (this.swapT > 0) this.swapT -= dt;
     for (const w of this.pows) w.t += dt;
     if (this.pows.length) this.pows = this.pows.filter((w) => w.t < 0.3);
     this.updateRegen(dt);
@@ -181,8 +173,6 @@ export class Player extends Entity {
     }
     this.updateOxygen(dt);
 
-    // troca de arma
-    if (inp && inp.pressed('swap') && this.state !== 'dead') this.swapWeapon();
     // ability input
     if (inp) this.handleAbilityInput(inp, dt);
 
@@ -200,6 +190,8 @@ export class Player extends Entity {
     // ability per-frame updates
     for (const ab of R.abilities.values()) ab.update?.(this, dt);
 
+    // nunca ficar preso dentro de chão/parede/entidade sólida
+    this.unstick();
     // hazards & pits
     this.checkHazards();
     // interactables
@@ -406,7 +398,7 @@ export class Player extends Entity {
   handleAbilityInput(inp, dt) {
     // direct select
     for (let i = 0; i < 5; i++) if (inp.pressed('ab' + (i + 1))) this.selectAbility(ABILITY_ORDER[i]);
-    if (inp.pressed('cycle') && !inp.down('swap')) this.cycleAbility(1); // Q/Tab = troca de arma
+    if (inp.pressed('cycle')) this.cycleAbility(1);
     const ab = this.ability;
     if (!ab || !save.data.abilities[this.equipped]) return;
     if (!this.controllable && !ab.usableAnytime) return;
@@ -437,28 +429,10 @@ export class Player extends Entity {
   cooldownOf(id) { return Math.max(0, this.abilityCd[id] || 0); }
 
   // --------------------------------------------------------------- combat
-  swapWeapon() {
-    const next = this.weaponId === 'punch' ? 'bow' : 'punch';
-    setWeapon(next);
-    save.commit?.();
-    this.swapT = 0.8;
-    this.shootBuf = 0;
-    if (this.attackKind !== 'needle') this.attackT = Math.min(this.attackT, 0.02);
-    audio.sfx('ui_switch');
-    this.level.particles.emit('sparkle', this.cx + this.facing * 6, this.cy - 2, 4, { colors: [WEAPONS[next].color, '#ffffff'] });
-    this.level.hud?.pulseWeapon?.(next);
-  }
-
   handleAttack(dt, inp) {
-    const bow = this.weaponId === 'bow';
     if (inp.pressed('attack')) {
       this.chargeT = 0.0001;
-      if (bow) this.shootBuf = 0.16;
-      else if (this.attackT <= 0.06) this.startAttack(inp);
-    }
-    if (bow && this.shootBuf > 0) {
-      this.shootBuf -= dt;
-      if (this.shootCd <= 0) { this.shootBuf = 0; this.fireArrow(inp); }
+      if (this.attackT <= 0.06) this.startAttack(inp);
     }
     if (inp.down('attack') && this.chargeT > 0) {
       this.chargeT += dt;
@@ -487,21 +461,6 @@ export class Player extends Entity {
     this.attackTotal = this.attackT;
     this.anim = ''; // reinicia a anim mesmo repetindo o mesmo golpe
     audio.sfx('whoosh', { randomPitch: 0.08, pitch: this.attackKind === 'side3' ? 1.0 : 1.35, vol: 0.8 });
-  }
-
-  /** Arco: dispara uma flechinha (↑ segurado = para cima). */
-  fireArrow(inp) {
-    const Arrow = R.entities.get('player_arrow');
-    if (!Arrow) return;
-    const up = inp.down('up');
-    const dmg = BOW.DAMAGE * this.stats.power * this.mods.damage;
-    const x = up ? this.cx + this.facing * 1 : this.cx + this.facing * 10;
-    const y = up ? this.y - 2 : this.bottom - 9;   // baixo o bastante p/ acertar bichinhos rasteiros
-    this.level.add(new Arrow(this.level, x, y, { dx: up ? 0 : this.facing, dy: up ? -1 : 0, damage: dmg, owner: this }));
-    this.shootCd = BOW.COOLDOWN;
-    this.bowT = 0.32; this.bowUp = up;
-    audio.sfx('needle', { pitch: 1.5, vol: 0.55, randomPitch: 0.06 });
-    if (this.grounded) this.vx -= this.facing * 12;
   }
 
   /** Current attack hitbox (world rect) or null. Só o Soco tem caixa corpo a corpo. */
@@ -583,7 +542,7 @@ export class Player extends Entity {
     this.invuln = P.HURT_INV;
     this.hurtInv = P.HURT_INV;
     this.flash = 0.15;
-    this.attackT = 0; this.chargeT = 0; this.shootBuf = 0;
+    this.attackT = 0; this.chargeT = 0;
     audio.sfx('hurt');
     game.vibrate(60);
     this.level.hitstop(0.09);
@@ -625,6 +584,7 @@ export class Player extends Entity {
 
   die() {
     this.hp = 0;
+    this.vehicle = null;
     this.state = 'dead';
     this.deathT = 0;
     this.vx = 0; this.vy = -180;
@@ -665,6 +625,68 @@ export class Player extends Entity {
     // caiu no abismo: 1 de dano e volta ao último chão seguro (só morre se acabar a vida)
     if (this.y > this.level.map.height + 40) this.hurt(1, null, { pit: true, force: true });
   }
+  // ------------------------------------------------------------ anti-embed
+  /** Mesma regra de colisão do moveBody: tiles SOLID/ALT + entidades `solid` (não one-way, não água, não parede falsa). */
+  blockedAt(x, y) {
+    const L = this.level;
+    if (L.map.rectSolid(x, y, this.w, this.h)) return true;
+    for (const s of L.solids) {
+      if (s === this || !s.solid || s.dead) continue;
+      if (x < s.x + s.w && x + this.w > s.x && y < s.y + s.h && y + this.h > s.y) return true;
+    }
+    return false;
+  }
+  /**
+   * Se o corpo do Tico estiver dentro de algo sólido (tile ou entidade: portão
+   * fechando, plataforma esmagando, caixa, corpo de chefe...), empurra para a
+   * posição livre mais próxima — preferindo CIMA, depois os lados, por último
+   * baixo — num raio de ~2 tiles. Sem lugar livre: volta ao último chão seguro
+   * (sem dano). Não roda no estado 'frozen' (montaria/cutscene).
+   */
+  unstick() {
+    if (this.state === 'dead' || this.state === 'frozen' || this.state === 'celebrate') return;
+    if (!this.blockedAt(this.x, this.y)) { this.embedT = 0; return; }
+    this.embedT++;
+    const x0 = this.x, y0 = this.y;
+    let best = null;
+    // 1) eixos, de pixel em pixel (custo: cima 1×, lados 1.5×, baixo 3×)
+    for (let d = 1; d <= 32 && !best; d++) {
+      if (!this.blockedAt(x0, y0 - d)) { best = [0, -d]; break; }
+      if (d * 1.5 <= 32) {
+        const first = this.vx > 0 ? -1 : 1;            // prefere o lado de onde ele veio
+        if (!this.blockedAt(x0 + first * d / 1.5, y0)) { best = [first * d / 1.5, 0]; break; }
+        if (!this.blockedAt(x0 - first * d / 1.5, y0)) { best = [-first * d / 1.5, 0]; break; }
+      }
+      if (d % 3 === 0 && !this.blockedAt(x0, y0 + d / 3)) { best = [0, d / 3]; break; }
+    }
+    // 2) diagonais (grade de 2 px), menor custo primeiro
+    if (!best) {
+      let bc = Infinity;
+      for (let dy = -32; dy <= 32; dy += 2) {
+        for (let dx = -32; dx <= 32; dx += 2) {
+          if (!dx || !dy) continue;
+          const c = (dy < 0 ? -dy : dy * 3) + Math.abs(dx) * 1.5;
+          if (c >= bc) continue;
+          if (!this.blockedAt(x0 + dx, y0 + dy)) { bc = c; best = [dx, dy]; }
+        }
+      }
+    }
+    if (best) {
+      this.x = x0 + best[0]; this.y = y0 + best[1];
+      if (best[1] < 0 && this.vy > 0) this.vy = 0;
+      if (best[1] > 0 && this.vy < 0) this.vy = 0;
+      if (best[0] && Math.sign(this.vx) === -Math.sign(best[0])) this.vx = 0;
+      return;
+    }
+    // 3) nada livre por perto: volta ao último chão seguro (sem dano)
+    const s = this.lastSafe;
+    if (s && !this.blockedAt(s.x, s.y)) {
+      this.x = s.x; this.y = s.y; this.vx = 0; this.vy = 0;
+      if (this.state === 'dash') this.state = 'normal';
+      this.level.particles.emit('fluff', this.cx, this.cy, 6);
+    }
+  }
+
   spikeCenter(x, y, w, h) {
     const m = this.level.map;
     let n = 0, ax = 0, ay = 0;
@@ -707,7 +729,6 @@ export class Player extends Entity {
 
   // --------------------------------------------------------------- animation
   chooseAnim() {
-    this.pose = null;
     if (this.state === 'dead') { this.setAnim('death'); return; }
     if (this.cutsceneAnim) { this.setAnim(this.cutsceneAnim); return; }
     if (this.state === 'hurt') { this.setAnim('hurt'); return; }
@@ -742,10 +763,7 @@ export class Player extends Entity {
       if (Math.random() < 0.5) this.level.particles.emit('dust', this.cx - this.facing * 4, this.bottom - 1, 1);
     }
   }
-  get frame() {
-    if (this.pose && this.pose[0] === this.anim) return this.pose[1];
-    return animFrame('tico', this.anim, this.animT);
-  }
+  get frame() { return animFrame('tico', this.anim, this.animT); }
 
   draw(ctx) {
     const x = this.cx, y = this.bottom;
@@ -767,24 +785,13 @@ export class Player extends Entity {
   }
   drawExtras(ctx) {
     for (const ab of R.abilities.values()) ab.draw?.(ctx, this);
-    // Soco (braço + luva + onda de impacto) e Arco nas mãos
-    if (this.state !== 'dead') { drawPunch(ctx, this); drawBow(ctx, this); }
+    // Soco: arco de impacto + linhas de velocidade (braço/luvinha estão no sprite)
+    if (this.state !== 'dead') drawPunch(ctx, this);
     drawPows(ctx, this.pows);
     if (this.chargeT > P.CHARGE_T) {
       const k = (Math.sin(this.t * 30) + 1) / 2;
       ctx.fillStyle = k > 0.5 ? '#ffffff' : '#8ff0ff';
       ctx.fillRect(Math.round(this.cx + this.facing * 9), Math.round(this.cy - 3), 2, 2);
-    }
-    // ícone da arma sobre a cabeça logo após trocar
-    if (this.swapT > 0) {
-      const im = getImage(this.weapon.icon);
-      if (im) {
-        const k = 1 - this.swapT / 0.8;
-        const a0 = ctx.globalAlpha;
-        ctx.globalAlpha = a0 * Math.min(1, this.swapT / 0.25);
-        ctx.drawImage(im, Math.round(this.cx - im.width / 2), Math.round(this.y - 14 - Math.min(1, k * 4) * 4));
-        ctx.globalAlpha = a0;
-      }
     }
   }
 }

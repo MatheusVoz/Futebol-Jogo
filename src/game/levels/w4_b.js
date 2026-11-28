@@ -119,7 +119,7 @@ import { grid, gateWall, pit } from './w4_a.js';
   m.put(80, 21, '@', { group: 'l1', signal: 'w44_lamp', latch: true });
   m.put(89, 24, '@', { group: 'l1' });
   m.plat(79, 81, 22);
-  m.put(80, 18, 'm', { signal: 'w44_lamp', radius: 6 });
+  m.put(80, 18, 'm', { signal: 'w44_lamp', radius: 9 });   // cobre a poça inteira
   m.plat(79, 81, 19);
   m.put(76, 25, 'd'); m.put(85, 25, 'd');
   m.line(73, 87, 20, 'o', 3);
@@ -162,7 +162,7 @@ import { grid, gateWall, pit } from './w4_a.js';
   registerLevel({
     id: 'w4_4', world: 4, index: 4, name: 'Labirinto de Brinquedos', subtitle: 'Mundo 4-4',
     music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 230,
-    darkness: 0.82, ambient: 'w4_ash', oxygen: false, luzinha: true,
+    darkness: 0, ambient: 'w4_ash', oxygen: false, luzinha: true,
     map: m.build(), props: m.props, objects: m.objects,
   });
 }

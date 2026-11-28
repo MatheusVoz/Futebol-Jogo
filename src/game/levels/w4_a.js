@@ -6,7 +6,9 @@
 //   w4_2 "Corredor dos Armários" — furtividade: esconderijos, portas de armário
 //         temporizadas, assoalho que range, guarda-roupas vivos, alavanca que
 //         acende abajures sobre a poça de sombra, armário secreto.
-// Todas as fases do W4: escuras (darkness ~0.8) com a Luzinha (luzinha: true).
+// Iluminação do W4: só w4_3 e w4_bonus são ESCURAS (darkness ~0.8, a Luzinha ilumina e
+// protege). As outras são fases noturnas normais (darkness 0): a Luzinha acompanha como
+// amiga, e quem espanta sombras/poças são os ABAJURES (veja w4_dark.js).
 // Também exporta os utilitários de montagem do W4 usados por w4_b.js e w4_c.js.
 // =============================================================================
 import { registerLevel } from '../registry.js';
@@ -102,8 +104,8 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
 
   registerLevel({
     id: 'w4_1', world: 4, index: 1, name: 'Debaixo da Cama', subtitle: 'Mundo 4-1',
-    music: 'w4_calm', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 190,
-    darkness: 0.75, ambient: 'w4_dust', oxygen: false, luzinha: true,
+    music: 'w4_calm', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 190,
+    darkness: 0, ambient: 'w4_dust', oxygen: false, luzinha: true,
     map: m.build(), props: m.props, objects: m.objects,
   });
 }
@@ -144,8 +146,8 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.sign(97, 19, 'w4_sign_lever');
   m.put(100, 19, 'L', { signal: 'w42_l', latch: true });
   m.fill(104, 19, 117, 19, 'p');
-  m.put(103, 19, 'm', { signal: 'w42_l', radius: 5 });
-  m.put(118, 19, 'm', { signal: 'w42_l', radius: 5 });
+  m.put(103, 19, 'm', { signal: 'w42_l', radius: 8 });   // os dois cobrem a poça inteira
+  m.put(118, 19, 'm', { signal: 'w42_l', radius: 8 });
   m.plat(108, 113, 14); m.put(110, 13, '*'); m.put(109, 13, 'o'); m.put(112, 13, 'o');
   m.put(111, 19, 'a');
   // --- E: salão das portas, bonecas e armário secreto (★2) ----------------------
@@ -175,8 +177,8 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.put(121, 19, 'K'); m.put(123, 19, 'h');  // QA: checkpoint no meio
   registerLevel({
     id: 'w4_2', world: 4, index: 2, name: 'Corredor dos Armários', subtitle: 'Mundo 4-2',
-    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 210,
-    darkness: 0.8, ambient: 'w4_dust', oxygen: false, luzinha: true,
+    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 210,
+    darkness: 0, ambient: 'w4_dust', oxygen: false, luzinha: true,
     map: m.build(), props: m.props, objects: m.objects,
   });
 }

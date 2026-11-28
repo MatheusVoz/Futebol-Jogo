@@ -2,9 +2,11 @@
 // ui/touch.js — Controles de toque multitoque (overlay do jogo).
 //   Esquerda: ANALÓGICO flutuante (surge onde o polegar encosta nos 40% da esquerda).
 //   Direita: PULAR, ATACAR, DASH, HABILIDADE (ícone + recarga), CORRER (toque = trava,
-//   segurar = enquanto segura), TROCAR habilidade, TROCAR ARMA (setas laranja, ao
-//   lado do ataque — o botão de ataque mostra a arma atual: luva ou arco),
-//   INTERAGIR (contextual) e PAUSA.
+//   segurar = enquanto segura), TROCAR habilidade, INTERAGIR (contextual) e PAUSA.
+//   O botão de ataque mostra a luvinha (Soco).
+//   MONTARIA (player.vehicle — tartaruga/avião/tapete das fases dinâmicas): só o
+//   analógico + UM botão grande de TIRO no canto inferior direito (+ pausa). Na
+//   tartaruga, empurrar o analógico para cima = 'jump' (salto/braçada).
 // Aparece só em aparelho de toque com input.lastDevice === 'touch' e só na LevelScene
 // (fora de diálogo/cutscene). Debug: ?touch=1 força a exibição.
 // Toques capturados aqui NÃO chegam a input.pointer (menus).
@@ -17,9 +19,9 @@ import { PixelCanvas } from '../../engine/pixel.js';
 import font from '../../engine/font.js';
 import { R } from '../registry.js';
 import { drawDisc, INK } from '../art/ui_kit.js';
-import { WEAPONS, currentWeapon } from '../player/weapons.js';
+import '../player/weapons.js'; // glifos ctl_punch / ctl_shoot
 
-const ACTS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'ability', 'cycle', 'interact', 'run', 'pause', 'swap'];
+const ACTS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'ability', 'cycle', 'interact', 'run', 'pause'];
 const SLIDE = new Set(['jump', 'attack', 'dash', 'ability']); // dá pra deslizar o dedo entre estes
 const DEAD = 0.24, VERT = 0.62, RUN_AT = 0.85;
 
@@ -66,14 +68,22 @@ function computeLayout(L) {
   const p = L.player;
   const B = [];
   const m = S(7);
-  const rj = S(20), ra = S(16), rd = S(15), rb = S(15), rr = S(14), rc = S(11), rp = S(11), ri = S(14), rs = S(10);
+  const rj = S(20), ra = S(16), rd = S(15), rb = S(15), rr = S(14), rc = S(11), rp = S(11), ri = S(14);
+  const stickR = S(27);
+  restKnob.x = stickR + S(14); restKnob.y = H - stickR - S(12);
+  B.push({ id: 'pause', action: 'pause', x: W - S(5) - rp, y: S(5) + rp, r: rp, color: '#3b2d63', glyph: 'ctl_pause' });
+  pauseInset = S(5) + rp * 2 + 5;
+  const base = { B, s, W, H, stickR, knobR: S(12), zoneW: Math.round(W * 0.4), slack: S(7) };
+  if (p.vehicle && !p.vehicle.dead) {
+    // montaria: só o analógico + um botão grande de tiro
+    const rv = S(25);
+    B.push({ id: 'attack', action: 'attack', x: W - m - rv - S(4), y: H - m - rv - S(2), r: rv, color: '#ff6b8a', glyph: 'ctl_shoot', big: true });
+    return { ...base, vehicle: p.vehicle };
+  }
   const jx = W - m - rj, jy = H - m - rj - 2;
   B.push({ id: 'jump', action: 'jump', x: jx, y: jy, r: rj, color: '#3fc7c0', glyph: 'ctl_jump' });
   const ax = jx - rj - ra - S(6), ay = jy + S(5);
-  const wpn = WEAPONS[currentWeapon()];
-  B.push({ id: 'attack', action: 'attack', x: ax, y: ay, r: ra, color: '#ff6b8a', glyph: wpn.glyph });
-  // trocar arma: no vão entre CORRER, ATACAR e HABILIDADE (acima-esquerda do ataque)
-  B.push({ id: 'swap', action: 'swap', x: ax - ra - rs - S(6), y: ay - ra - S(9), r: rs, color: '#ffb347', glyph: 'ctl_swap' });
+  B.push({ id: 'attack', action: 'attack', x: ax, y: ay, r: ra, color: '#ff6b8a', glyph: 'ctl_punch' });
   const dx = jx + S(3), dy = jy - rj - rd - S(7);
   B.push({ id: 'dash', action: 'dash', x: dx, y: dy, r: rd, color: '#7fd6ff', glyph: 'ctl_dash' });
   const rx = ax - ra - rr - S(9), ry = jy + S(9);
@@ -90,11 +100,7 @@ function computeLayout(L) {
   if (p.interactTarget) {
     B.push({ id: 'interact', action: 'interact', x: Math.round((bx + dx) / 2) + S(2), y: Math.min(by, dy) - rb - ri - S(6), r: ri, color: '#fff4dc', glyph: 'ctl_interact' });
   }
-  B.push({ id: 'pause', action: 'pause', x: W - S(5) - rp, y: S(5) + rp, r: rp, color: '#3b2d63', glyph: 'ctl_pause' });
-  pauseInset = S(5) + rp * 2 + 5;
-  const stickR = S(27);
-  restKnob.x = stickR + S(14); restKnob.y = H - stickR - S(12);
-  return { B, s, W, H, stickR, knobR: S(12), zoneW: Math.round(W * 0.4), slack: S(7) };
+  return base;
 }
 
 function hit(x, y, onlySlide = false) {
@@ -129,9 +135,11 @@ function sync() {
     if (v.nx > DEAD) want.right = true;
     if (v.ny < -VERT) want.up = true;
     if (v.ny > VERT) want.down = true;
-    if (v.m > RUN_AT && Math.abs(v.nx) > 0.45) want.run = true;
+    if (!layout?.vehicle && v.m > RUN_AT && Math.abs(v.nx) > 0.45) want.run = true;
+    // tartaruga: analógico p/ cima = salto/braçada (o veículo lê 'jump')
+    if (layout?.vehicle && layout.vehicle.leapT !== undefined && v.ny < -VERT) want.jump = true;
   }
-  if (runLock) want.run = true;
+  if (runLock && !layout?.vehicle) want.run = true;
   for (const a of ACTS) {
     const w = !!want[a];
     if (w !== !!vstate[a]) { vstate[a] = w; input.setVirtual(a, w); }
@@ -299,7 +307,10 @@ function drawButtonTouch(ctx, b, pressed, op) {
     if (b.cost) font.draw(ctx, String(b.cost), Math.round(b.x), Math.round(b.y + b.r - 3) + oy, { align: 'center', color: b.enough ? '#d8f8ff' : '#ff9ab4', outline: INK });
   } else {
     const im = getImage(b.glyph);
-    if (im) ctx.drawImage(im, Math.round(b.x - im.width / 2), Math.round(b.y - im.height / 2) + oy);
+    if (im) {
+      const k = b.big && im.width * 2 <= b.r * 2 - 2 ? 2 : 1;
+      ctx.drawImage(im, Math.round(b.x - im.width * k / 2), Math.round(b.y - im.height * k / 2) + oy, im.width * k, im.height * k);
+    }
   }
   if (b.label) {
     const w = font.measure(b.label);

@@ -4,8 +4,7 @@
 //   new Hud(level); update(dt); draw(ctx); toast(text, icon); flashEnergy();
 //   pulseAbility(); onCollect(kind, n); showTitle(name, subtitle); drawPrompt(ctx, entity)
 // Layout: canto sup. esquerdo = corações (em MEIOS corações + indicador sutil de
-// regeneração), carretel de energia, anel da Forma Desfiada, arma atual, bolhas de
-// oxigênio. Ao trocar de arma: plaquinha com ícone + nome ("Soco"/"Arco"). Canto sup. direito = botões, estrelas, habilidade equipada.
+// regeneração), carretel de energia, anel da Forma Desfiada, bolhas de oxigênio. Canto sup. direito = botões, estrelas, habilidade equipada.
 // Topo central = barra do chefe, cronômetro, avisos. Os cantos inferiores ficam
 // livres para os controles de toque.
 // =============================================================================
@@ -17,7 +16,6 @@ import { getImage, defineImage } from '../../engine/sprites.js';
 import { R } from '../registry.js';
 import { drawPanel, drawBar, drawDisc, INK } from '../art/ui_kit.js';
 import { touchControlsVisible, touchRightInset } from './touch.js';
-import { WEAPONS, currentWeapon } from '../player/weapons.js';
 
 defineImage('hud_bubble', 9, 9, (pc) => {
   pc.circle(4.5, 4.5, 3.6, '#55d0ff88');
@@ -93,8 +91,6 @@ export class Hud {
     this.bossTrailWait = 0;
     this.bossOutT = 0;
     this.unravelFullT = 0;
-    this.lastWpn = currentWeapon();
-    this.wpnT = 0;
   }
 
   // -------------------------------------------------------------- eventos
@@ -104,7 +100,6 @@ export class Hud {
   }
   flashEnergy() { this.enFlashT = 0.45; }
   pulseAbility() { this.abPulseT = 0.5; this.abNameT = 1.6; }
-  pulseWeapon() { this.wpnT = 1.6; this.lastWpn = currentWeapon(); }
   onCollect(kind) {
     if (kind === 'button' || kind === 'bigbutton' || kind === 'chest') this.btnBumpT = 0.3;
   }
@@ -134,10 +129,7 @@ export class Hud {
       if (hp < this.lastHp) this.shakeT = 0.4;
     }
     this.lastHp = hp;
-    // arma
-    const w = currentWeapon();
-    if (w !== this.lastWpn) this.pulseWeapon();
-    if (this.wpnT > 0) this.wpnT -= dt;
+
     for (const k of Object.keys(this.heartFx)) { const f = this.heartFx[k]; f.t += dt; if (f.t > 0.7) delete this.heartFx[k]; }
     if (this.shakeT > 0) this.shakeT -= dt;
     // energia
@@ -260,32 +252,7 @@ export class Hud {
       this.drawUnravel(ctx, right + 8, y + 5, p.unravelMeter || 0);
       right += 15;
     }
-    // arma atual (teclado/controle; no toque o botão de ataque já mostra)
-    const wdef = WEAPONS[currentWeapon()];
-    if (!touchControlsVisible()) {
-      const im = img(wdef.icon);
-      if (im) {
-        const pop = this.wpnT > 1.3 ? -Math.round(Math.sin(((this.wpnT - 1.3) / 0.3) * Math.PI) * 2) : 0;
-        ctx.drawImage(im, right + 3, Math.round(y + 6 - im.height / 2) + pop);
-        right += im.width + 3;
-      }
-    }
     y += 12;
-    // plaquinha ao trocar de arma
-    if (this.wpnT > 0) {
-      const a = ctx.globalAlpha;
-      const inK = clamp((1.6 - this.wpnT) / 0.18, 0, 1), outK = clamp(this.wpnT / 0.3, 0, 1);
-      ctx.globalAlpha = a * Math.min(inK, outK);
-      const im = img(wdef.icon);
-      const label = wdef.name;
-      const w = font.measure(label) + (im ? im.width + 4 : 0) + 12;
-      const px = x0 - Math.round((1 - easeOutBack(inK)) * 12);
-      drawPanel(ctx, px, y, w, 15, 'dark');
-      if (im) ctx.drawImage(im, px + 5, Math.round(y + 7.5 - im.height / 2));
-      font.draw(ctx, label, px + 6 + (im ? im.width + 3 : 0), y + 4, { color: wdef.color, shadow: '#0b0716' });
-      ctx.globalAlpha = a;
-      y += 17;
-    }
     // oxigênio
     if (this.level.data?.oxygen && p.oxygen < 1) {
       const n2 = 5, ox = Math.max(0, p.oxygen);

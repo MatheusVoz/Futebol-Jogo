@@ -766,6 +766,7 @@ class Vehicle extends Entity {
     this.mounted = true;
     if (L.scroller) { L.scroller.vehicle = this; L.scroller.gateY = null; }
     p.state = 'frozen'; p.cutsceneAnim = this.riderAnim; p.vx = 0; p.vy = 0;
+    p.vehicle = this;   // touch.js mostra só analógico + tiro enquanto montado
     p.oxygen = 1;
     if (!silent) { audio.sfx('spring', { pitch: 1.2 }); L.particles.emit('sparkle', this.cx, this.cy, 12); }
   }
@@ -773,6 +774,7 @@ class Vehicle extends Entity {
     const L = this.level, p = L.player;
     if (!this.mounted) return;
     this.mounted = false; this.leaving = true; this.leaveT = 0;
+    if (p.vehicle === this) p.vehicle = null;
     if (L.scroller?.vehicle === this) L.scroller.vehicle = null;
     if (p.state !== 'dead' && to) {
       // salto guiado até terra firme (não cai na água)
@@ -799,6 +801,7 @@ class Vehicle extends Entity {
       audio.sfx('jump');
     }
   }
+  onRemove() { const p = this.level.player; if (p && p.vehicle === this) p.vehicle = null; }
   /** Retângulo que leva dano junto com o Tico (menor que o veículo: justo). */
   coreRect() { return { x: this.x + 6, y: this.y + 6, w: this.w - 12, h: this.h - 10 }; }
   update(dt) {

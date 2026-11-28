@@ -82,7 +82,7 @@ const chase = (m, x, G, props) => { m.fill(x, G - 4, x, G - 1, 's'); m.props[`${
   registerLevel({
     id: 'w4_5', world: 4, index: 5, name: 'A Fuga', subtitle: 'Mundo 4-5',
     music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 180,
-    darkness: 0.8, ambient: 'w4_ash', oxygen: false, luzinha: true,
+    darkness: 0, ambient: 'w4_ash', oxygen: false, luzinha: true,
     map: m.build(), props: m.props, objects: m.objects,
   });
 }

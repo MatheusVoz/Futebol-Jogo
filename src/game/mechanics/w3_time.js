@@ -724,6 +724,10 @@ class FallingClock extends Entity {
     const tx = Math.floor((x + 8) / TILE), ty = Math.floor(y / TILE);
     this.chainTop = null;
     for (let k = 1; k <= 8; k++) if (l.map.isSolid(tx, ty - k)) { this.chainTop = (ty - k + 1) * TILE; break; }
+    if (this.chainTop === null) { // sem teto perto: a corrente sobe até o alto (pendurado em algo lá em cima)
+      let k = ty - 1; while (k > 0 && !l.map.isSolid(tx, k - 1)) k--;
+      this.chainTop = k * TILE - 64;
+    }
   }
   captureState() { return { y: this.y, vy: this.vy, st: this.st, timer: this.timer }; }
   restoreState(s) {

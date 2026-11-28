@@ -146,7 +146,10 @@ function altKinds(map) {
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     const kind = (bh <= 2 && bw >= 3) ? 2 : (bh >= bw * 2 || h2(i, j, 41) < 0.3) ? 1 : 0;
-    for (const [a, b] of cells) v[b * W + a] = kind;
+    // teto largo encostado no topo do mapa = COLCHÃO/estrado da cama visto de baixo
+    // (as 3 primeiras linhas); o que desce dele (muralhas) continua blocos/livros
+    const bed = y0 === 0 && bw >= 8;
+    for (const [a, b] of cells) v[b * W + a] = bed ? (b <= 2 ? 2 : 0) : kind;
   }
   altCache.set(map, v);
   return v;
@@ -747,9 +750,11 @@ function decorate(map, rng, data) {
         if (t === T.SOLID && !solidLike(S(map, tx, ty - 1)) && carpetAt(tx, ty)) out.push({ x: wx, y: wy - 3, w: 18, h: 4, layer: 'back', paint: (pc) => paintTufts(pc, wx, wy, seed) });
         const wide = sol(tx - 1, ty) && sol(tx + 1, ty) && free(tx - 1, ty - 1) && free(tx + 1, ty - 1);
         const r = rng();
-        if (!inside && free(tx, ty - 2) && wide && farFrom(lights, tx, ty, 16) && rng() < 0.35) { // abajur de mesa
+        if (!inside && free(tx, ty - 2) && wide && farFrom(lights, tx, ty, 16) && rng() < 0.35) { // brinquedo que brilha
+          // (sem abajur de mesa decorativo: ele parecia o ABAJUR interativo da fase)
           lights.push([tx, ty]);
-          out.push(lightDecor(wx + 1, wy - 18, SPR.lamp, rng() * 6));
+          const kind = rng.int(0, 3), spr = [SPR.jar, SPR.gstar, SPR.gstick, SPR.shroom][kind];
+          out.push(glowToyDecor(wx + rng.int(1, 15 - spr.w), wy - spr.h + 1, kind, rng() * 6));
         } else if (r < 0.05 && wide && tx - lastToy > 6) { // boneca de pano
           lastToy = tx; const x = wx + rng.int(0, 2), y = wy - 17, fl = rng() < 0.5;
           out.push({ x, y, w: 15, h: 18, layer: 'back', paint: (pc) => pc.blit(SPR.doll, x, y, { flipX: fl }) });
@@ -820,12 +825,13 @@ function decorate(map, rng, data) {
   //      (o caminho continua legível entre um abajur e outro)
   {
     let last = -99;
+    const gap = (data?.darkness ?? 0) > 0.3 ? 9 : 20;    // fase iluminada: só um ou outro
     for (let tx = 1; tx < map.cols - 1; tx++) {
-      if (tx - last < 9) continue;
+      if (tx - last < gap) continue;
       for (let ty = 2; ty < map.rows; ty++) {
         const t = map.get(tx, ty);
         if (!solidLike(t) || t === T.FAKE || !free(tx, ty - 1) || map.get(tx, ty - 1) === T.BG) continue;
-        if (!free(tx, ty - 2) || !farFrom(lights, tx, ty, 9)) continue;
+        if (!free(tx, ty - 2) || !farFrom(lights, tx, ty, gap)) continue;
         const kind = rng.int(0, 3), spr = [SPR.jar, SPR.gstar, SPR.gstick, SPR.shroom][kind];
         lights.push([tx, ty]); last = tx;
         out.push(glowToyDecor(tx * 16 + rng.int(1, 15 - spr.w), ty * 16 - spr.h + 1, kind, rng() * 6));

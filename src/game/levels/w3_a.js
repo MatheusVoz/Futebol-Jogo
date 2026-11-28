@@ -100,7 +100,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.fill(153, 20, 156, 20, 'C'); m.line(153, 156, 18);
   m.fill(160, 17, 163, 17, 'C'); m.line(160, 163, 15);
   m.fill(167, 16, 169, 16, 'C'); m.fill(171, 17, 172, 17, 'C'); m.line(167, 172, 14);
-  m.put(162, 11, 'f'); m.put(150, 19, 'h'); m.put(149, 20, 'K');
+  m.put(162, 11, 'f'); m.put(150, 19, 'h'); m.put(151, 20, 'K');
   // --- H: rolhas refletidas, checkpoint e plataformas-relógio (★2) -----------
   m.sign(176, 20, 'w3_sign_reflect');
   m.put(183, 20, 'a');
@@ -118,11 +118,11 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.line(214, 215, 24); m.put(218, 24, 'X'); m.put(220, 24, 'r'); m.put(221, 24, 'o');
   hide(m, 213, 22, 222, 24);
   // --- I: nicho costurado (★3) e saída ---------------------------------------
-  m.fill(223, 18, 224, 20, '%');
+  m.fill(222, 18, 223, 20, '%');                              // caixote-degrau
   m.fill(226, 14, 232, 20, '%'); m.clear(227, 18, 231, 20); m.fill(226, 18, 226, 20, 'S');
   m.put(228, 20, 'o'); m.put(230, 20, '*');                   // ★3 (Descosturar)
   m.line(227, 231, 13);
-  m.put(237, 20, 'b'); m.put(225, 20, 'K');
+  m.put(237, 20, 'b'); m.put(220, 20, 'K');
   m.fill(241, 19, 249, 20, '%'); m.fill(244, 17, 249, 18, '%');
   m.put(242, 18, 'o'); m.put(245, 16, 'o');
   m.put(247, 16, 'E');

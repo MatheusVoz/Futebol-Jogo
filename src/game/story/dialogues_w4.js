@@ -19,7 +19,7 @@ registerDialogues({
     { who: 'luzinha', expr: 'neutral', text: 'Eu sou a Luzinha. Eu era a luz de cabeceira de um menino. Ele dizia que eu espantava os monstros.' },
     { who: 'luzinha', expr: 'sad', text: 'Aí ele cresceu, e o escuro parou de dar medo. Eu vim parar aqui embaixo da cama.' },
     { who: 'tico', expr: 'determined', text: 'Então vem comigo! Eu espanto os monstros e você espanta o escuro. Trato?' },
-    { who: 'luzinha', expr: 'happy', text: 'Trato! Fique pertinho de mim: as sombras odeiam luz. E eu odeio sombras. Combinamos!' },
+    { who: 'luzinha', expr: 'happy', text: 'Trato! Minha luz é pequena, mas sombras odeiam ABAJURES acesos. Vamos acender todos!' },
   ],
   w4_luzinha_1_repeat: [
     { who: 'luzinha', expr: 'neutral', text: 'Estou bem atrás de você! Bom... bem atrás e tremendo. Mas estou!' },
@@ -70,8 +70,8 @@ registerDialogues({
   ],
 
   // ------------------------------------------------------------ Placas
-  w4_sign_dark: placa('Aqui embaixo é escuro. Fique perto da Luzinha e ataque os abajures para acendê-los.'),
-  w4_sign_pool: placa('Poças de sombra machucam no escuro. Com luz por perto, elas não fazem nada.'),
+  w4_sign_dark: placa('Debaixo da cama vivem sombras. Elas fogem da luz: bata nos abajures para acendê-los.'),
+  w4_sign_pool: placa('Poça de sombra: machuca quem fica dentro. Pule por cima! Perto de abajur aceso ela não faz nada.'),
   w4_sign_hand: placa('Rachaduras que brilham? Uma mão vai sair dali! Passe rápido ou pule por cima.'),
   w4_sign_decoy: placa(`O altar guarda o ${G('Retalho Fantasma')}: uma cópia sua que distrai monstros e pesa nas placas.`),
   w4_sign_decoy2: placa(
