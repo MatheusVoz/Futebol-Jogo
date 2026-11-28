@@ -69,7 +69,7 @@ registerDialogues({
   w3_sign_city: placa('Cidade dos Relógios Quebrados. Aqui, cada relógio parou na hora em que alguém foi esquecido.'),
   w3_sign_rewind: placa(
     `${B('Remendo Temporal')}: blocos rachados, pontes e relógios que caírem voltam alguns segundos no tempo.`,
-    'Use bem perto deles, logo depois que quebrarem. Você continua onde está.'),
+    'Use bem perto deles, logo depois que quebrarem: assim só o mundo volta e você continua onde está.'),
   w3_sign_bridge: placa('Cuidado: a ponte do beco desaba quando alguém pisa na placa. Desabou? Volte o tempo!'),
   w3_sign_falling: placa(
     'Relógios pendurados despencam em quem passa embaixo!',

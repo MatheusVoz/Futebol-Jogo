@@ -432,9 +432,9 @@ registerScene('victory', VictoryScene);
 const TIPS = [
   'Segure o ataque para disparar uma {#ffd23f}Agulhada{/} - custa energia.',
   'Paredes com uma aparência estranha podem ser falsas. Tente atravessá-las!',
-  'A {#ffd23f}Costura Dimensional{/} liga dois ilhós dourados com uma ponte de fio.',
-  '{#ffd23f}Descosturar a Realidade{/} abre paredes costuradas e tira a armadura dos inimigos.',
-  'O {#ffd23f}Remendo Temporal{/} faz plataformas que desabaram voltarem no tempo.',
+  'A {#ffd23f}Costura Dimensional{/} faz pontes entre ilhós, puxa inimigos e vira gancho para tetos.',
+  '{#ffd23f}Descosturar a Realidade{/} corta todos os inimigos em volta e abre paredes costuradas.',
+  'O {#ffd23f}Remendo Temporal{/} rebobina o mundo uns 5 segundos. Plataformas que caíram voltam!',
   'O {#ffd23f}Retalho Fantasma{/} distrai inimigos e pesa sobre placas de pressão.',
   'Bata em inimigos para encher o medidor da {#ffd23f}Forma Desfiada{/}.',
   'Cada fase esconde {#ffd23f}3 estrelas costuradas{/}. Procure em cantos suspeitos!',

@@ -5,25 +5,22 @@
 //   Caminho curto (3 estrelas, checkpoint) até a ARENA (camera.lockTo). No centro, no
 //   alto, uma GAIOLA de fios dourados ('Y' = thread_barrier) guarda o CORAÇÃO do Avesso
 //   (tailor_heart). Parapeitos laterais e a plataforma da gaiola ('=').
-// Chefe 'boss_tailor' (Enemy, boss=true, 40 PV × poder; a barra da HUD usa o próprio chefe).
-//   Fase 1 (100→75%): CHUVA DE AGULHAS (cada uma mostra a linha de queda antes) e
-//     CHICOTADA DE FIO (linha pontilhada mira; depois vira perigo). Os ILHÓS nos ombros
-//     brilham: Costura Dimensional (laço, stitchTarget → onStitched) o amarra → cai
-//     ATORDOADO 2,6 s (pode pisar e bater). Fora disso o chicote dá 25%.
-//   Fase 2 (75→25%): a arena vira FRAGMENTOS dos mundos anteriores, 12,5% cada,
-//     e a habilidade do mundo é equipada sozinha (se o Tico a tiver):
-//       Floresta (W1) — mesma regra da costura: amarrar → bater.
-//       Oceano (W2)   — armadura de coral costurada (armored): Descosturar tira por 5 s.
-//       Relógios (W3) — só os PONTEIROS-AGULHA refletidos com o Remendo Temporal ferem
-//                       (voltam teleguiados) → atordoado 1,6 s.
-//       Quarto (W4)   — escuro; ele AGARRA (mão gigante pelo chão, aviso dos olhos). Se
-//                       pegar o Retalho Fantasma, fica preso 3 s (janela).
-//   Fase 3 (25→0%): FORMA GIGANTE (fundo da arena). Mãos gigantes esmagam (sombra 1 s),
-//     agulhas caem; orbes de desfiar aparecem nos parapeitos. O coração só sente golpes
-//     com a Forma Desfiada ativa (atravessa a gaiola 'Y') ou a Tempestade de Fios.
+// Chefe 'boss_tailor' (Enemy, boss=true, 28 PV × poder; a barra da HUD usa o próprio chefe).
+// VERSÃO CASUAL: toda etapa se vence só no soco; habilidades são bônus.
+//   Regra geral: depois de cada CHICOTADA (linha pontilhada 1 s) ou agarrão errado ele
+//   fica CANSADO no chão 2,2–2,4 s = dano cheio. Fora disso o soco vale 40%.
+//   Fase 1 (100→75%): chuva de agulhas (3–4, linha de queda 1 s) e chicotada.
+//     Costura nos ilhós dos ombros: amarra 2,6 s (bônus).
+//   Fase 2 (75→25%): fragmentos dos mundos (12,5% cada): Floresta, Oceano (coral
+//     bloqueia fora das janelas; Descosturar tira), Relógios (2 ponteiros lentos;
+//     o Remendo devolve), Quarto (mão rasteira — pule; errou = cansado).
+//   Fase 3 (25→0%): FORMA GIGANTE. 3 mãos (sombra 1,1 s) e agulhas; então ele
+//     cansa e o CORAÇÃO escapa da gaiola até o chão por 4,2 s: soque! (A Forma
+//     Desfiada ainda alcança o coração na gaiola.)
+//   Entre etapas cai um coração. Agulhas/mão rasteira tiram meio coração.
 //   0 PV → cutscene 'ending_choice' (cutscenes/ending.js).
-// Justiça: corpo sólido (empurra; a esquiva não atravessa), encostar fere (em cima também),
-// pisar só vale atordoado. Cada ataque tem aviso ≥ 0,8 s.
+// Justiça: corpo sólido (empurra) mas NÃO fere; pisar só vale atordoado.
+// Cada ataque tem aviso ≥ 0,8 s.
 // Cutscene: 'boss5_intro' (ao entrar na arena; curta nas tentativas).
 // =============================================================================
 import { Entity } from '../../engine/entity.js';
@@ -55,9 +52,9 @@ const OUT = '#06030a', PATCH = ['#22142e', '#2a1a3a', '#3a2452', '#4a2e6a'], THR
 const NEEDLE = ['#5a6070', '#a8b0c0', '#eef2ff'], GOLD = '#ffd23f', BTN = ['#7a2a9a', '#c070ff'], BTN2 = ['#8a6a20', '#e8c050'];
 const Rn = Math.round;
 const FRAGS = [
-  { id: 'forest', name: 'Floresta', ab: 'stitch', tint: '#2e6a3a', hint: 'Lace os ilhós com a Costura Dimensional!' },
-  { id: 'ocean', name: 'Oceano', ab: 'unstitch', tint: '#1e5a8a', hint: 'Descosture a armadura de coral!' },
-  { id: 'clocks', name: 'Relógios', ab: 'rewind', tint: '#8a6a2a', hint: 'Devolva os ponteiros com o Remendo Temporal!' },
+  { id: 'forest', name: 'Floresta', ab: 'stitch', tint: '#2e6a3a', hint: 'Soque quando ele cansar! (Costura nos ilhós: bônus)' },
+  { id: 'ocean', name: 'Oceano', ab: 'unstitch', tint: '#1e5a8a', hint: 'Coral duro: soque quando ele cansar! (Descosturar: bônus)' },
+  { id: 'clocks', name: 'Relógios', ab: 'rewind', tint: '#8a6a2a', hint: 'Soque quando ele cansar! (Remendo nos ponteiros: bônus)' },
   { id: 'bedroom', name: 'Quarto', ab: 'decoy', tint: '#2a1e48', hint: 'Engane a mão com o Retalho Fantasma!' },
 ];
 
@@ -115,7 +112,7 @@ const segDist = (px, py, x0, y0, x1, y1) => {
 /** Agulha: cai do teto (aviso com linha) ou voa reta; `homing` = ponteiro de relógio refletível. */
 class TailorNeedle extends EnemyProjectile {
   constructor(level, x, y, props = {}) {
-    super(level, x, y, { w: 6, h: 6, life: 6, color: NEEDLE[2], reflectable: !!props.clock, solidStop: false, ...props });
+    super(level, x, y, { w: 6, h: 6, life: 6, color: NEEDLE[2], reflectable: !!props.clock, solidStop: false, damage: 0.5, ...props });
     this.warn = props.warn || 0; this.fvx = this.vx; this.fvy = this.vy; this.clock = !!props.clock;
     if (this.warn > 0) { this.vx = 0; this.vy = 0; }
     this.ang = Math.atan2(this.fvy || 1, this.fvx);
@@ -158,7 +155,7 @@ class GrabHand extends Entity {
   constructor(level, x, y, props = {}) {
     super(level, x, y, props);
     this.w = 30; this.h = 20; this.x = x - 15; this.y = y - 10; this.dir = props.dir || 1;
-    this.vx = this.dir * 250; this.enemy = true; this.contactDamage = 1; this.z = 46; this.alwaysUpdate = true;
+    this.vx = this.dir * 180; this.enemy = true; this.contactDamage = 0.5; this.z = 46; this.alwaysUpdate = true;
   }
   update(dt) {
     this.t += dt; this.x += this.vx * dt;
@@ -235,20 +232,29 @@ class TailorHeart extends Entity {
   update(dt) {
     this.t += dt; if (this.hintCd > 0) this.hintCd -= dt;
     const b = this.boss;
+    const k = b && b.state === 'giant' ? (b.heartK || 0) : 0;
+    // cansado, o gigante deixa o coração escapar da gaiola até a altura do soco
+    const e = k * k * (3 - 2 * k), y = HEART.y + (FLOOR - 24 - HEART.y) * e;
+    this.x = HEART.x - this.w / 2; this.y = y - this.h / 2;
+    this.open = k > 0.85;
     this.hittable = !!(b && b.state === 'giant');
     this.light = { r: b && b.state === 'giant' ? 46 : 24, color: THREAD, i: 0.6 };
   }
   onHit(dmg, src, info = {}) {
     const b = this.boss, p = this.level.player;
     if (!b || b.state !== 'giant') return false;
-    if ((p && p.mods.phase) || info.kind === 'blast') return b.heartHit(dmg, info.kind === 'blast');
-    if (this.hintCd <= 0) { this.hintCd = 3; spawnFloatingText(this.level, this.cx, this.y - 8, 'Só a Forma Desfiada alcança!', GOLD); }
+    if (this.open || (p && p.mods.phase) || info.kind === 'blast') return b.heartHit(dmg, info.kind === 'blast');
+    if (this.hintCd <= 0) { this.hintCd = 3; spawnFloatingText(this.level, this.cx, this.y - 8, 'Desvie das mãos: ele vai cansar!', GOLD); }
     audio.sfx('armor_clink', { cooldown: 0.1 });
     return false;
   }
   hurt(n, src, opts) { return this.onHit(n, src, opts || {}); }
   draw(ctx) {
     const b = this.boss, on = b && b.state === 'giant';
+    if (this.open && Math.floor(this.t * 6) % 2 === 0) {   // janela: contorno dourado
+      ctx.fillStyle = GOLD;
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillRect(Rn(this.cx + Math.cos(a) * 15), Rn(this.cy + Math.sin(a) * 14), 2, 1); }
+    }
     const beat = 1 + Math.max(0, Math.sin(this.t * (on ? 6 : 2.5))) * 0.25;
     const x = Rn(this.cx), y = Rn(this.cy);
     drawGlow(ctx, x, y, Rn(16 * beat), THREAD, on ? 0.6 : 0.3);
@@ -278,7 +284,7 @@ class TailorBoss extends Enemy {
     this.boss = true; this.bossName = 'O Costureiro';
     this.bindable = false; this.flying = true; this.alwaysUpdate = true; this.alwaysDraw = true;
     this.z = 30; this.w = BW; this.h = BH; this.place(ACX + 90);
-    this.maxHp = this.hp = Math.max(24, Math.round(40 * (getStats().power || 1)));
+    this.maxHp = this.hp = Math.max(18, Math.round(28 * (getStats().power || 1)));   // −30% (versão casual)
     this.drops = { buttons: 0 };
     this.stage = 0; this.state = 'dormant'; this.st = 0; this.qi = 0; this.pending = false;
     this.facing = -1; this.alpha = 1; this.armorT = 0; this.hintCd = 0; this.taught = {};
@@ -295,7 +301,8 @@ class TailorBoss extends Enemy {
   go(s) {
     this.state = s; this.st = 0; this.fired = 0;
     const st = STUN.has(s), giant = s === 'giant';
-    this.contact = this.enemy = FIGHT.has(s) && !st && !giant;
+    // o corpo empurra mas NÃO fere: só chicote, agulhas e mãos ferem
+    this.contact = false; this.enemy = st && s !== 'tired'; this.contactDamage = 0;
     this.hittable = FIGHT.has(s) && !giant;
     this.stompable = st && s !== 'tired';
     if (st) this.place(this.cx, FLOOR);
@@ -310,7 +317,7 @@ class TailorBoss extends Enemy {
     this.light = { r: 56, color: THREAD, i: 0.5 };
     this.equip('stitch');
     this.go('idle'); this.idleDelay = 0.9;
-    L.toast('Lace os ilhós dos ombros com a Costura Dimensional!', 'icon_ab_stitch');
+    L.toast('Desvie da chicotada: depois dela ele CANSA. Aí, soque!', 'icon_ab_stitch');
   }
   equip(ab) { if (save.data.abilities?.[ab]) save.data.equippedAbility = ab; }
 
@@ -347,13 +354,12 @@ class TailorBoss extends Enemy {
   hurt(amount = 1, src = null) {
     if (!this.fighting || this.invuln > 0 || this.state === 'giant') return false;
     const f = this.fid;
+    // versão casual: CANSADO (depois de cada chicotada/agarrão) ou atordoado = dano cheio;
+    // fora disso o soco ainda vale 40% (a armadura de coral só bloqueia fora das janelas)
     let mul;
-    if (this.stunned && this.state !== 'tired') mul = 0.5;
-    else if (f === 'ocean' && !this.armored) mul = 0.5;
-    else if (f === 'p1') mul = 0.25;
-    else mul = 0;
-    if (f === 'ocean' && this.armored) { audio.sfx('armor_clink', { cooldown: 0.1 }); this.hint(FRAGS[1].hint); return false; }
-    if (mul <= 0) { audio.sfx('armor_clink', { cooldown: 0.1 }); this.hint(this.frag ? this.frag.hint : 'Ele está protegido!'); return false; }
+    if (this.stunned) mul = 1;
+    else if (f === 'ocean' && this.armored) { audio.sfx('armor_clink', { cooldown: 0.1 }); this.hint('Coral duro! Espere ele cansar (ou descosture).'); return false; }
+    else mul = 0.4;
     return this.hurtRaw(amount * mul);
   }
   hurtRaw(n) {
@@ -368,7 +374,7 @@ class TailorBoss extends Enemy {
     return true;
   }
   heartHit(dmg, blast) {
-    const L = this.level, n = (blast ? dmg * 0.8 : dmg) * 0.5;
+    const L = this.level, n = blast ? dmg * 0.8 : dmg;
     this.hp = Math.max(0, this.hp - n);
     audio.sfx('boss_hit'); L.shake(0.2); L.hitstop(0.05);
     L.particles.emit('thread', HEART.x, HEART.y, 8, { colors: [THREAD, THREAD_L, GOLD] });
@@ -411,10 +417,10 @@ class TailorBoss extends Enemy {
       // forma gigante
       this.equip('unravel');
       audio.playMusic?.('boss_tailor_final', { fade: 1.5 });
-      L.toast('O coração! Junte carga e use a Forma Desfiada!', 'icon_ab_unravel');
+      L.toast('Desvie das mãos gigantes: quando ele cansar, o coração desce. Soque!', 'icon_ab_unravel');
       for (const [x, y] of ORBS) L.spawn('unravel_orb', x * T, y * T, { respawn: 6 });
     }
-    if (this.stage >= 2) L.spawn('heart', ACX - 8, FLOOR - 24);
+    if (this.stage >= 1) L.spawn('heart', ACX - 8, FLOOR - 24);
   }
 
   // ---------------------------------------------------------------- ataques
@@ -424,8 +430,8 @@ class TailorBoss extends Enemy {
       p1: ['needles', 'lash', 'walk', 'lash', 'needles', 'lash'],
       forest: ['lash', 'needles', 'lash', 'walk'],
       ocean: ['lash', 'sidewave', 'walk', 'needles'],
-      clocks: ['throw', 'needles', 'throw', 'walk'],
-      bedroom: ['grab', 'needles', 'grab'],
+      clocks: ['throw', 'lash', 'needles', 'walk'],
+      bedroom: ['grab', 'needles', 'lash'],
     }[f];
     const k = P[this.qi++ % P.length];
     if (k === 'needles') this.go('needlewind');
@@ -441,22 +447,22 @@ class TailorBoss extends Enemy {
       let x;
       for (let k = 0; k < 8; k++) { x = i === 0 && p ? p.cx : rand(AX0 + 10, AX1 - 10); if (xs.every((o) => Math.abs(o - x) > 28)) break; }
       xs.push(x);
-      L.add(new TailorNeedle(L, x, ATOP + 4, { vx: 0, vy: 230, warn: warn + i * 0.12 }));
+      L.add(new TailorNeedle(L, x, ATOP + 4, { vx: 0, vy: 200, warn: warn + i * 0.15 }));
     }
     audio.sfx('needle', { cooldown: 0.1 });
   }
   sideWave() {
     const L = this.level, p = L.player, d = p && p.cx < ACX ? 1 : -1, x = d > 0 ? AX0 + 4 : AX1 - 4;
     const ys = [FLOOR - 8, FLOOR - 40, FLOOR - 72].sort(() => Math.random() - 0.5).slice(0, 2);
-    for (const y of ys) L.add(new TailorNeedle(L, x, y, { vx: d * 170, vy: 0, warn: 0.9 }));
+    for (const y of ys) L.add(new TailorNeedle(L, x, y, { vx: d * 130, vy: 0, warn: 1.0 }));
     audio.sfx('needle');
   }
   throwClock() {
     const L = this.level, t = this.target(), ox = this.cx, oy = this.y + 20;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox) - ox);
-    for (let i = 0; i < 3; i++) {
-      const a = base + (i - 1) * 0.25;
-      L.add(new TailorNeedle(L, ox, oy, { vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, warn: 0.15 + i * 0.15, clock: true }));
+    for (let i = 0; i < 2; i++) {
+      const a = base + (i - 0.5) * 0.45;
+      L.add(new TailorNeedle(L, ox, oy, { vx: Math.cos(a) * 100, vy: Math.sin(a) * 100, warn: 0.2 + i * 0.3, clock: true }));
     }
     audio.sfx('clock_tick'); audio.sfx('whoosh');
   }
@@ -470,8 +476,7 @@ class TailorBoss extends Enemy {
   grabMissed() {
     if (this.state !== 'grab') return;
     this.alpha = 1;
-    if (!save.data.abilities?.decoy) { this.go('tired'); this.stunDur = 2; this.state = 'stunned'; this.stompable = true; this.contact = this.enemy = false; return; }
-    this.idleDelay = 0.8; this.go('idle');
+    this.go('tired'); this.stunDur = 2.4;            // errou o agarrão: fica cansado (janela)
   }
 
   think(dt) {
@@ -490,24 +495,27 @@ class TailorBoss extends Enemy {
       }
       case 'needlewind':
         bob();
-        if (this.st >= 0.5) { this.rain(this.stage >= 3 ? 6 : 5); this.idleDelay = 1.4; this.go('idle'); }
+        if (this.st >= 0.8) { this.rain(this.stage >= 3 ? 4 : 3); this.idleDelay = 1.6; this.go('idle'); }
         break;
       case 'lashwind': {
         faceT(); bob();
-        if (this.st < 0.55 && t) this.lashT = { x: t.cx, y: t.cy };
+        if (this.st < 0.5 && t) this.lashT = { x: t.cx, y: t.cy };
         const hx = this.cx + this.facing * 16, hy = this.y + 30;
         const tx = this.lashT ? this.lashT.x : hx + this.facing * 100, ty = this.lashT ? this.lashT.y : hy;
         const d = Math.hypot(tx - hx, ty - hy) || 1, len = 170;
         this.lash = { x0: hx, y0: hy, x1: hx + ((tx - hx) / d) * len, y1: hy + ((ty - hy) / d) * len, live: false };
-        if (this.st >= 0.85) { this.lash.live = true; audio.sfx('whip_big', { pitch: 0.7 }); this.go('lash'); }
+        if (this.st >= 1.0) { this.lash.live = true; audio.sfx('whip_big', { pitch: 0.7 }); this.go('lash'); }
         break;
       }
       case 'lash':
-        if (this.lash && p && p.state !== 'dead' && segDist(p.cx, p.cy, this.lash.x0, this.lash.y0, this.lash.x1, this.lash.y1) < 10) p.hurt(1, this);
-        if (this.st >= 0.3) { this.clearLash(); this.go('lashpost'); }
+        if (this.lash && p && p.state !== 'dead' && segDist(p.cx, p.cy, this.lash.x0, this.lash.y0, this.lash.x1, this.lash.y1) < 10) p.hurt(0.5, this);   // meio coração
+        if (this.st >= 0.3) {
+          this.clearLash(); this.go('tired'); this.stunDur = 2.2;   // depois da chicotada: CANSADO = janela de soco
+          if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 14, 'Cansado! Soque agora!', GOLD); }
+        }
         break;
       case 'lashpost': bob(); if (this.st >= 0.7) this.go('idle'); break;
-      case 'throwwind': faceT(); bob(); if (this.st >= 0.7) { this.throwClock(); this.idleDelay = 1.5; this.go('idle'); } break;
+      case 'throwwind': faceT(); bob(); if (this.st >= 0.9) { this.throwClock(); this.idleDelay = 1.5; this.go('idle'); } break;
       case 'grabwind': {
         // some nas sombras e aparece no canto oposto ao alvo
         if (this.st === 0 || this.grabSide === undefined) this.grabSide = t && t.cx > ACX ? -1 : 1;
@@ -516,7 +524,7 @@ class TailorBoss extends Enemy {
         this.facing = -this.grabSide;
         if (this.st >= 1.1) {
           const tg = this.target(), gy = clamp(tg ? tg.cy : FLOOR - 12, FLOOR - 70, FLOOR - 10);
-          L.add(new GrabHand(L, this.cx + this.facing * 20, gy, { dir: this.facing }));
+          L.add(new GrabHand(L, this.cx + this.facing * 20, clamp(gy, FLOOR - 12, FLOOR - 12), { dir: this.facing }));
           audio.sfx('w4e_grab', { cooldown: 0.2 }); this.grabSide = undefined; this.go('grab');
         }
         break;
@@ -530,19 +538,36 @@ class TailorBoss extends Enemy {
         this.place(damp(this.cx, ACX + (this.stage === 5 ? 0 : 90), 3, dt), FLOOR - HOVER);
         if (this.stage === 5) this.giantK = Math.min(1, this.giantK + dt * 0.6);
         if (this.st >= 2.2) {
-          if (this.stage === 5) { this.go('giant'); this.handT = 1.5; this.rainT = 4; }
+          if (this.stage === 5) { this.go('giant'); this.handT = 1.5; this.rainT = 4; this.handN = 0; this.giantTired = 0; this.heartK = 0; }
           else { this.idleDelay = 0.8; this.armored = this.fid === 'ocean'; this.go('idle'); }
         }
         break;
       case 'giant': {
         this.giantK = 1;
         this.handT -= dt; this.rainT -= dt;
-        if (this.handT <= 0) {
-          this.handT = 2.4;
-          const x = clamp(p ? p.cx + rand(-10, 10) : ACX, AX0 + 24, AX1 - 24);
-          L.add(new GiantHand(L, x, 0, { warn: 1.0 }));
+        // versão casual: a cada 3 mãos ele CANSA — o coração escapa da gaiola e desce
+        // até o chão por 4 s (qualquer soco fere). A Forma Desfiada continua valendo.
+        if (this.giantTired > 0) {
+          this.giantTired -= dt;
+          this.heartK = Math.min(1, this.heartK + dt * 1.6);
+          if (this.giantTired <= 0) { this.handN = 0; this.handT = 1.6; this.rainT = 3; }
+          break;
         }
-        if (this.rainT <= 0) { this.rainT = 5.5; this.rain(4, 1.0); }
+        this.heartK = Math.max(0, (this.heartK || 0) - dt * 1.6);
+        if (this.handT <= 0) {
+          this.handN = (this.handN || 0) + 1;
+          if (this.handN > 3) {
+            this.giantTired = 4.2;
+            for (const e of L.entities) if (!e.dead && (e instanceof TailorNeedle || e instanceof GiantHand)) e.remove();
+            audio.sfx('boss_roar', { pitch: 0.7, vol: 0.5 });
+            spawnFloatingText(L, HEART.x, HEART.y - 20, 'O coração escapou! Soque!', GOLD);
+            break;
+          }
+          this.handT = 2.6;
+          const x = clamp(p ? p.cx + rand(-10, 10) : ACX, AX0 + 24, AX1 - 24);
+          L.add(new GiantHand(L, x, 0, { warn: 1.1 }));
+        }
+        if (this.rainT <= 0) { this.rainT = 6; this.rain(3, 1.0); }
         break;
       }
       case 'defeated':
@@ -569,7 +594,7 @@ class TailorBoss extends Enemy {
     if ((this.fighting && this.state !== 'giant') || this.state === 'transition') this.solidVsPlayer();
   }
   onStomp(p) {
-    if (!this.stompable || (this.stompCd || 0) > 0) { p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170; p.hurt(1, this); return; }
+    if (!this.stompable || (this.stompCd || 0) > 0) { p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170; return; }
     this.stompCd = 0.6;
     this.hurtRaw(1.2 * (p.stats?.power || 1));
   }
@@ -606,7 +631,7 @@ class TailorBoss extends Enemy {
     fillEllipse(ctx, cx + 28, top + 40, 9, 9, BTN2[0]); fillEllipse(ctx, cx + 28, top + 40, 4, 4, BTN2[1]);
     ctx.fillStyle = THREAD; for (let x = cx - 30; x < cx + 30; x += 4) ctx.fillRect(x, top + 66, 2, 1);
     // rasgo do peito em volta do coração
-    ctx.fillStyle = '#120818'; fillEllipse(ctx, HEART.x, HEART.y, 30, 24, '#120818');
+    fillEllipse(ctx, HEART.x, HEART.y, 30, 24, '#120818');
     ctx.fillStyle = THREAD;
     for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * 0.63; ctx.fillRect(Rn(HEART.x + Math.cos(a) * 30), Rn(HEART.y + Math.sin(a) * 24), 2, 1); }
     ctx.globalAlpha = 1;
@@ -660,7 +685,7 @@ class TailorBoss extends Enemy {
       ctx.fillStyle = GOLD;
       for (let y = this.y + 6; y < this.bottom - 4; y += 7) for (let x = this.x - 2; x < this.right + 2; x += 2) if ((x + y) % 4 === 0) ctx.fillRect(Rn(x), Rn(y + Math.sin(x * 0.4) * 1.5), 1, 1);
     }
-    if (this.stunned && s !== 'tired') {
+    if (this.stunned) {
       for (let i = 0; i < 3; i++) { const an = this.t * 5 + i * 2.1; ctx.fillStyle = i % 2 ? GOLD : '#ffffff'; ctx.fillRect(Rn(this.cx + Math.cos(an) * 14), Rn(this.y - 2 + Math.sin(an) * 3), 2, 2); }
     }
   }

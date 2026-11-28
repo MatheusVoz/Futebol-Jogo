@@ -377,15 +377,17 @@ const AB = {
   stitch: { fx: fxStitch, lines: [
     { expr: 'surprised', text: 'Minhas costuras... estão brilhando dourado!' },
     { expr: 'happy', text: 'Perto de um ilhó dourado, use a habilidade: eu costuro uma ponte de fio até outro ilhó!' },
-    { expr: 'determined', text: 'Se tiver mais de um, ↑ e ↓ escolhem. Longe deles, o fio laça os inimigos!' }] },
+    { expr: 'determined', text: 'Com um inimigo na frente, o fio laça, puxa ele até mim e amarra. Que puxão!' },
+    { expr: 'happy', text: 'E sem nada por perto, a agulha vira gancho: crava num ilhó ou no teto e me puxa até lá!' }] },
   unstitch: { fx: fxUnstitch, lines: [
     { expr: 'surprised', text: 'Eu puxei um fio... e a rede inteira se desmanchou!' },
-    { expr: 'happy', text: 'Perto de costuras, use a habilidade: paredes costuradas se abrem e armaduras caem.' },
-    { expr: 'determined', text: 'Armadilhas se desarmam também. E às vezes... aparecem segredos escondidos!' }] },
+    { expr: 'happy', text: 'Use a habilidade: tesouras giram à minha volta e cortam todos os inimigos perto!' },
+    { expr: 'determined', text: 'E as costuras se soltam: paredes se abrem, armaduras caem, armadilhas desarmam... e segredos aparecem!' }] },
   rewind: { fx: fxRewind, lines: [
     { expr: 'surprised', text: 'O tempo... voltou? Só um pouquinho, mas voltou!' },
-    { expr: 'happy', text: 'Use a habilidade: o que está perto volta uns 3 segundos. Pontes, blocos, novelos...' },
-    { expr: 'confused', text: 'Até projéteis voltam pra quem jogou! Só não funciona em mim, em inimigos e em selos roxos.' }] },
+    { expr: 'happy', text: 'Use a habilidade: o mundo rebobina uns 5 segundos! Eu, os inimigos, os tiros... tudo volta.' },
+    { expr: 'determined', text: 'Perto de pontes, blocos e novelos, eles voltam e eu fico onde estou. Projéteis perto voltam pra quem jogou!' },
+    { expr: 'confused', text: 'Só o que eu peguei e quem eu derrotei não volta. E selos roxos não deixam o tempo voltar.' }] },
   decoy: { fx: fxDecoy, lines: [
     { expr: 'happy', text: 'Use a habilidade: eu lanço uma cópia de retalhos que distrai inimigos e pesa em placas.' },
     { expr: 'determined', text: '↑ lança alto, ↓ solta aos meus pés. Usando de novo, eu troco de lugar com ela!' }] },

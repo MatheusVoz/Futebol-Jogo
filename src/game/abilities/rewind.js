@@ -19,6 +19,8 @@
 //   chefes (boss), entidades `rewindable` (já tratadas acima), `noWorldRewind`, veículos,
 //   fases de rolagem automática (level.scroller) e cutscenes ficam de fora; a gravação é
 //   zerada em teleportes/cutscenes; o Tico nunca volta para dentro de algo sólido.
+//   Se houver objetos do tempo (rewindable) no raio, o TICO FICA ONDE ESTÁ (os puzzles do
+//   Mundo 3 contam com isso) e só o resto do mundo volta.
 //   Contrato opcional: captureWorld()→objeto / restoreWorld(s) inclui uma entidade na volta.
 // Contrato para outras entidades: rewindable=true + captureState()→objeto NOVO +
 //   restoreState(s); opcionais onRewindStart() / onRewound().
@@ -38,7 +40,7 @@
 // =============================================================================
 import { Entity } from '../../engine/entity.js';
 import { TILE, approach, makeRng, rectsOverlap } from '../../engine/util.js';
-import { defineImage, drawImage, getImage } from '../../engine/sprites.js';
+import { defineImage, drawImage, getImage, drawSprite } from '../../engine/sprites.js';
 import { audio, registerSfx } from '../../engine/audio.js';
 import { font } from '../../engine/font.js';
 import { game } from '../../engine/game.js';
@@ -194,7 +196,7 @@ class RewindRecorder extends Entity {
     }
   }
   applySnap(e, sn) {
-    if (!sn || e.dead || e.dying) return;
+    if (!sn || e.dead || e.dying || (sn.k === 'shot' && e.reflected)) return;
     try {
       if (sn.k === 'custom') { e.restoreWorld(sn.s); return; }
       for (const key in sn) if (key !== 'k') e[key] = sn[key];
@@ -231,7 +233,8 @@ class RewindRecorder extends Entity {
     }
     return true;
   }
-  startWorld(p) {
+  /** withPlayer=false: o Tico fica onde está (uso em puzzles do tempo — veja onPress). */
+  startWorld(p, withPlayer = true) {
     const frames = this.world.slice();
     this.world.length = 0;
     if (frames.length < WORLD_MIN) return false;
@@ -240,20 +243,23 @@ class RewindRecorder extends Entity {
     for (const f of frames) for (const e of f.ents.keys()) ents.add(e);
     const frozen = [];
     for (const e of ents) {
-      if (e.dead || e.dying) continue;
+      if (e.dead || e.dying || e.reflected) continue;
       // congela a lógica própria durante a fita (sombra de instância, desfeita no fim)
       const key = e instanceof Enemy ? 'think' : 'update';
       if (!hasOwn(e, key)) { e[key] = NOOP; frozen.push([e, key]); }
       e.rewinding = true;
     }
     const wasState = p.state;
-    if (p.state === 'normal' || p.state === 'dash' || p.state === 'hurt') p.state = 'frozen';
+    if (withPlayer) {
+      if (p.state === 'normal' || p.state === 'dash' || p.state === 'hurt') p.state = 'frozen';
+      p.groundEntity = null;
+    }
     p.invuln = Math.max(p.invuln || 0, PLAY + 0.5);
-    p.groundEntity = null;
     L._grapple?.release?.(false);
     L._worldRewinding = true;
-    this.wplay = { t: 0, frames, frozen, ents, wasState, trail: [], tick: 0, lastOk: { x: p.x, y: p.y } };
+    this.wplay = { t: 0, frames, frozen, ents, wasState, withPlayer, trail: [], tick: 0, lastOk: { x: p.x, y: p.y }, secs: frames.length * SAMPLE };
     this.vhs = 1;
+    if (!this.fx || this.fx.dead) this.fx = L.add(new RewindVhs(L, this));
     audio.sfx('rewind_world');
     audio.duck(0.3, 0.15);
     return true;
@@ -266,14 +272,16 @@ class RewindRecorder extends Entity {
     const n = w.frames.length, fi = (1 - ke) * (n - 1);
     const i0 = Math.floor(fi), i1 = Math.min(n - 1, i0 + 1), f = fi - i0;
     const A = w.frames[i0].p, B = w.frames[i1].p;
-    const x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f;
-    if (this.freeAt(p, x, y)) { p.x = x; p.y = y; w.lastOk = { x, y }; }
-    else { p.x = w.lastOk.x; p.y = w.lastOk.y; }
-    p.vx = 0; p.vy = 0; p.dropT = 0.2; p.groundEntity = null;
-    p.facing = A.facing || p.facing;
+    if (w.withPlayer) {
+      const x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f;
+      if (this.freeAt(p, x, y)) { p.x = x; p.y = y; w.lastOk = { x, y }; }
+      else { p.x = w.lastOk.x; p.y = w.lastOk.y; }
+      p.vx = 0; p.vy = 0; p.dropT = 0.2; p.groundEntity = null;
+      p.facing = A.facing || p.facing;
+    }
     const fr = w.frames[Math.round(fi)];
     for (const [e, sn] of fr.ents) this.applySnap(e, sn);
-    if ((w.tick++) % 3 === 0) { w.trail.push({ x: p.x, y: p.y }); if (w.trail.length > 6) w.trail.shift(); }
+    if (w.withPlayer && (w.tick++) % 3 === 0) { w.trail.push({ x: p.x, y: p.y }); if (w.trail.length > 6) w.trail.shift(); }
     if (Math.random() < 0.5) L.particles.emit('rewind_glyph', p.cx + (Math.random() - 0.5) * 16, p.cy, 1);
     if (k >= 1) this.endWorld(true);
   }
@@ -287,11 +295,13 @@ class RewindRecorder extends Entity {
     if (!full) return;
     const F0 = w.frames[0];
     for (const [e, sn] of F0.ents) this.applySnap(e, sn);
-    if (this.freeAt(p, F0.p.x, F0.p.y)) { p.x = F0.p.x; p.y = F0.p.y; }
-    if (!this.freeAt(p, p.x, p.y)) pushOut(L, p);
-    p.vx = F0.p.vx; p.vy = F0.p.vy; p.facing = F0.p.facing || p.facing;
-    if (p.state === 'frozen') p.state = 'normal';
-    p.hurtT = 0;
+    if (w.withPlayer) {
+      if (this.freeAt(p, F0.p.x, F0.p.y)) { p.x = F0.p.x; p.y = F0.p.y; }
+      if (!this.freeAt(p, p.x, p.y)) pushOut(L, p);
+      p.vx = F0.p.vx; p.vy = F0.p.vy; p.facing = F0.p.facing || p.facing;
+      if (p.state === 'frozen') p.state = 'normal';
+      p.hurtT = 0;
+    }
     // projéteis disparados depois do retrato mais antigo "desdisparam"
     for (const e of L.entities) {
       if (e.dead || !(e instanceof EnemyProjectile) || e.reflected || F0.ents.has(e)) continue;
@@ -443,6 +453,19 @@ class RewindRecorder extends Entity {
         ctx.restore();
       });
     }
+    // ---- rastro fantasma do Tico voltando no tempo
+    if (this.wplay && L.player) {
+      const pl = L.player;
+      this.wplay.trail.forEach((g, i) => {
+        if (Math.abs(g.x - pl.x) + Math.abs(g.y - pl.y) < 3) return;
+        ctx.save();
+        ctx.globalAlpha = 0.1 + i * 0.07;
+        ctx.filter = GHOST_FILTER;
+        ctx.translate(Rn(g.x - pl.x), Rn(g.y - pl.y));
+        try { drawSpriteGhost(ctx, pl); } catch (err) { /* ignore */ }
+        ctx.restore();
+      });
+    }
     // ---- selos roxos + prévia do alcance
     if (!save.data.abilities?.rewind) return;
     const p = L.player;
@@ -480,6 +503,92 @@ class RewindRecorder extends Entity {
   }
 }
 registerEntity('rewind_recorder', RewindRecorder);
+
+/** Desenha só o sprite do Tico (sem efeitos de habilidade) para o rastro. */
+function drawSpriteGhost(ctx, p) {
+  drawSprite(ctx, 'tico', p.anim || 'idle', p.frame || 0, Rn(p.x + p.w / 2), Rn(p.y + p.h), { flip: p.facing < 0, variant: SEPIA });
+}
+
+// ============================================================================
+// EFEITO VHS (tela inteira, coords de mundo alinhadas à câmera) durante a volta geral
+// ============================================================================
+registerSfx('rewind_world', [
+  { wave: 'noise', dur: 0.72, attack: 0.6, vol: 0.28, filter: { type: 'bandpass', freq: 700, freqEnd: 6500, q: 0.8 } },      // prato ao contrário
+  { wave: 'sawtooth', freq: 160, freqEnd: 820, dur: 0.66, attack: 0.45, vol: 0.09, vibrato: { rate: 19, depth: 2.5 }, filter: { type: 'lowpass', freq: 900, freqEnd: 3200 } },   // fita chiando
+  { wave: 'square', freq: 1320, dur: 0.6, attack: 0.25, vol: 0.05, arp: [0, -3, -7, -12, -15, -19, -24], arpSpeed: 0.075 },  // tiques voltando
+  { wave: 'sine', freq: 240, freqEnd: 60, dur: 0.28, vol: 0.28, delay: 0.6 },                                                    // "clac" do play
+  { wave: 'noise', dur: 0.06, vol: 0.18, delay: 0.6, filter: { type: 'highpass', freq: 2500 } },
+]);
+class RewindVhs extends Entity {
+  constructor(level, rec) {
+    super(level, 0, 0, {});
+    this.rec = rec; this.w = 1; this.h = 1; this.z = 96;
+    this.alwaysUpdate = true; this.alwaysDraw = true;
+  }
+  update(dt) { this.t += dt; if (this.rec.dead) this.remove(); }
+  draw(ctx) {
+    const a = this.rec.vhs;
+    if (a <= 0.01) return;
+    const cam = this.level.camera, x0 = Rn(cam.rx ?? cam.x), y0 = Rn(cam.ry ?? cam.y);
+    const W = Math.ceil(cam.viewW) + 2, H = Math.ceil(cam.viewH) + 2, t = this.t;
+    const playing = !!this.rec.wplay;
+    ctx.save();
+    // 1) sépia: tira a cor (modo 'color') + calor
+    ctx.globalCompositeOperation = 'color';
+    ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#b08850';
+    ctx.fillRect(x0, y0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.12 * a; ctx.fillStyle = '#3a2008';
+    ctx.fillRect(x0, y0, W, H);
+    // 2) faixas de rastreio VHS (tiras deslocadas da própria tela) + chuvisco
+    if (playing) {
+      const c = ctx.canvas;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const sc = c.width / Math.max(1, cam.viewW);
+      for (let b = 0; b < 3; b++) {
+        const by = Math.floor(((t * (140 + b * 60) + b * 70) % (cam.viewH + 20)) - 10);
+        const bh = 3 + ((b * 5 + Math.floor(t * 30)) % 6);
+        const off = Math.round((Math.sin(t * 50 + b * 2) * 4 + (b - 1) * 3) * sc);
+        const sy = Math.max(0, Math.round(by * sc)), sh = Math.max(1, Math.round(bh * sc));
+        if (sy + sh < c.height) { ctx.globalAlpha = 0.85; ctx.drawImage(c, 0, sy, c.width, sh, off, sy, c.width, sh); }
+      }
+      ctx.restore();
+      ctx.globalAlpha = 0.5 * a;
+      for (let i = 0; i < 60; i++) {
+        const nx = x0 + ((i * 97 + Math.floor(t * 60) * 37) % W), ny = y0 + ((i * 53 + Math.floor(t * 60) * 71) % H);
+        ctx.fillStyle = i % 3 ? '#ffffff' : '#d8b078';
+        ctx.fillRect(nx, ny, 1 + (i % 4 === 0 ? 2 : 0), 1);
+      }
+    }
+    // 3) linhas de varredura
+    ctx.globalAlpha = 0.14 * a; ctx.fillStyle = '#1a0c04';
+    for (let yy = (Math.floor(t * 30) & 1); yy < H; yy += 2) ctx.fillRect(x0, y0 + yy, W, 1);
+    // 4) vinheta (bordas escuras)
+    ctx.globalAlpha = 0.22 * a; ctx.fillStyle = '#120804';
+    for (let i = 0; i < 6; i++) { ctx.fillRect(x0, y0 + i * 2, W, 2); ctx.fillRect(x0, y0 + H - 2 - i * 2, W, 2); ctx.fillRect(x0 + i * 2, y0, 2, H); ctx.fillRect(x0 + W - 2 - i * 2, y0, 2, H); }
+    // 5) "◀◀ REBOBINANDO" + contador
+    if (playing || a > 0.4) {
+      ctx.globalAlpha = Math.min(1, a * 1.4);
+      const tx = x0 + 10, ty = y0 + 30;
+      const blink = Math.floor(t * 4) % 2 === 0;
+      if (blink || !playing) {
+        ctx.fillStyle = '#1b1006';
+        for (const ox of [0, 7]) for (let i = 0; i < 7; i++) ctx.fillRect(tx + ox + i + 1, ty + 4 - Math.floor(i / 2) + 1, 1, Math.floor(i / 2) * 2 + 1 + 1);
+        ctx.fillStyle = '#ffffff';
+        for (const ox of [0, 7]) for (let i = 0; i < 7; i++) ctx.fillRect(tx + ox + i, ty + 4 - Math.floor(i / 2), 1, Math.floor(i / 2) * 2 + 1);
+      }
+      const w = this.rec.wplay;
+      const kk = w ? Math.min(1, w.t / PLAY) : 1;
+      const secs = w ? w.secs * (1 - (1 - kk) * (1 - kk)) : 0;   // quanto já voltou
+      const label = playing ? 'REBOBINANDO' : 'PLAY';
+      font.draw(ctx, label, tx + 18, ty + 1, { color: '#ffffff', outline: '#1b1006' });
+      if (playing) font.draw(ctx, '-' + secs.toFixed(1) + 's', tx + 24 + font.measure(label), ty + 1, { color: '#ffe0a8', outline: '#1b1006' });
+    }
+    ctx.restore();
+  }
+}
+registerEntity('rewind_vhs', RewindVhs);
 
 function recorderOf(level) {
   if (!level?.add) return null;
@@ -800,12 +909,13 @@ registerEntity('boulder', Boulder);
 // ============================================================================
 registerAbility('rewind', {
   name: 'Remendo Temporal', icon: 'icon_ab_rewind', cost: COST, cooldown: COOLDOWN, color: BLUE,
-  desc: 'Objetos próximos voltam ~3 s no tempo (blocos que desmoronaram, pontes, novelos) e projéteis são devolvidos. Não afeta você, inimigos nem objetos com selo roxo.',
+  desc: 'REBOBINA O MUNDO ~5 s: você, inimigos, projéteis e plataformas voltam para onde estavam (a vida e as moedas ficam). Objetos próximos (blocos, pontes, novelos) também voltam e projéteis perto são devolvidos. Selo roxo bloqueia.',
   onPress(p, level) {
     const rec = recorderOf(level);
     if (!rec || rec.busy) return;
     const { targets, sealed, shots } = rec.scan(p);
-    if (!targets.length && !shots.length) {
+    const world = rec.canWorld;
+    if (!targets.length && !shots.length && !world) {
       p.setCooldown('rewind', 0.5);
       audio.sfx('ui_denied');
       rec.fizzle(p, sealed);
@@ -819,6 +929,9 @@ registerAbility('rewind', {
     audio.sfx('rewind_cast');
     level.shake(0.15);
     rec.start(p, targets, shots, sealed);
+    // Perto de objetos do tempo (puzzles), o Tico fica onde está — como antes —
+    // e só o resto do mundo volta; sem eles, o Tico volta junto.
+    if (world) rec.startWorld(p, !targets.length);
   },
   update(p, dt) {
     if (p._rwCast > 0) p._rwCast -= dt;

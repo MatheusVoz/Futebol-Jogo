@@ -109,8 +109,8 @@ class ShadowHand extends Entity {
 // ONDA DE SOMBRA — rasteira, atravessa a arena (pule!)
 // =============================================================================
 class ShadowWave extends Entity {
-  constructor(level, dir) {
-    const x = dir > 0 ? AX0 + 2 : AX1 - 18;
+  constructor(level, dir, x0) {
+    const x = x0 ?? (dir > 0 ? AX0 + 2 : AX1 - 18);
     super(level, x, AFLOOR - 14, {});
     this.w = 16; this.h = 14; this.dir = dir; this.st = 0; this.z = 44; this.alwaysUpdate = true;
     this.enemy = false; this.contactDamage = 0.5;
@@ -288,15 +288,23 @@ class ShadowMother extends Entity {
         if (st > 1.6) this.go('idle');
         break;
       case 'wave':
-        if (!this.fired) { this.fired = 1; L.add(new ShadowWave(L, L.player.cx > ACX ? 1 : -1)); audio.sfx('sm_whisper'); }
+        if (!this.fired) {
+          // nasce DENTRO da tela (~190 px do Tico), com 1 s de aviso, e vem na direção dele
+          this.fired = 1;
+          const pc = L.player.cx, dir = pc > ACX ? 1 : -1;
+          const x0 = clamp(pc - dir * 190, AX0 + 2, AX1 - 18);
+          L.add(new ShadowWave(L, Math.sign(pc - x0) || dir, x0)); audio.sfx('sm_whisper');
+        }
         if (st > 2.4) this.go('idle');
         break;
       case 'barrage':
         // olhos piscam 0,9 s (aviso) e então 3 rajadas lentas de 3 bolinhas
         if (st > 0.9 && this.fired < 2 && st > 0.9 + this.fired * 1.2) {
           this.fired++;
-          const p = L.player, srcs = [[ACX - 90, EYE.cy - 18], [ACX + 88, EYE.cy - 12], [ACX - 40, EYE.cy + 10]];
-          const [sx, sy] = srcs[this.fired % 3];
+          // sai do olho lateral mais perto do Tico (sempre visível na tela)
+          const p = L.player;
+          const srcs = SIDE_EYES.map(([dx, dy]) => [ACX + dx, EYE.cy + dy]).sort((a, b) => Math.abs(a[0] - p.cx) - Math.abs(b[0] - p.cx));
+          const [sx, sy] = srcs[this.fired % 2];
           const base = Math.atan2(p.cy - sy, p.cx - sx);
           for (let i = -1; i <= 1; i++) {
             const a = base + i * 0.4;
