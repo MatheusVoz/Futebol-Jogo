@@ -10,6 +10,16 @@
 //   Projéteis inimigos `reflectable` no raio chamam `reflect()`.
 //   Regras: não afeta o jogador nem inimigos; `sealed = true` (selo roxo) bloqueia;
 //   histórico limitado (3 s); sem nada para voltar, não gasta energia.
+// + VOLTA GERAL DE ~5 s (REBOBINAR O MUNDO): o gravador também guarda, a cada 0.1 s, um
+//   retrato do mundo perto do Tico (até 5 s): posição/velocidade do TICO (a vida NÃO volta),
+//   inimigos comuns (posição/velocidade/direção), projéteis inimigos, plataformas móveis e
+//   plataformas que caem. Ao usar a habilidade tudo isso toca AO CONTRÁRIO em 0.6 s (efeito
+//   VHS sépia + som de fita rebobinando) e o jogo continua de 5 s atrás. Regras de segurança:
+//   moedas/itens coletados e inimigos mortos NÃO voltam; projéteis disparados depois somem;
+//   chefes (boss), entidades `rewindable` (já tratadas acima), `noWorldRewind`, veículos,
+//   fases de rolagem automática (level.scroller) e cutscenes ficam de fora; a gravação é
+//   zerada em teleportes/cutscenes; o Tico nunca volta para dentro de algo sólido.
+//   Contrato opcional: captureWorld()→objeto / restoreWorld(s) inclui uma entidade na volta.
 // Contrato para outras entidades: rewindable=true + captureState()→objeto NOVO +
 //   restoreState(s); opcionais onRewindStart() / onRewound().
 // Entidades deste módulo:
@@ -29,12 +39,14 @@
 import { Entity } from '../../engine/entity.js';
 import { TILE, approach, makeRng, rectsOverlap } from '../../engine/util.js';
 import { defineImage, drawImage, getImage } from '../../engine/sprites.js';
-import { audio } from '../../engine/audio.js';
+import { audio, registerSfx } from '../../engine/audio.js';
+import { font } from '../../engine/font.js';
 import { game } from '../../engine/game.js';
 import { save } from '../../engine/save.js';
 import { registerAbility, registerEntity, registerLevel } from '../registry.js';
 import { Enemy, EnemyProjectile } from '../enemies/base.js';
 import { buildTestMap } from './stitch.js';
+import { pushOut } from './unstitch.js';
 import * as VFX from '../art/vfx.js';
 
 // ----------------------------------------------------------------- ajustes
@@ -46,6 +58,11 @@ const BACK = 30;                  // amostras voltadas (~3 s)
 const PLAY = 0.6;                 // duração da volta (s)
 const BLUE = '#7fe6ff', SEPIA = '#d8b078', SEAL = '#a855ff';
 const GHOST_FILTER = 'sepia(1) hue-rotate(165deg) saturate(1.8) brightness(1.15)';
+const WORLD_KEEP = 50;            // retratos do mundo guardados (5 s a cada 0.1 s)
+const WORLD_MIN = 5;              // mínimo de histórico p/ a volta geral (0.5 s)
+const WORLD_BOX = { x: 520, y: 360 };   // só grava o que está perto do Tico
+const NOOP = () => {};
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const Rn = Math.round;
 
 /** Distância do ponto (px,py) ao retângulo da entidade. */
@@ -144,13 +161,158 @@ class RewindRecorder extends Entity {
     this.w = 0; this.h = 0; this.z = 46;
     this.alwaysUpdate = true; this.alwaysDraw = true;
     this.acc = 0; this.plays = []; this.ripple = null;
+    this.world = []; this.wacc = 0; this.wplay = null; this.vhs = 0;
   }
-  get busy() { return this.plays.length > 0; }
+  get busy() { return this.plays.length > 0 || !!this.wplay; }
+
+  // ------------------------------------------------------------ volta geral (5 s)
+  /** Pode gravar/rebobinar o mundo agora? */
+  worldOk() {
+    const L = this.level, p = L.player;
+    return !!p && L.state === 'play' && !L.inputLocked && !L.dialogue?.active && !p.dead &&
+      (p.state === 'normal' || p.state === 'dash' || p.state === 'hurt') && !p.vehicle && !L.scroller;
+  }
+  /** Tipo de retrato da entidade (null = fica de fora da volta geral). */
+  worldKind(e) {
+    if (e.dead || e.isPlayer || e === this.level.player || e.rewindable || e.boss || e.noWorldRewind || e === this.level.boss) return null;
+    if (typeof e.captureWorld === 'function' && typeof e.restoreWorld === 'function') return 'custom';
+    if (e instanceof EnemyProjectile) return e.reflected ? null : 'shot';
+    if (e instanceof Enemy) return e.dying || e.attachTo ? null : 'enemy';
+    const type = e.constructor?.type;
+    if (type === 'moving_platform') return 'mplat';
+    if (type === 'falling_platform') return 'fplat';
+    return null;
+  }
+  snapOf(e, kind) {
+    switch (kind) {
+      case 'custom': return { k: kind, s: e.captureWorld() };
+      case 'shot': return { k: kind, x: e.x, y: e.y, vx: e.vx, vy: e.vy, life: e.life, t: e.t };
+      case 'enemy': return { k: kind, x: e.x, y: e.y, vx: e.vx, vy: e.vy, facing: e.facing };
+      case 'mplat': return { k: kind, x: e.x, y: e.y, s: e.s, dir: e.dir, wait: e.wait };
+      case 'fplat': return { k: kind, x: e.x, y: e.y, vy: e.vy, state: e.state, timer: e.timer, alpha: e.alpha, oneway: e.oneway };
+      default: return null;
+    }
+  }
+  applySnap(e, sn) {
+    if (!sn || e.dead || e.dying) return;
+    try {
+      if (sn.k === 'custom') { e.restoreWorld(sn.s); return; }
+      for (const key in sn) if (key !== 'k') e[key] = sn[key];
+    } catch (err) { console.error('[rewind world]', err); }
+  }
+  recordWorld(dt) {
+    if (this.wplay) return;
+    const L = this.level, p = L.player;
+    if (!this.worldOk()) { this.world.length = 0; this.wacc = 0; return; }
+    this.wacc += dt;
+    if (this.wacc < SAMPLE) return;
+    this.wacc = this.wacc > SAMPLE * 3 ? 0 : this.wacc - SAMPLE;
+    const last = this.world[this.world.length - 1];
+    if (last && Math.hypot(last.p.x - p.x, last.p.y - p.y) > 90) this.world.length = 0;   // teleporte
+    const ents = new Map();
+    for (const e of L.entities) {
+      if (Math.abs(e.x + e.w / 2 - p.cx) > WORLD_BOX.x || Math.abs(e.y + e.h / 2 - p.cy) > WORLD_BOX.y) continue;
+      const kind = this.worldKind(e);
+      if (!kind) continue;
+      const sn = this.snapOf(e, kind);
+      if (sn) ents.set(e, sn);
+    }
+    this.world.push({ p: { x: p.x, y: p.y, vx: p.vx, vy: p.vy, facing: p.facing }, ents });
+    if (this.world.length > WORLD_KEEP + 1) this.world.shift();
+  }
+  get canWorld() { return this.world.length >= WORLD_MIN && this.worldOk(); }
+  /** Corpo do Tico caberia em (x,y)? (tiles + sólidos) */
+  freeAt(b, x, y) {
+    const L = this.level;
+    if (L.map.rectSolid(x, y, b.w, b.h)) return false;
+    for (const s of L.solids) {
+      if (s.dead || !s.solid || s === b) continue;
+      if (x < s.x + s.w && x + b.w > s.x && y < s.y + s.h && y + b.h > s.y) return false;
+    }
+    return true;
+  }
+  startWorld(p) {
+    const frames = this.world.slice();
+    this.world.length = 0;
+    if (frames.length < WORLD_MIN) return false;
+    const L = this.level;
+    const ents = new Set();
+    for (const f of frames) for (const e of f.ents.keys()) ents.add(e);
+    const frozen = [];
+    for (const e of ents) {
+      if (e.dead || e.dying) continue;
+      // congela a lógica própria durante a fita (sombra de instância, desfeita no fim)
+      const key = e instanceof Enemy ? 'think' : 'update';
+      if (!hasOwn(e, key)) { e[key] = NOOP; frozen.push([e, key]); }
+      e.rewinding = true;
+    }
+    const wasState = p.state;
+    if (p.state === 'normal' || p.state === 'dash' || p.state === 'hurt') p.state = 'frozen';
+    p.invuln = Math.max(p.invuln || 0, PLAY + 0.5);
+    p.groundEntity = null;
+    L._grapple?.release?.(false);
+    L._worldRewinding = true;
+    this.wplay = { t: 0, frames, frozen, ents, wasState, trail: [], tick: 0, lastOk: { x: p.x, y: p.y } };
+    this.vhs = 1;
+    audio.sfx('rewind_world');
+    audio.duck(0.3, 0.15);
+    return true;
+  }
+  playWorld(dt) {
+    const w = this.wplay, L = this.level, p = L.player;
+    if (L.inputLocked || L.state !== 'play' || p.state === 'dead') { this.endWorld(false); return; }
+    w.t += dt;
+    const k = Math.min(1, w.t / PLAY), ke = 1 - (1 - k) * (1 - k);
+    const n = w.frames.length, fi = (1 - ke) * (n - 1);
+    const i0 = Math.floor(fi), i1 = Math.min(n - 1, i0 + 1), f = fi - i0;
+    const A = w.frames[i0].p, B = w.frames[i1].p;
+    const x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f;
+    if (this.freeAt(p, x, y)) { p.x = x; p.y = y; w.lastOk = { x, y }; }
+    else { p.x = w.lastOk.x; p.y = w.lastOk.y; }
+    p.vx = 0; p.vy = 0; p.dropT = 0.2; p.groundEntity = null;
+    p.facing = A.facing || p.facing;
+    const fr = w.frames[Math.round(fi)];
+    for (const [e, sn] of fr.ents) this.applySnap(e, sn);
+    if ((w.tick++) % 3 === 0) { w.trail.push({ x: p.x, y: p.y }); if (w.trail.length > 6) w.trail.shift(); }
+    if (Math.random() < 0.5) L.particles.emit('rewind_glyph', p.cx + (Math.random() - 0.5) * 16, p.cy, 1);
+    if (k >= 1) this.endWorld(true);
+  }
+  endWorld(full) {
+    const w = this.wplay, L = this.level, p = L.player;
+    this.wplay = null;
+    L._worldRewinding = false;
+    for (const [e, key] of w.frozen) { if (e[key] === NOOP) delete e[key]; }
+    for (const e of w.ents) e.rewinding = false;
+    audio.unduck(0.4);
+    if (!full) return;
+    const F0 = w.frames[0];
+    for (const [e, sn] of F0.ents) this.applySnap(e, sn);
+    if (this.freeAt(p, F0.p.x, F0.p.y)) { p.x = F0.p.x; p.y = F0.p.y; }
+    if (!this.freeAt(p, p.x, p.y)) pushOut(L, p);
+    p.vx = F0.p.vx; p.vy = F0.p.vy; p.facing = F0.p.facing || p.facing;
+    if (p.state === 'frozen') p.state = 'normal';
+    p.hurtT = 0;
+    // projéteis disparados depois do retrato mais antigo "desdisparam"
+    for (const e of L.entities) {
+      if (e.dead || !(e instanceof EnemyProjectile) || e.reflected || F0.ents.has(e)) continue;
+      if (Math.abs(e.cx - p.cx) > WORLD_BOX.x || Math.abs(e.cy - p.cy) > WORLD_BOX.y) continue;
+      L.particles.emit('rewind_glyph', e.cx, e.cy, 2);
+      e.remove();
+    }
+    L.particles.emit('sparkle', p.cx, p.cy, 10, { colors: [BLUE, '#ffffff', SEPIA] });
+    L.particles.emit('rewind_glyph', p.cx, p.cy, 8, { speed: [30, 80] });
+    L.camera.shake?.(0.15);
+    this.vhs = Math.max(this.vhs, 0.35);
+  }
   update(dt) {
     this.t += dt;
     if (this.ripple && (this.ripple.t += dt) > PLAY + 0.4) this.ripple = null;
+    if (!this.wplay && this.vhs > 0) this.vhs = Math.max(0, this.vhs - dt * 3);
   }
   lateUpdate(dt) {
+    // ---- volta geral do mundo (fita rebobinando) + gravação dos retratos
+    if (this.wplay) { try { this.playWorld(dt); } catch (err) { console.error('[rewind world]', err); if (this.wplay) this.endWorld(false); } }
+    else this.recordWorld(dt);
     // ---- reprodução ao contrário
     if (this.plays.length) {
       for (const pl of this.plays) {

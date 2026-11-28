@@ -35,7 +35,7 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.arc(38, 18, 6, 2); m.arc(53, 16, 5, 2);
   m.fill(40, 8, 62, 8, '%');                                  // viga
   m.put(48, 9, 'g'); m.put(57, 9, 'g');
-  m.put(64, 19, 'm', { size: 3, speed: 30, dy: -9, moveSpeed: 30 });   // elevador p/ a viga (fora da viga: não esmaga)
+  m.put(65, 19, 'm', { size: 3, speed: 30, dy: -9, moveSpeed: 30 });   // elevador p/ a viga (fora da viga: não esmaga)
   back(m, 45, 9, 45, 21); back(m, 52, 9, 52, 20); back(m, 58, 9, 58, 21);   // colunas da viga (ao fundo, sobre os pilares)
   m.line(44, 52, 7, 'o', 2); m.put(54, 7, '*');               // ★1 (sobre a viga)
   // --- C: corredor de esteiras contra + serras -------------------------------

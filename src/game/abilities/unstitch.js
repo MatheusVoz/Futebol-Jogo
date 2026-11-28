@@ -487,13 +487,13 @@ function drawScissor(ctx, x, y, a, open, alpha) {
   ctx.globalAlpha = alpha;
   for (const s of [-1, 1]) {
     const b = a + s * open;
-    const tx = x + Math.cos(b) * 9, ty = y + Math.sin(b) * 9;
+    const tx = x + Math.cos(b) * 12, ty = y + Math.sin(b) * 12;
     pxLine(ctx, x + 1, y + 1, tx + 1, ty + 1, '#2a1838');            // sombra
     pxLine(ctx, x, y, tx, ty, s < 0 ? SILVER[1] : SILVER[2]);        // lâmina
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Rn(tx), Rn(ty), 1, 1);   // ponta brilhando
     // cabo (argola lilás) do lado oposto
     const hb = a + Math.PI - s * open * 1.4;
-    const hx = x + Math.cos(hb) * 5, hy = y + Math.sin(hb) * 5;
+    const hx = x + Math.cos(hb) * 6, hy = y + Math.sin(hb) * 6;
     ctx.fillStyle = '#2a1838'; ctx.fillRect(Rn(hx) - 2, Rn(hy) - 2, 5, 5);
     ctx.fillStyle = LILAC; ctx.fillRect(Rn(hx) - 1, Rn(hy) - 2, 3, 5); ctx.fillRect(Rn(hx) - 2, Rn(hy) - 1, 5, 3);
     ctx.fillStyle = '#2a1838'; ctx.fillRect(Rn(hx), Rn(hy), 1, 1);
