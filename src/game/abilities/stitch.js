@@ -624,6 +624,138 @@ class ThreadLasso extends Entity {
 registerEntity('thread_lasso', ThreadLasso);
 
 // ============================================================================
+// THREAD_GRAPPLE — gancho de fio: agulha crava no alvo e puxa o Tico até lá
+// ============================================================================
+class ThreadGrapple extends Entity {
+  constructor(level, x, y, props = {}) {
+    super(level, x, y, props);
+    this.owner = props.player || level.player;
+    this.tg = props.target;                       // { kind, x, y, e?, ux?, uy? }
+    const paw = pawOf(this.owner);
+    this.tip = { x: paw.x, y: paw.y };
+    this.phase = 'fly'; this.pullT = 0; this.speed = 0; this.stuck = 0;
+    this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 56;
+    this.w = 4; this.h = 4;
+    level._grapple?.release?.(false);
+    level._grapple = this;
+  }
+  /** Ponto onde a agulha está cravada (segue ilhós presos a chefes). */
+  hookPt() {
+    const g = this.tg;
+    if (g.e && !g.e.dead) {
+      const a = attachPt(g.e);
+      g.x = a.x; g.y = a.y;
+    }
+    return g;
+  }
+  /** Para onde o CENTRO do Tico vai (recuado da superfície para o corpo caber). */
+  dest() {
+    const g = this.hookPt(), p = this.owner;
+    if (g.kind === 'tile') return { x: g.x - g.ux * (p.w / 2 + 3), y: g.y - g.uy * (p.h / 2 + 3) };
+    return { x: g.x, y: g.y + 3 };
+  }
+  update(dt) {
+    this.t += dt;
+    const p = this.owner, tip = this.tip;
+    if (this.phase === 'fly') {
+      const g = this.hookPt();
+      const dx = g.x - tip.x, dy = g.y - tip.y, d = Math.hypot(dx, dy), st = 1150 * dt;
+      if (d <= st) { tip.x = g.x; tip.y = g.y; this.latch(); }
+      else { tip.x += dx / d * st; tip.y += dy / d * st; }
+      if (this.t > 0.45 || p.state !== 'normal') this.phase = 'back';
+    } else if (this.phase === 'pull') {
+      const g = this.hookPt(); tip.x = g.x; tip.y = g.y;
+      if (g.e?.dead) this.release(false);
+    } else if (this.phase === 'back') {
+      const paw = pawOf(p);
+      const dx = paw.x - tip.x, dy = paw.y - tip.y, d = Math.hypot(dx, dy), st = 1000 * dt;
+      if (d <= st) this.remove();
+      else { tip.x += dx / d * st; tip.y += dy / d * st; }
+    }
+    this.x = tip.x - 2; this.y = tip.y - 2;
+  }
+  latch() {
+    const g = this.tg;
+    this.phase = 'pull'; this.pullT = 0; this.speed = 170;
+    audio.sfx('stitch_connect', { pitch: 1.25, vol: 0.8 });
+    emit(this.level, 'stitch_spark', g.x, g.y, 8);
+    if (g.kind === 'tile') emit(this.level, 'dust', g.x, g.y, 4);
+    g.e?.pulse !== undefined && (g.e.pulse = 0.5);
+    this.level.hitstop?.(0.03);
+  }
+  /** Física do puxão: roda depois do update do jogador. */
+  lateUpdate(dt) {
+    if (this.phase !== 'pull') return;
+    const p = this.owner, L = this.level;
+    if (p.dead || p.state !== 'normal' || L.inputLocked || L._worldRewinding || p.vehicle || p.inWater) { this.release(false); return; }
+    // pular durante o puxão: solta com impulso (o pulo duplo do próprio Tico tem prioridade)
+    if (input.pressed('jump') && this.pullT > 0.04) {
+      const d = this.dir || { x: p.facing, y: -1 };
+      if (p.vy > -240) p.vy = -300;
+      p.vx = d.x * 170; p.jumping = true;
+      this.release(true, true);
+      return;
+    }
+    this.pullT += dt;
+    const D = this.dest();
+    const dx = D.x - p.cx, dy = D.y - p.cy, d = Math.hypot(dx, dy);
+    if (d < 3) { this.release(true); return; }
+    this.speed = Math.min(PULL_SPEED, this.speed + 2200 * dt);
+    const st = Math.min(d, this.speed * dt);
+    const ux = dx / d, uy = dy / d;
+    this.dir = { x: ux, y: uy };
+    const bx = p.x, by = p.y;
+    moveBody(p, ux * st, uy * st, L, {});
+    const moved = Math.hypot(p.x - bx, p.y - by);
+    p.vx = 0; p.vy = 0; p.jumping = false;
+    if (Math.abs(dx) > 4) p.facing = Math.sign(dx);
+    p.castT = Math.max(p.castT || 0, 0.06);
+    if (moved < st * 0.3) this.stuck++; else this.stuck = 0;
+    if (Math.random() < 0.6) emit(L, 'thread', p.cx - ux * 6, p.cy - uy * 6, 1, { colors: [GOLD, '#ffffff'], speed: [10, 30] });
+    if (d - st < 4 || this.stuck > 4 || this.pullT > 1.1) this.release(true);
+  }
+  /** Solta o fio. arrived = chegou (impulso + recarga de pulo/dash no ar). */
+  release(arrived, jumped = false) {
+    if (this.phase === 'back' || this.dead) return;
+    const p = this.owner;
+    if (this.phase === 'pull' && arrived && !jumped) {
+      const d = this.dir || { x: 0, y: -1 };
+      p.vx = d.x * 175;
+      p.vy = d.y < 0.35 ? -250 : d.y * 160;   // pulinho no fim (sobe em bordas)
+      p.jumping = false;
+      emit(this.level, 'stitch_spark', p.cx, p.cy, 6);
+      audio.sfx('whoosh', { pitch: 1.3, vol: 0.6 });
+    }
+    if (this.phase === 'pull' && arrived) { p.airJumps = 0; p.canAirDash = true; }
+    this.phase = 'back';
+    if (this.level._grapple === this) this.level._grapple = null;
+  }
+  onRemove() { if (this.level._grapple === this) this.level._grapple = null; }
+  draw(ctx) {
+    const p = this.owner, paw = pawOf(p), tip = this.tip;
+    const pulling = this.phase === 'pull';
+    VFX.drawThreadLine(ctx, paw.x, paw.y, tip.x, tip.y, this.t, GOLD, { sag: pulling ? 0 : this.phase === 'fly' ? 2 : 4, glow: pulling ? 1.6 : 1.2, width: pulling ? 2 : 1, stitches: pulling });
+    // agulha na ponta (aponta na direção do voo)
+    const dx = tip.x - paw.x, dy = tip.y - paw.y, d = Math.hypot(dx, dy) || 1;
+    drawNeedle(ctx, tip.x, tip.y, dx / d, dy / d, this.t);
+    if (pulling) VFX.drawGlow(ctx, tip.x, tip.y, 7, GOLD, 0.45 + 0.2 * Math.sin(this.t * 30));
+  }
+}
+registerEntity('thread_grapple', ThreadGrapple);
+
+/** Mira tracejada (4 cantos girando) — prévia do alvo do laço/gancho. */
+function drawReticle(ctx, x, y, r, t, color, alpha) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = color;
+  for (let i = 0; i < 4; i++) {
+    const a = t * 2.5 + i * Math.PI / 2;
+    const cx = Rn(x + Math.cos(a) * r), cy = Rn(y + Math.sin(a) * r);
+    ctx.fillRect(cx, cy, 1, 1);
+    ctx.fillRect(Rn(x + Math.cos(a + 0.25) * r), Rn(y + Math.sin(a + 0.25) * r), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ============================================================================
 // HABILIDADE
 // ============================================================================
 function castFx(p, level) {
@@ -637,7 +769,7 @@ function castFx(p, level) {
 
 registerAbility('stitch', {
   name: 'Costura Dimensional', icon: 'icon_ab_stitch', cost: COST, cooldown: COOLDOWN, color: GOLD,
-  desc: 'Perto de um ilhó dourado, costura uma ponte de fio até outro ilhó (↑/↓ escolhem). Longe deles, laça e prende inimigos.',
+  desc: 'Perto de ilhós dourados, costura uma ponte de fio (↑/↓ escolhem). Com inimigo à frente, laça, PUXA e amarra (com dano). Senão, vira GANCHO: crava num ilhó ou teto e puxa você até lá (recupera pulo duplo e dash).',
   onPress(p, level) {
     let near = nearestAnchor(level, p);
     const target = lassoTarget(level, p);
@@ -656,16 +788,26 @@ registerAbility('stitch', {
         level.add(new ThreadBridge(level, 0, 0, { a: near, b: partner }));
         return;
       }
-      near.fizzle();
     }
-    if (target) {
+    const lasso = () => {
       if (!p.spendEnergy(COST)) return;
       castFx(p, level);
       p.setCooldown('stitch', COOLDOWN);
       level.add(new ThreadLasso(level, p.cx, p.cy, { player: p, target }));
-      return;
-    }
+    };
+    const hook = p.inWater || p.vehicle ? null : grappleTarget(level, p);
+    const grapple = () => {
+      if (!p.spendEnergy(COST)) return;
+      castFx(p, level);
+      p.setCooldown('stitch', COOLDOWN + 0.1);
+      audio.sfx('whip', { pitch: 1.2, vol: 0.6 });
+      level.add(new ThreadGrapple(level, p.cx, p.cy, { player: p, target: hook }));
+    };
+    // ↑ segurado prioriza o gancho; senão o laço-puxão no inimigo vem primeiro
+    if (hook && (input.down('up') || !target)) { grapple(); return; }
+    if (target) { lasso(); return; }
     // nada para costurar: laço no vazio (sem custo) — feedback
+    near?.fizzle();
     p.castT = 0.2;
     p.setCooldown('stitch', 0.35);
     audio.sfx(near ? 'ui_denied' : 'whip', { vol: 0.6 });
@@ -686,9 +828,18 @@ registerAbility('stitch', {
     }
     // prévia: marcador no ilhó próximo + linha pontilhada até o parceiro escolhido
     if (save.data.equippedAbility !== 'stitch' || !save.data.abilities?.stitch || p.state !== 'normal' || !level) return;
-    const a = nearestAnchor(level, p);
-    if (!a) return;
     const ready = p.cooldownOf('stitch') <= 0 && p.energy >= p.costOf(COST);
+    let a = nearestAnchor(level, p);
+    if (a && !bestPartner(level, a, p)) a = null;
+    if (!a) {
+      // sem ponte possível: mira do laço (inimigo) ou do gancho (ilhó/teto)
+      if (!ready || level._grapple || p.inWater || p.vehicle || p.castT > 0) return;
+      const tg = lassoTarget(level, p);
+      const hk = (!tg || input.down('up')) ? grappleTarget(level, p) : null;
+      if (hk) drawReticle(ctx, hk.x, hk.y, 4, p.t, '#fff6a8', 0.55);
+      else if (tg) drawReticle(ctx, tg.cx, tg.cy, Math.max(tg.w, tg.h) / 2 + 3, p.t, '#ffb03f', 0.7);
+      return;
+    }
     ctx.fillStyle = ready ? '#fff6a8' : '#8a8090';
     for (let i = 0; i < 4; i++) {
       const an = p.t * 3 + i * Math.PI / 2;
