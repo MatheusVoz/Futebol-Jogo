@@ -16,9 +16,19 @@
 // Fase de teste: 'test_ab_stitch' (?level=test_ab_stitch&unlock=all).
 // Eventos: level.events 'stitch:connect' (bridge) / 'stitch:snap' (bridge).
 //
-// Uso: perto (≤ 3 tiles) de um ilhó → costura até o melhor parceiro (≤ 10 tiles, mesmo
-// group, na direção do olhar; ↑/↓ inclinam a escolha; prévia pontilhada mostra o alvo).
-// Sem ilhó: laça o inimigo à frente (≤ 6 tiles) por 3 s × duração. Máx. 2 pontes.
+//   thread_grapple     GANCHO DE FIO: a agulha crava num ilhó (qualquer um, ≤ 8 tiles),
+//                      numa entidade com grappleHook=true, ou em QUALQUER teto/parede sólida
+//                      à frente-acima (≤ 8 tiles) e puxa o Tico até lá; ao chegar ele dá um
+//                      pulinho e recupera pulo duplo + dash no ar. Pular durante o puxão solta.
+//
+// Uso (um único toque no botão de habilidade — mira automática):
+//   1) perto (≤ 3 tiles) de um ilhó com parceiro → costura a PONTE (≤ 10 tiles, mesmo
+//      group, na direção do olhar; ↑/↓ inclinam a escolha; prévia pontilhada mostra o alvo).
+//      (comportamento original — as fases dos Mundos 1–5 dependem disso)
+//   2) inimigo à frente (≤ 6 tiles) → LAÇO-PUXÃO: o fio laça, arrasta o inimigo até o Tico,
+//      causa dano (1.5 × poder) e o deixa amarrado por 3 s × duração.
+//   3) senão → GANCHO DE FIO até o ilhó/teto mais próximo (↑ prioriza o gancho sobre o laço).
+//   Nada disponível → laço no vazio (sem custo). Máx. 2 pontes. Prévia: mira tracejada.
 // =============================================================================
 import { Entity } from '../../engine/entity.js';
 import { TILE, clamp, approach, rand, lerp } from '../../engine/util.js';
@@ -27,6 +37,7 @@ import { getParticlePreset } from '../../engine/particles.js';
 import { audio } from '../../engine/audio.js';
 import { save } from '../../engine/save.js';
 import { input } from '../../engine/input.js';
+import { moveBody } from '../../engine/tilemap.js';
 import { R, registerAbility, registerEntity, registerLevel } from '../registry.js';
 import { getStats } from '../stats.js';
 import { Enemy } from '../enemies/base.js';
@@ -42,6 +53,10 @@ const BLINK = 1.5;              // pisca nos últimos N s
 const BIND_TIME = 3;            // s × duração
 const MAX_BRIDGES = 2;
 const SEW_SPEED = 760;          // px/s da agulha costurando
+const GRAPPLE = 8 * TILE;       // alcance do gancho de fio
+const GRAPPLE_MIN = 26;         // alvo perto demais não conta
+const PULL_SPEED = 430;         // velocidade máx. do puxão (px/s)
+const YANK_DMG = 1.5;           // dano do laço-puxão (× poder)
 const GOLD = '#ffd23f';
 const Rn = Math.round;
 
@@ -127,6 +142,42 @@ function lassoTarget(level, p) {
     if (s < bs) { bs = s; best = e; }
   }
   return best;
+}
+
+/**
+ * Alvo do GANCHO DE FIO: ilhó/gancho visível (prioridade) ou superfície sólida
+ * (teto/parede) à frente-acima. Retorna { kind, x, y, e? } ou null.
+ */
+function grappleTarget(level, p) {
+  const ox = p.cx, oy = p.cy - 4, f = p.facing || 1;
+  const up = input.down('up');
+  let best = null, bs = Infinity;
+  const consider = (e, x, y) => {
+    const dx = x - ox, dy = y - oy, d = Math.hypot(dx, dy);
+    if (d < GRAPPLE_MIN || d > GRAPPLE) return;
+    if (dx * f < -12 && !(dy < -20 && Math.abs(dx) < 28)) return;   // só à frente (ou bem em cima)
+    if (dy > 40) return;                                            // nada muito abaixo
+    if (!clearLine(level, ox, oy, x, y, e.attachTo || e)) return;
+    const s = d + (dy > 0 ? dy : dy * 0.4) - (up ? -dy * 0.3 : 0);
+    if (s < bs) { bs = s; best = { kind: 'anchor', e, x, y }; }
+  };
+  for (const a of anchorsOf(level)) if (!a.dead && !a.hidden) consider(a, a.attachX, a.attachY);
+  for (const e of level.entities) if (e.grappleHook && !e.dead) consider(e, e.cx, e.cy);
+  if (best) return best;
+  // superfícies sólidas: raios em leque (graus acima da horizontal, para o lado do olhar)
+  const angs = up ? [90, 76, 62, 48] : [56, 42, 70, 28, 84];
+  for (const deg of angs) {
+    const a = deg * Math.PI / 180, ux = Math.cos(a) * f, uy = -Math.sin(a);
+    const hit = level.map.raycast(ox, oy, ux, uy, GRAPPLE);
+    if (!hit.hit || hit.dist < GRAPPLE_MIN || hit.y < 2) continue;
+    // ponto de destino recuado da superfície (o corpo do Tico cabe ali)
+    return { kind: 'tile', x: hit.x, y: hit.y, ux, uy };
+  }
+  return null;
+}
+/** Inimigo pode ser arrastado pelo laço? (chefes/gigantes/presos a algo: não) */
+function canYank(e) {
+  return e && e.enemy && !e.boss && !e.heavy && !e.noYank && !e.attachTo && e.w * e.h <= 36 * 36;
 }
 
 // ----------------------------------------------------------------- arte (cache)
@@ -496,9 +547,12 @@ class ThreadLasso extends Entity {
       }
       if (this.t > 0.6) this.phase = 'back';
     } else if (this.phase === 'hold') {
-      if (tg && !tg.dead) { tip.x = tg.cx; tip.y = tg.cy; }
+      if (tg && !tg.dead && !tg.dying) {
+        if (this.yank) this.pull(dt);
+        tip.x = tg.cx; tip.y = tg.cy;
+      }
       this.holdT -= dt;
-      if (this.holdT <= 0) this.phase = 'back';
+      if (this.holdT <= 0 || (this.yank && this.arrived)) { this.finish(); this.phase = 'back'; }
     } else if (moveTo(paw.x, paw.y, 900)) this.remove();
     this.x = tip.x - 2; this.y = tip.y - 2;
   }
@@ -506,10 +560,53 @@ class ThreadLasso extends Entity {
     const tg = this.target, p = this.owner;
     this.phase = 'hold'; this.holdT = 0.24;
     if (typeof tg.onStitched === 'function') { tg.onStitched(p, this); audio.sfx('bind'); }
-    else if (typeof tg.bind === 'function') tg.bind(BIND_TIME * dur());
+    else if (typeof tg.bind === 'function') {
+      tg.bind(BIND_TIME * dur());
+      // LAÇO-PUXÃO: arrasta o inimigo até a frente do Tico e fere ao chegar
+      if (tg.enemy && !tg.dying) {
+        this.yank = canYank(tg); this.arrived = !this.yank; this.pullSp = 160;
+        this.holdT = this.yank ? 0.42 : 0.2;
+        this.wantDmg = true;
+        audio.sfx('whip', { pitch: 0.75, vol: 0.7 });
+      }
+    }
     emit(this.level, 'sparkle', tg.cx, tg.cy, 8);
     emit(this.level, 'thread', tg.cx, tg.cy, 8);
     this.level.hitstop?.(0.04);
+  }
+  /** Arrasta o alvo (com colisão) até ~18 px à frente do Tico. */
+  pull(dt) {
+    const tg = this.target, p = this.owner;
+    const side = Math.sign(tg.cx - p.cx) || p.facing;
+    const gx = p.cx + side * (p.w / 2 + tg.w / 2 + 6), gy = tg.flying ? p.cy - 2 : tg.cy;
+    const dx = gx - tg.cx, dy = gy - tg.cy, d = Math.hypot(dx, dy);
+    this.pullSp = Math.min(560, this.pullSp + 2600 * dt);
+    const st = Math.min(d, this.pullSp * dt);
+    if (d < 2 || st < 0.01) { this.arrived = true; return; }
+    const bx = tg.x, by = tg.y;
+    try { moveBody(tg, (dx / d) * st, (dy / d) * st, this.level, {}); } catch (err) { tg.x += (dx / d) * st; tg.y += (dy / d) * st; }
+    tg.vx = 0; if (tg.flying) tg.vy = 0;
+    if (Math.hypot(tg.x - bx, tg.y - by) < st * 0.25) this.stuck = (this.stuck || 0) + 1;
+    if (d - st < 3 || this.stuck > 3) this.arrived = true;
+    if (Math.random() < 0.5) emit(this.level, 'dust', tg.cx, tg.y + tg.h, 1);
+  }
+  finish() {
+    if (!this.wantDmg) return;
+    this.wantDmg = false;
+    const tg = this.target, p = this.owner;
+    if (!tg || tg.dead || tg.dying) return;
+    const dmg = YANK_DMG * (p.stats?.power || 1) * (p.mods?.damage || 1);
+    let res = false;
+    try { res = tg.onHit ? tg.onHit(dmg, p, { kind: 'stitch' }) : tg.hurt?.(dmg, p, { knockback: 60 }); } catch (err) { console.error('[stitch]', err); }
+    if (!tg.dying && typeof tg.bind === 'function') { tg.boundT = 0; tg.bind(BIND_TIME * dur()); }
+    if (res !== false) {
+      p.unravelMeter = Math.min(1, (p.unravelMeter || 0) + 0.03);
+      VFX.spawnImpact(this.level, tg.cx, tg.cy, { color: GOLD, size: 10 });
+      audio.sfx('hit', { randomPitch: 0.1 });
+    }
+    emit(this.level, 'stitch_spark', tg.cx, tg.cy, 8);
+    this.level.shake?.(0.14);
+    this.level.hitstop?.(0.05);
   }
   draw(ctx) {
     const paw = pawOf(this.owner), tip = this.tip;

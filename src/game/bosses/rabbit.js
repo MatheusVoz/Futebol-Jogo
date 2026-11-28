@@ -451,7 +451,7 @@ class RabbitWave extends Entity {
     super(level, x, y, props);
     this.w = 12; this.h = 11; this.x = x - 6; this.y = y - this.h;
     this.dir = props.dir || 1; this.speed = props.speed || 190;
-    this.enemy = true; this.contactDamage = 1; this.alwaysUpdate = true; this.z = 35; this.life = 3;
+    this.enemy = true; this.contactDamage = 0.5; this.alwaysUpdate = true; this.z = 35; this.life = 3;
   }
   update(dt) {
     this.t += dt; this.life -= dt;
@@ -468,7 +468,7 @@ registerEntity('rabbit_wave', RabbitWave);
 /** Bola de enchimento arremessada em arco (refletível pelo Remendo Temporal). */
 class FluffBall extends EnemyProjectile {
   constructor(level, x, y, props = {}) {
-    super(level, x, y, { w: 8, h: 8, gravity: true, life: 4, damage: 1, color: '#f4efe6', ...props });
+    super(level, x, y, { w: 8, h: 8, gravity: true, life: 4, damage: 0.5, color: '#f4efe6', ...props });
   }
   update(dt) { super.update(dt); if (!this.dead && Math.random() < dt * 10) this.level.particles.emit('fluff', this.cx, this.cy, 1); }
   pop() { this.level.particles.emit('fluff', this.cx, this.cy, 6); super.pop(); }
@@ -670,7 +670,7 @@ registerEntity('rabbit_chaser', RabbitChaser);
 const FIGHT = new Set(['idle', 'crouch', 'air', 'stuck', 'unstuck', 'hop2b', 'approach', 'wind', 'swipe', 'recover',
   'throw_wind', 'throw', 'summon', 'charge_tel', 'charge', 'trip', 'down', 'getup', 'bonk', 'tantrum', 'tired', 'crushed']);
 const AIRBORNE = new Set(['air', 'charge', 'trip']);
-const WEAK = { stuck: 1, recover: 1, bonk: 1, tired: 1, down: 0.5, crushed: 0.75 };
+const WEAK = { stuck: 1, recover: 1, bonk: 1, tired: 1, down: 1, crushed: 1 };
 const NOHARM = new Set(['dormant', 'enter', 'intro_roar', 'idle_ready', 'teach', 'phase2', 'phase3', 'defeated', 'sewing',
   'calm', 'unstuck', 'getup', 'trip']);
 const BOX = { stuck: [58, 38], down: [72, 30], crushed: [72, 30], bonk: [44, 56], charge: [48, 52], trip: [48, 52],
@@ -697,7 +697,7 @@ class RabbitBoss extends Enemy {
     this.z = 30; this.spriteFacesRight = true;
     this.w = 40; this.h = 60;
     this.x = (props.cx ?? AX0 + 250) - this.w / 2; this.y = FLOOR_Y - this.h;
-    this.maxHp = this.hp = Math.max(12, Math.round(24 * (getStats().power || 1)));
+    this.maxHp = this.hp = Math.max(10, Math.round(16 * (getStats().power || 1)));   // −33% (versão casual)
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.fired = 0;
     this.torn = false; this.frenzy = false; this.pending = 0;
@@ -721,7 +721,7 @@ class RabbitBoss extends Enemy {
     const b = BOX[s] || [40, 60];
     this.setBox(b[0], b[1]);
     if (s === 'idle') this.idleDelay = [0, 0.95, 0.75, 0.5][this.phase];
-    if (s === 'stuck') this.stuckDur = this.phase === 3 ? 1.1 : 1.5;
+    if (s === 'stuck') this.stuckDur = this.phase === 3 ? 2.0 : 2.4;
     if (s === 'charge') this.chargeDist = 0;
     if (s === 'phase2' || s === 'phase3') { this.phase = s === 'phase2' ? 2 : 3; this.invuln = 2; }
   }
@@ -750,8 +750,7 @@ class RabbitBoss extends Enemy {
     // só dá para pisar quando ele está vulnerável; fora disso, pular na cabeça machuca o Tico
     if (!this.hittable) return;
     if (!this.weak || (this.stompCd || 0) > 0) {
-      p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170;
-      p.hurt(1, this);
+      p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170;   // só quica (sem dano)
       return;
     }
     this.stompCd = 0.9;
@@ -759,7 +758,7 @@ class RabbitBoss extends Enemy {
   }
   hurt(amount = 1, src = null, opts = {}) {
     if (!this.fighting || this.invuln > 0) return false;
-    const mul = opts.raw ? 1 : (this.weak ? WEAK[this.state] : 0.25);
+    const mul = opts.raw ? 1 : (this.weak ? WEAK[this.state] : 0.5);
     const dmg = amount * mul;
     const floor = this.phase === 1 ? this.maxHp * 0.6 : this.phase === 2 ? this.maxHp * 0.25 : 0;
     this.hp = Math.max(floor, this.hp - dmg);
@@ -847,7 +846,7 @@ class RabbitBoss extends Enemy {
     const lo = o.wall ? AX0 + 22 : AX0 + 56, hi = o.wall ? AX1 - 22 : AX1 - 56;
     this.hop = {
       from: this.cx, to: clamp(tx, lo, hi), air: (o.air ?? 0.82) * (this.phase === 3 ? 0.9 : 1), h: o.h ?? 125,
-      next: o.next || 'stuck', waves: o.waves !== false, crouch: o.crouch ?? (this.phase === 3 ? 0.4 : 0.58),
+      next: o.next || 'stuck', waves: o.waves !== false, crouch: o.crouch ?? (this.phase === 3 ? 0.8 : 0.9),
     };
     if (Math.abs(this.hop.to - this.cx) > 4) this.facing = this.hop.to < this.cx ? -1 : 1; else this.faceTo(this.level.player);
     this.go('crouch');
@@ -859,7 +858,7 @@ class RabbitBoss extends Enemy {
       L.shake(0.45); L.hitstop(0.06);
       audio.sfx('explosion', { vol: 0.55, pitch: 0.8 }); audio.sfx('rabbit_thud');
       spawnShockwave(L, this.cx, FLOOR_Y - 4, { radius: 70, color: '#d8c8ff', color2: '#8a6ac8' });
-      this.spawnWaves(this.phase === 3 ? 230 : 190);
+      this.spawnWaves(this.phase === 3 ? 165 : 150);
       L.particles.emit('dust', this.cx, FLOOR_Y, 18);
       L.particles.emit('fluff', this.cx, FLOOR_Y - 20, 6);
     } else {
@@ -872,10 +871,10 @@ class RabbitBoss extends Enemy {
     for (const dir of [-1, 1]) this.level.add(new RabbitWave(this.level, this.cx + dir * 24, FLOOR_Y, { dir, speed }));
   }
   throwBalls() {
-    const L = this.level, p = L.player, n = this.phase === 3 ? 5 : 3;
+    const L = this.level, p = L.player, n = this.phase === 3 ? 3 : 2;
     const sx = this.cx + this.facing * 14, sy = this.y + 8;
     for (let i = 0; i < n; i++) {
-      const off = (i - (n - 1) / 2) * (n === 5 ? 26 : 30);
+      const off = (i - (n - 1) / 2) * 44;
       const tx = clamp(p.cx + off, AX0 + 8, AX1 - 8), ty = p.cy, tf = 0.9 + i * 0.07;
       L.add(new FluffBall(L, sx, sy, { vx: (tx - sx) / tf, vy: (ty - sy - 250 * tf * tf) / tf }));
     }
@@ -884,7 +883,7 @@ class RabbitBoss extends Enemy {
   }
   spawnMinions() {
     if (!R.entities.has('w1_ragbug')) return;
-    const n = 2 - this.aliveMinions();
+    const n = 1 - this.aliveMinions();
     for (let i = 0; i < n; i++) {
       const side = i === 0 ? -1 : 1, px = clamp(this.cx + side * 34, AX0 + 20, AX1 - 36);
       const e = this.level.spawn('w1_ragbug', Math.floor(px / T) * T, (FR - 1) * T, {});
@@ -945,7 +944,8 @@ class RabbitBoss extends Enemy {
     if (this.state === 'dormant') return;
     if (this.level.player?.state === 'dead' && this.fighting) return;   // Tico caiu: o chefe congela
     this.think(dt);
-    this.contactDamage = (this.weak || NOHARM.has(this.state)) ? 0 : 1;
+    // corpo só fere quando é claramente perigoso: caindo do pulo ou na investida
+    this.contactDamage = (this.state === 'air' || this.state === 'charge') ? 1 : 0;
     const L = this.level;
     if (this.frenzy && this.fighting && Math.random() < dt * 6) L.particles.emit('ember', this.cx + rand(-16, 16), this.y + rand(0, 20), 1, { colors: ['#ff3a5a', '#ff8a5a'] });
     if (this.torn && this.state !== 'calm' && Math.random() < dt * 2.5) L.particles.emit('fluff', this.cx + this.facing * 8, this.cy + 6, 1);
@@ -1002,7 +1002,7 @@ class RabbitBoss extends Enemy {
         break;
       }
       case 'wind':
-        if (st >= [0, 0.62, 0.55, 0.42][this.phase]) { this.go('swipe'); audio.sfx('whip_big', { pitch: 0.55 }); L.shake(0.15); }
+        if (st >= [0, 0.9, 0.85, 0.8][this.phase]) { this.go('swipe'); audio.sfx('whip_big', { pitch: 0.55 }); L.shake(0.15); }
         break;
       case 'swipe': {
         if (st < 0.2) {
@@ -1013,9 +1013,9 @@ class RabbitBoss extends Enemy {
         if (st >= 0.32) this.go('recover');
         break;
       }
-      case 'recover': if (st >= (P3 ? 0.55 : 0.75)) this.go('idle'); break;
+      case 'recover': if (st >= (P3 ? 1.6 : 2.0)) this.go('idle'); break;
       // ---- arremesso / invocação
-      case 'throw_wind': if (st >= (P3 ? 0.35 : 0.5)) { this.go('throw'); this.throwBalls(); } break;
+      case 'throw_wind': if (st >= (P3 ? 0.8 : 0.9)) { this.go('throw'); this.throwBalls(); } break;
       case 'throw': if (st >= 0.5) this.go('idle'); break;
       case 'summon':
         if (!this.fired && st >= 0.35) { this.fired = 1; this.spawnMinions(); audio.sfx('boss_roar', { vol: 0.5, pitch: 1.2 }); }
@@ -1030,11 +1030,11 @@ class RabbitBoss extends Enemy {
           for (const a of L._rabbitAnchors || []) a.pulse = 1.2;
         }
         if (Math.random() < dt * 8) L.particles.emit('dust', this.cx - this.facing * 16, FLOOR_Y, 2);
-        if (st >= (P3 ? 1.05 : 1.35)) { this.go('charge'); audio.sfx('boss_roar', { vol: 0.5, pitch: 1.25 }); }
+        if (st >= (P3 ? 1.1 : 1.35)) { this.go('charge'); audio.sfx('boss_roar', { vol: 0.5, pitch: 1.25 }); }
         break;
       }
       case 'charge': {
-        const v = this.facing * (P3 ? 335 : 285);
+        const v = this.facing * (P3 ? 290 : 260);
         this.x += v * dt; this.chargeDist += Math.abs(v) * dt;
         if (Math.random() < dt * 25) L.particles.emit('dust', this.cx - this.facing * 16, FLOOR_Y, 1);
         this.stepT = (this.stepT || 0) - dt;
@@ -1062,23 +1062,23 @@ class RabbitBoss extends Enemy {
         }
         break;
       }
-      case 'down': if (st >= (P3 ? 2.6 : 3.0)) this.go('getup'); break;
+      case 'down': if (st >= (P3 ? 3.2 : 3.6)) this.go('getup'); break;
       case 'crushed': if (st >= 3.0) this.go('getup'); break;
       case 'getup': if (!this.fired) { this.fired = 1; this.pushPlayer(150); } if (st >= 0.45) this.go('idle'); break;
-      case 'bonk': if (st >= 1.1) this.go('idle'); break;
-      case 'tired': if (st >= 1.0) this.go('idle'); break;
+      case 'bonk': if (st >= 2.4) this.go('idle'); break;
+      case 'tired': if (st >= 2.6) this.go('idle'); break;
       // ---- birra (fase 3) — sob o lustre
       case 'tantrum': {
-        const stomps = [0.45, 1.1, 1.75];
+        const stomps = [0.8, 1.9];
         this.stompPose = stomps.some((x) => st >= x - 0.18 && st < x);
-        if (this.fired < 3 && st >= stomps[this.fired]) {
+        if (this.fired < stomps.length && st >= stomps[this.fired]) {
           this.fired++;
           L.shake(0.3); audio.sfx('rabbit_thud'); audio.sfx('explosion', { vol: 0.3, pitch: 1.2 });
           spawnShockwave(L, this.cx, FLOOR_Y - 4, { radius: 50, color: '#ff8a9a', color2: '#a04a6a' });
           L.particles.emit('dust', this.cx, FLOOR_Y, 10);
-          this.spawnWaves(175);
+          this.spawnWaves(150);
         }
-        if (st >= 2.35) this.go('tired');
+        if (st >= 2.6) this.go('tired');
         break;
       }
       // ---- transições de fase
@@ -1104,6 +1104,7 @@ class RabbitBoss extends Enemy {
         }
         if (st >= 1.9) {
           this.qi = 0;
+          L.spawn('heart', clamp(this.cx + (p.cx < this.cx ? -60 : 60), AX0 + 16, AX1 - 32), FLOOR_Y - 40);   // coração entre fases
           if (!two && !this.taught.chand) { this.taught.chand = true; this.teach(TEACH_CHAND, () => this.go('idle')); }
           else this.go('idle');
         }

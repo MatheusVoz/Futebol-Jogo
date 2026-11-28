@@ -149,7 +149,9 @@ function altKinds(map) {
     // teto largo encostado no topo do mapa = COLCHÃO/estrado da cama visto de baixo
     // (as 3 primeiras linhas); o que desce dele (muralhas) continua blocos/livros
     const bed = y0 === 0 && bw >= 8;
-    for (const [a, b] of cells) v[b * W + a] = bed ? (b <= 2 ? 2 : 0) : kind;
+    let slab = -1;                                   // linhas "cheias" do teto (colchão)
+    if (bed) { const cnt = new Map(); for (const [, b] of cells) cnt.set(b, (cnt.get(b) || 0) + 1); while ((cnt.get(slab + 1) || 0) >= bw * 0.6) slab++; }
+    for (const [a, b] of cells) v[b * W + a] = bed ? (b <= slab ? 2 : 0) : kind;
   }
   altCache.set(map, v);
   return v;

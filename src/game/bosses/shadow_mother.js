@@ -13,7 +13,7 @@
 //   Fase 2 (≤11 PV): + ONDAS rasteiras (aviso na borda 1 s; pule ou suba num vazado).
 //   Fase 3 (≤5 PV): + RAJADAS DE OLHOS (olhos piscam 0,9 s; 2×3 bolinhas lentas,
 //           que um soco desfaz). Ao cansar ela recolhe todas as sombras.
-//   Entre fases cai um coração. O corpo/olho NUNCA fere por contato: só mãos,
+//   Todo perigo tira MEIO coração. Entre fases cai um coração. O corpo/olho NUNCA fere por contato: só mãos,
 //   ondas e bolinhas. Mãos miram Enemy.target() (o Retalho Fantasma as atrai).
 // Cutscenes 'boss4_intro' e 'boss4_defeat' (mem_8, Mundo 5).
 // =============================================================================
@@ -63,7 +63,7 @@ class ShadowHand extends Entity {
   constructor(level, x, floorY) {
     super(level, x - 7, floorY - 4, {});
     this.w = 14; this.h = 4; this.floorY = floorY; this.state = 'crack'; this.st = 0; this.reach = 0;
-    this.z = 45; this.alwaysUpdate = true; this.enemy = false; this.contactDamage = 1;
+    this.z = 45; this.alwaysUpdate = true; this.enemy = false; this.contactDamage = 0.5;   // meio coração
     audio.sfx('sm_crack', { vol: 0.7 });
   }
   setReach(k) { this.reach = k; this.h = Math.max(4, Rn(50 * k)); this.y = this.floorY - this.h; this.enemy = k > 0.25; }
@@ -113,7 +113,7 @@ class ShadowWave extends Entity {
     const x = dir > 0 ? AX0 + 2 : AX1 - 18;
     super(level, x, AFLOOR - 14, {});
     this.w = 16; this.h = 14; this.dir = dir; this.st = 0; this.z = 44; this.alwaysUpdate = true;
-    this.enemy = false; this.contactDamage = 1;
+    this.enemy = false; this.contactDamage = 0.5;
   }
   update(dt) {
     this.t += dt; this.st += dt;
@@ -300,7 +300,7 @@ class ShadowMother extends Entity {
           const base = Math.atan2(p.cy - sy, p.cx - sx);
           for (let i = -1; i <= 1; i++) {
             const a = base + i * 0.4;
-            L.add(new ShadowOrb(L, sx, sy, { vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, life: 4, color: GOLD, w: 6, h: 6, solidStop: false }));
+            L.add(new ShadowOrb(L, sx, sy, { vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, life: 4, color: GOLD, w: 6, h: 6, solidStop: false, damage: 0.5 }));
           }
           audio.sfx('sm_eye');
         }
