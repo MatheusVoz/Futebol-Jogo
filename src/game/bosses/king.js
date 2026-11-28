@@ -18,7 +18,7 @@
 //          mem_6, Mundo 4 liberado).
 // Justiça: o corpo é sólido (empurra) mas NÃO fere — só o pêndulo na varrida,
 // os ponteiros e as engrenagens do fosso (meio coração). Pisar vale atordoado.
-// Fora das janelas o soco dá 50% do dano. (O laço que recuperava vida foi
+// Fora das janelas o soco dá 35% do dano. (O laço que recuperava vida foi
 // desligado: habilidades são só bônus.)
 // Cutscenes: 'boss3_intro' (ao entrar na arena; curta nas tentativas), 'boss3_defeat'.
 // =============================================================================
@@ -333,7 +333,7 @@ class KingBoss extends Enemy {
   }
   hurt(amount = 1, src = null, opts = {}) {
     if (!this.fighting || this.invuln > 0 || this.state === 'teach') return false;
-    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.5;
+    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.35;
     const floor = this.phase === 1 ? this.maxHp * (2 / 3) : this.phase === 2 ? this.maxHp / 3 : 0;
     this.hp = Math.max(floor, this.hp - amount * mul);
     this.flash = 0.1; this.invuln = 0.08;
@@ -460,7 +460,8 @@ class KingBoss extends Enemy {
         const dur = 0.36 / this.spd;
         this.pendAng = lerp(-2.5, 2.3, Math.min(1, this.st / dur));
         const b = this.bob(this.pendAng), p = L.player;
-        if (p && p.state !== 'dead' && Math.hypot(clamp(b.x, p.x, p.right) - b.x, clamp(b.y, p.y, p.bottom) - b.y) < 8) p.hurt(1, this);
+        // só fere na parte da FRENTE (o arco pontilhado do aviso); atrás dele é seguro
+        if (this.pendAng > -0.6 && p && p.state !== 'dead' && Math.hypot(clamp(b.x, p.x, p.right) - b.x, clamp(b.y, p.y, p.bottom) - b.y) < 8) p.hurt(1, this);
         if (this.st >= dur) { L.shake(0.15); this.go('panting'); }
         break;
       }

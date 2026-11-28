@@ -177,7 +177,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.line(128, 131, 8); m.put(126, 8, 'K');
   // ★1: gaiola pendurada embaixo da ilha alta (volta pelos relógios)
   m.plat(129, 132, 17); m.put(130, 16, '*'); m.put(129, 16, 'o'); m.put(132, 16, 'o');
-  clk(m, 141, 13, 2, 0, 2.4); clk(m, 135, 15, 2, 1, 2.4);
+  clk(m, 141, 15, 2, 0, 2.4); clk(m, 136, 16, 2, 1, 2.4);   // degraus SOB a ilha (cabeça livre) até a gaiola
   // --- trecho 8: ponteiros sobre o vazio -------------------------------------
   m.put(146, 11, 'l', { len: 3, speed: 40 });
   TW(148, 149, 14); m.line(148, 149, 12);
