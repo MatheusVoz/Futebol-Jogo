@@ -35,7 +35,8 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.arc(38, 18, 6, 2); m.arc(53, 16, 5, 2);
   m.fill(40, 8, 62, 8, '%');                                  // viga
   m.put(48, 9, 'g'); m.put(57, 9, 'g');
-  m.put(60, 15, 'm', { size: 3, speed: 30, dy: -5, moveSpeed: 28 });   // elevador p/ a viga
+  m.put(64, 19, 'm', { size: 3, speed: 30, dy: -9, moveSpeed: 30 });   // elevador p/ a viga (fora da viga: não esmaga)
+  back(m, 45, 9, 45, 21); back(m, 52, 9, 52, 20); back(m, 58, 9, 58, 21);   // colunas da viga (ao fundo, sobre os pilares)
   m.line(44, 52, 7, 'o', 2); m.put(54, 7, '*');               // ★1 (sobre a viga)
   // --- C: corredor de esteiras contra + serras -------------------------------
   m.put(67, 23, 'K'); m.put(69, 23, 'h');
@@ -48,14 +49,14 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.line(74, 86, 21, 'o', 3);
   m.put(98, 23, 'd');
   // --- D: novelo na esteira → placa → portão ---------------------------------
-  m.sign(103, 23, 'w3_sign_conveyor'); m.put(102, 23, 'K');
+  m.sign(101, 23, 'w3_sign_conveyor'); m.put(104, 23, 'K');
   m.obj({ type: 'boulder', x: 106, y: 23 });
   m.fill(108, 24, 116, 24, 'w'); m.props['108,24'] = { dir: 'r', speed: 40 };
   m.fill(118, 20, 118, 23, 'B'); m.line(108, 116, 20, 'o', 2);
   m.clear(121, G, 123, G); m.put(122, G, 'D', { signal: 'w33_gate' });
   m.fill(127, 0, 129, 19, '%'); m.put(128, 23, 'G', { signal: 'w33_gate' });
   // --- E: porta costurada + elevador de engrenagem (★2) ----------------------
-  m.put(134, 23, 'b'); m.put(131, 23, 'K');
+  m.put(137, 23, 'b'); m.put(131, 23, 'K');
   m.fill(139, 11, 142, 11, '%'); m.line(139, 141, 10); m.put(142, 10, '*');  // ★2
   m.put(145, 21, 'm', { size: 3, speed: -30, dy: -8, moveSpeed: 30 });
   m.fill(150, 0, 151, 19, '%'); m.fill(150, 20, 151, 23, 'S');

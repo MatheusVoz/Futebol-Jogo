@@ -34,7 +34,7 @@ import { hideRoom } from './w1_a.js';
   // --- casco ------------------------------------------------------------------
   m.fill(26, 10, 226, 37, '%');
   m.fill(151, 0, 226, 9, '%');                                 // castelo de popa (vai até o topo: sem andar no teto)
-  m.clear(26, 10, 28, 11); m.clear(26, 12, 26, 15);            // proa inclinada
+  m.clear(26, 10, 27, 10); m.clear(26, 11, 26, 15);            // proa inclinada (convés apoiado na amurada)
   // --- B: rombo costurado → porão da proa (L1) ---------------------------------
   m.fill(26, 23, 26, 26, '~'); m.fill(27, 23, 27, 26, 'S');
   m.fill(28, 20, 60, 31, '~');
@@ -104,6 +104,7 @@ import { hideRoom } from './w1_a.js';
   m.put(207, 17, 'd'); m.put(215, 17, 'g');
   m.clear(221, 14, 226, 17);                                    // janela de popa
   // --- H: saída pelos rochedos -------------------------------------------------
+  m.fill(227, 21, 228, 37, '#');                               // poça rasa entre a popa e o rochedo
   m.ground(229, 249, 16);
   m.line(230, 242, 13, 'o', 3); m.put(236, 15, 'g');
   m.put(246, 15, 'E');
@@ -133,7 +134,7 @@ import { hideRoom } from './w1_a.js';
   m.fill(8, 11, 13, 14, '~'); m.line(9, 12, 13);
   m.sign(14, 19, 'w2_sign_geyser');
   m.put(16, 19, 's', { h: 10, period: 3.4, burst: 1.5, power: 380 });
-  m.plat(18, 22, 9); m.put(19, 8, 'o'); m.put(21, 8, 'e');
+  m.plat(15, 18, 9); m.put(15, 8, 'o'); m.put(18, 8, 'e');   // prateleira sobre o gêiser
   // --- B: primeiro bloco flutuante sobre o lago --------------------------------
   wblock(m, 24, 12, 4, 4, { dx: 10 });
   m.line(26, 36, 10, 'o', 2);
@@ -177,7 +178,7 @@ import { hideRoom } from './w1_a.js';
   m.line(189, 196, 9, 'o', 2);
   hideRoom(m, 192, 13, 198, 16);                                  // segredo (sala escondida na torre)
   m.put(196, 16, 'X'); m.put(193, 16, 'r'); m.line(193, 195, 14); m.put(194, 16, 'h');
-  m.fill(199, 12, 203, 16, '~'); m.put(201, 14, 'a');
+  m.fill(200, 12, 204, 16, '~'); m.put(202, 14, 'a');
   m.ground(208, 214, 12);
   m.put(211, 11, 'o');
   wblock(m, 215, 10, 3, 3, { dy: -6, speed: 20, pause: 1.4 });

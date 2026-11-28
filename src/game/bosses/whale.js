@@ -9,7 +9,8 @@
 // Chefe 'boss_whale' — luta justa, estilo Cuphead/Hollow Knight:
 //   PONTOS FRACOS: crochezinhos roxos (entidades 'whale_stitch', hittable)
 //   costurados sobre as marcas do vidro. Soco, flecha ({kind:'arrow'}), agulhada,
-//   Descosturar ou golpe especial cortam o crochê (3 golpes × poder cada).
+//   Descosturar ou golpe especial cortam o crochê (2 golpes × poder cada).
+//   Versão casual: anéis/cacos/ondas tiram meio coração; boca/barriga, um inteiro.
 //   Fase 1: 2 crochês (dorso, flanco) · Fase 2: 3 (cauda, papo, cabeça) ·
 //   Fase 3: 3 (dorso, flanco, cauda) + penumbra. Barra = crochês restantes.
 //   JUSTIÇA: o corpo de vidro NUNCA fere nem empurra — só a BOCA na investida e a
@@ -18,7 +19,7 @@
 //   Ela nunca "aparece" sobre o Tico: nada com velocidade limitada, sai e entra
 //   pelas paredes com aviso (bolhas + faixa + setas).
 //   Ataques (todos com 0,6–1 s de aviso visual + som):
-//     ANÉIS: vai para o lado oposto, boca acende → 3/5 anéis lentos (com o Tico
+//     ANÉIS: vai para o lado oposto, boca acende 1 s → 2/3 anéis lentos (com o Tico
 //            nas costas ela atira para a frente, nunca nele).
 //     INVESTIDA: sai da arena, faixa vermelha marca a altura (rasteira → pule ou
 //            suba num degrau; alta → fique no chão), atravessa. Fase 3: ida e volta.
@@ -207,7 +208,7 @@ function jag(ctx, x0, y0, x1, y1, color, seed) {
 /** Anel de energia (refletível com o Remendo Temporal). */
 class WhaleRing extends EnemyProjectile {
   constructor(level, x, y, props = {}) {
-    super(level, x, y, { w: 12, h: 12, life: 5, color: CYAN, reflectable: true, ...props });
+    super(level, x, y, { w: 12, h: 12, life: 6, color: CYAN, reflectable: true, damage: 0.5, ...props });
     this.light = { r: 20, color: CYAN, i: 0.7 };
   }
   draw(ctx) {
@@ -227,7 +228,7 @@ class WhaleShard extends Entity {
     super(level, x, y, props);
     this.w = 8; this.h = 14; this.x = x - 4; this.y = ATOP - 6;
     this.warn = props.warn ?? 0.95; this.vy = 0; this.z = 45; this.alwaysUpdate = true;
-    this.enemy = false; this.contactDamage = 1;
+    this.enemy = false; this.contactDamage = 0.5;
     // onde vai bater: primeiro sólido/vazado abaixo do teto
     let fy = ATOP + 2;
     while (fy < AFLOOR + 4 && !level.map.solidAt(x, fy) && level.map.at(x, fy) !== TT.ONEWAY) fy += 2;
@@ -273,7 +274,7 @@ class WhaleWave extends Entity {
   constructor(level, x, y, props = {}) {
     super(level, x, y, props);
     this.w = 14; this.h = 14; this.x = x - 7; this.y = AFLOOR - 14;
-    this.vx = props.vx || 150; this.enemy = true; this.contactDamage = 1; this.z = 44; this.alwaysUpdate = true;
+    this.vx = props.vx || 150; this.enemy = true; this.contactDamage = 0.5; this.z = 44; this.alwaysUpdate = true;
   }
   update(dt) {
     this.t += dt; this.x += this.vx * dt;
@@ -373,7 +374,7 @@ class WhaleBoss extends Enemy {
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 30;
     this.w = HW * 2; this.h = HH * 2;
     this.place(ACX + 60, ACY);
-    this.patchHp = 3 * Math.max(1, getStats().power || 1);
+    this.patchHp = 2 * Math.max(1, getStats().power || 1);   // 2 socos por crochê (versão casual)
     this.maxHp = this.hp = TOTAL_SPOTS * this.patchHp;
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0;
@@ -541,7 +542,7 @@ class WhaleBoss extends Enemy {
   mouth() { return this.world(60, 6); }
   fireRings() {
     const L = this.level, t = this.target(), m = this.mouth();
-    const n = this.phase >= 3 ? 5 : 3, spread = 0.32, sp = 84 * this.spd;
+    const n = this.phase >= 3 ? 3 : 2, spread = 0.55, sp = 64 * this.spd;
     // com o Tico de carona, ela atira para a frente (nunca nele, que está nas costas)
     const aim = !this.rider && t;
     const base = aim ? Math.atan2(t.cy - m.y, t.cx - m.x) : (this.facing > 0 ? 0 : Math.PI);
@@ -558,7 +559,7 @@ class WhaleBoss extends Enemy {
     x = clamp(x, AX0 + 6, AX1 - 6);
     if (Math.abs(x - this.cx) < HW + 10) x = this.cx + (x < this.cx ? -1 : 1) * (HW + 10 + rand(0, 30));
     if (x < AX0 + 6 || x > AX1 - 6) return;
-    L.add(new WhaleShard(L, x, 0, { warn: (warn ?? 0.95) * Math.max(0.85, this.tele) }));
+    L.add(new WhaleShard(L, x, 0, { warn: (warn ?? 1.1) * Math.max(0.9, this.tele) }));
   }
   crash() {
     const L = this.level;
@@ -566,14 +567,14 @@ class WhaleBoss extends Enemy {
     L.shake(0.5); L.hitstop(0.06);
     L.particles.emit('bubble', this.cx, AFLOOR - 4, 14);
     L.particles.emit('dust', this.cx - HW, AFLOOR - 2, 6); L.particles.emit('dust', this.cx + HW, AFLOOR - 2, 6);
-    const v = [0, 140, 160, 180][this.phase];
+    const v = [0, 120, 135, 150][this.phase];
     for (const d of [-1, 1]) L.add(new WhaleWave(L, this.cx + d * (HW - 4), 0, { vx: d * v }));
     if (this.phase >= 2) {
-      const n = this.phase >= 3 ? 3 : 2;
+      const n = this.phase >= 3 ? 2 : 1;
       for (let i = 0; i < n; i++) this.spawnShard(rand(AX0 + 50, AX1 - 50), 1.0 + i * 0.3);
     }
     this.go('tired');
-    this.tiredDur = [0, 3.6, 3.1, 2.7][this.phase];
+    this.tiredDur = [0, 4.2, 3.8, 3.4][this.phase];
     if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 16, 'Cansada! Corte os crochês!', '#ffd23f'); }
   }
   /** Ela se sacode: quem estiver nas costas é arremessado para cima (sem dano). */
@@ -626,7 +627,7 @@ class WhaleBoss extends Enemy {
       case 'ringwind':
         if (t && !this.rider) this.facing = t.cx < this.cx ? -1 : 1;
         this.place(this.cx, this.cy + Math.sin(this.t * 3) * 0.2);
-        if (st >= 0.85 * this.tele) { this.fireRings(); this.go('ringpost'); }
+        if (st >= 1.0 * this.tele) { this.fireRings(); this.go('ringpost'); }
         break;
       case 'ringpost':
         if (st >= 0.6) this.go('idle');
@@ -735,7 +736,7 @@ class WhaleBoss extends Enemy {
         this.nextShard -= dt;
         if (this.nextShard <= 0 && st < dur - 0.8) {
           this.fired++;
-          this.nextShard = this.phase >= 3 ? 0.42 : 0.55;
+          this.nextShard = this.phase >= 3 ? 0.65 : 0.8;
           this.spawnShard(this.fired % 3 === 0 && p ? p.cx : rand(AX0 + 16, AX1 - 16));
         }
         if (st >= dur) this.go('idle');
@@ -905,7 +906,7 @@ class WhaleBoss extends Enemy {
     }
     // boca acendendo (anéis)
     if (s === 'ringwind') {
-      const m = this.mouth(), k = this.st / (0.85 * this.tele);
+      const m = this.mouth(), k = this.st / (1.0 * this.tele);
       drawGlow(ctx, Rn(m.x), Rn(m.y), Rn(6 + k * 12), '#9fe8ff', 0.4 + k * 0.4);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(Rn(m.x) - 1, Rn(m.y) - 1, 3, 3);
       for (let i = 0; i < 6; i++) {             // bolhas sugadas para a boca

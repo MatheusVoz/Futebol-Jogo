@@ -55,12 +55,11 @@ export function marujo(m, x, y) {
   m.sign(31, 17, 'w2_sign_unstitch');
   m.put(34, 17, 'Q', { ability: 'unstitch' });
   m.put(36, 17, 'e');
-  m.fill(39, 6, 47, 17, '#'); m.clear(39, 14, 47, 16);        // rochedo com túnel (piso de rocha na 17)
-  m.fill(39, 14, 40, 16, 'S');                                  // rede costurada
+  m.fill(39, 0, 47, 17, '#'); m.clear(39, 14, 47, 16);        // penhasco com túnel (sobe além da tela)
+  m.fill(39, 14, 40, 16, 'S');                                  // rede costurada fecha o túnel
   m.line(42, 46, 16, 'o', 2);
-  m.put(41, 5, '*'); m.line(44, 46, 5);                        // ★1 no topo do arco
-  m.plat(49, 51, 14); m.put(50, 13, 'o');
-  m.plat(52, 54, 10); m.put(53, 9, 'o');
+  m.clear(44, 12, 46, 13); m.plat(44, 46, 13);                 // nicho no teto do túnel
+  m.put(45, 12, '*');                                           // ★1 escondida no nicho
   m.sign(49, 17, 'w2_sign_armor');
   m.put(53, 17, 'd');                                           // polvo blindado
   m.put(57, 17, 'K');

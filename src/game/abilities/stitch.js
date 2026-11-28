@@ -165,7 +165,7 @@ function grappleTarget(level, p) {
   for (const e of level.entities) if (e.grappleHook && !e.dead) consider(e, e.cx, e.cy);
   if (best) return best;
   // superfícies sólidas: raios em leque (graus acima da horizontal, para o lado do olhar)
-  const angs = up ? [90, 76, 62, 48] : [56, 42, 70, 28, 84];
+  const angs = up ? [90, 76, 62, 48] : [50, 38, 62, 74, 28, 86];
   for (const deg of angs) {
     const a = deg * Math.PI / 180, ux = Math.cos(a) * f, uy = -Math.sin(a);
     const hit = level.map.raycast(ox, oy, ux, uy, GRAPPLE);
@@ -634,6 +634,8 @@ class ThreadGrapple extends Entity {
     const paw = pawOf(this.owner);
     this.tip = { x: paw.x, y: paw.y };
     this.phase = 'fly'; this.pullT = 0; this.speed = 0; this.stuck = 0;
+    // teto acima → BALANÇO (pêndulo); ilhó/parede → PUXÃO direto
+    this.mode = this.tg.kind === 'tile' && this.tg.uy < -0.5 ? 'swing' : 'zip';
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 56;
     this.w = 4; this.h = 4;
     level._grapple?.release?.(false);
@@ -669,7 +671,7 @@ class ThreadGrapple extends Entity {
     } else if (this.phase === 'back') {
       const paw = pawOf(p);
       const dx = paw.x - tip.x, dy = paw.y - tip.y, d = Math.hypot(dx, dy), st = 1000 * dt;
-      if (d <= st) this.remove();
+      if (d <= st) { tip.x = paw.x; tip.y = paw.y; this.home = true; if (!(this.fling?.t > 0)) this.remove(); }
       else { tip.x += dx / d * st; tip.y += dy / d * st; }
     }
     this.x = tip.x - 2; this.y = tip.y - 2;
@@ -685,18 +687,41 @@ class ThreadGrapple extends Entity {
   }
   /** Física do puxão: roda depois do update do jogador. */
   lateUpdate(dt) {
-    if (this.phase !== 'pull') return;
     const p = this.owner, L = this.level;
+    // embalo depois de soltar: segura a velocidade horizontal por um instante
+    // (o controle aéreo normal do Tico frearia o arremesso na hora)
+    const fl = this.fling;
+    if (fl && fl.t > 0 && this.phase === 'back') {
+      fl.t -= dt;
+      const ax = input.axisX?.() || 0, sg = Math.sign(fl.vx);
+      if (p.state !== 'normal' || p.grounded || ax === -sg || p.hitWall) fl.t = 0;
+      else {
+        const want = Math.abs(fl.vx) * Math.min(1, 0.45 + fl.t / 0.5);
+        if (Math.abs(p.vx) < want || Math.sign(p.vx) !== sg) p.vx = sg * want;
+      }
+      if (fl.t <= 0 && this.home) this.remove();
+    }
+    if (this.phase !== 'pull') return;
     if (p.dead || p.state !== 'normal' || L.inputLocked || L._worldRewinding || p.vehicle || p.inWater) { this.release(false); return; }
     // pular durante o puxão: solta com impulso (o pulo duplo do próprio Tico tem prioridade)
     if (input.pressed('jump') && this.pullT > 0.04) {
       const d = this.dir || { x: p.facing, y: -1 };
-      if (p.vy > -240) p.vy = -300;
-      p.vx = d.x * 170; p.jumping = true;
+      if (this.mode === 'swing' && this.sv) {
+        const sx = Math.sign(this.sv.x) || p.facing;
+        p.vx = sx * clamp(Math.abs(this.sv.x) * 1.1, 170, 320);
+        if (p.vy > -240) p.vy = clamp(Math.min(this.sv.y, 0) - 230, -430, -230);
+        emit(this.level, 'stitch_spark', p.cx, p.cy, 6);
+        audio.sfx('whoosh', { pitch: 1.2, vol: 0.6 });
+      } else {
+        if (p.vy > -240) p.vy = -300;
+        p.vx = d.x * 170;
+      }
+      p.jumping = true;
       this.release(true, true);
       return;
     }
     this.pullT += dt;
+    if (this.mode === 'swing') { this.swing(dt); return; }
     const D = this.dest();
     const dx = D.x - p.cx, dy = D.y - p.cy, d = Math.hypot(dx, dy);
     if (d < 3) { this.release(true); return; }
@@ -714,6 +739,42 @@ class ThreadGrapple extends Entity {
     if (Math.random() < 0.6) emit(L, 'thread', p.cx - ux * 6, p.cy - uy * 6, 1, { colors: [GOLD, '#ffffff'], speed: [10, 30] });
     if (d - st < 4 || this.stuck > 4 || this.pullT > 1.1) this.release(true);
   }
+  /**
+   * Balanço de pêndulo preso ao teto: o fio encurta até ~70% (mín. 36 px), ←/→ dão
+   * impulso, pular solta com o embalo (+ impulso para cima). Solta sozinho após 3 s.
+   */
+  swing(dt) {
+    const p = this.owner, L = this.level, H = this.hookPt();
+    if (!this.sv) {
+      this.sv = { x: p.vx + p.facing * 120, y: Math.min(p.vy, 0) };
+      this.len0 = this.len = Math.hypot(p.cx - H.x, p.cy - H.y);
+    }
+    const sv = this.sv, ax = input.axisX?.() || 0;
+    sv.y += 980 * dt;
+    sv.x += ax * 360 * dt;
+    sv.x *= 1 - 0.12 * dt;
+    this.len = approach(this.len, clamp(this.len0 * 0.7, 36, 88), 150 * dt);
+    let nx = p.cx + sv.x * dt, ny = p.cy + sv.y * dt;
+    const dx = nx - H.x, dy = ny - H.y, d = Math.hypot(dx, dy) || 1;
+    if (d > this.len) {
+      const rx = dx / d, ry = dy / d;
+      nx = H.x + rx * this.len; ny = H.y + ry * this.len;
+      const vr = sv.x * rx + sv.y * ry;
+      if (vr > 0) { sv.x -= vr * rx; sv.y -= vr * ry; }
+    }
+    const sp = Math.hypot(sv.x, sv.y);
+    if (sp > 430) { sv.x *= 430 / sp; sv.y *= 430 / sp; }
+    moveBody(p, nx - p.cx, ny - p.cy, L, {});
+    if (p.hitWall) sv.x *= -0.3;
+    if (p.hitCeiling && sv.y < 0) sv.y = 0;
+    if (p.grounded && sv.y > 0) sv.y = 0;
+    p.vx = 0; p.vy = 0; p.jumping = false;
+    if (Math.abs(sv.x) > 20) p.facing = Math.sign(sv.x);
+    p.castT = Math.max(p.castT || 0, 0.06);
+    this.dir = { x: Math.sign(sv.x) || p.facing, y: -1 };
+    if (Math.random() < Math.min(0.8, sp / 400)) emit(L, 'thread', p.cx, p.cy, 1, { colors: [GOLD, '#ffffff'], speed: [5, 20] });
+    if (this.pullT > 3) { p.vx = sv.x; p.vy = sv.y; this.release(false); }
+  }
   /** Solta o fio. arrived = chegou (impulso + recarga de pulo/dash no ar). */
   release(arrived, jumped = false) {
     if (this.phase === 'back' || this.dead) return;
@@ -727,6 +788,7 @@ class ThreadGrapple extends Entity {
       audio.sfx('whoosh', { pitch: 1.3, vol: 0.6 });
     }
     if (this.phase === 'pull' && arrived) { p.airJumps = 0; p.canAirDash = true; }
+    if (this.phase === 'pull' && Math.abs(p.vx) > 100) { this.fling = { vx: p.vx, t: 0.5 }; p.runT = Math.max(p.runT || 0, 0.6); }
     this.phase = 'back';
     if (this.level._grapple === this) this.level._grapple = null;
   }
@@ -914,8 +976,8 @@ export function buildTestMap(W, H, ops) {
 registerLevel({
   id: 'test_ab_stitch', world: 0, index: 0, name: 'Teste: Costura Dimensional', subtitle: 'Fio do Destino',
   tileset: 'default', background: 'default', music: null, parTime: 90,
-  map: buildTestMap(72, 16, (fill, put) => {
-    fill(0, 12, 71, 15, '#');
+  map: buildTestMap(92, 16, (fill, put) => {
+    fill(0, 12, 91, 15, '#');
     fill(9, 12, 16, 15, '.');                 // abismo 1 (ponte A)
     put(2, 11, 'P');
     put(8, 11, '@'); put(17, 11, '@');        // grupo a
@@ -926,7 +988,10 @@ registerLevel({
     put(58, 11, 'a');                         // inimigo para laçar
     fill(60, 8, 62, 8, '=');                  // escorregador íngreme (grupo d)
     put(61, 7, '@'); put(64, 11, '@');
-    put(70, 11, 'E');
+    fill(72, 12, 81, 15, '.');                // abismo sob um teto: GANCHO DE FIO
+    fill(70, 4, 84, 5, '#');
+    put(86, 11, 'a');
+    put(90, 11, 'E');
   }),
   legend: { a: 'ab_test_dummy' },
   props: {

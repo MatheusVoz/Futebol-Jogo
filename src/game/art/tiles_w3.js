@@ -343,7 +343,8 @@ function altFakeSet(map) {
       const [cx, cy] = st.pop(); cells.push(cx + ',' + cy);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx, ny = cy + dy, o = map.get(nx, ny);
-        if (o === T.FAKE && map.inBounds(nx, ny)) { if (!seen[ny * map.cols + nx]) { seen[ny * map.cols + nx] = 1; st.push([nx, ny]); } }
+        if (!map.inBounds(nx, ny)) continue;
+        if (o === T.FAKE) { if (!seen[ny * map.cols + nx]) { seen[ny * map.cols + nx] = 1; st.push([nx, ny]); } }
         else if (o === T.ALT) alt++; else if (o === T.SOLID) sol++;
       }
     }

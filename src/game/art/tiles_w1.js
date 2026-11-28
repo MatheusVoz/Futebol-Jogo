@@ -80,14 +80,16 @@ const BLOCKS = [
 ];
 
 // ------------------------------------------------------------------ solo (autotile)
-function countSolid(map, tx, ty, dx, dy, max) {
+function countSolid(map, tx, ty, dx, dy, max, pred = solidLike) {
   let k = 0;
   while (k < max) {
     const x = tx + dx * (k + 1), y = ty + dy * (k + 1);
-    if (y >= map.rows || solidLike(map.get(x, y))) k++; else break;
+    if (y >= map.rows || pred(map.get(x, y))) k++; else break;
   }
   return k;
 }
+// para a profundidade do SOLO, blocos de brinquedo em cima não contam como terra
+const soilLike = (t) => t === T.SOLID || t === T.FAKE;
 
 function drawSoil(pc, x, y, n0, rng, info) {
   const { tx, ty, map } = info;
@@ -97,7 +99,7 @@ function drawSoil(pc, x, y, n0, rng, info) {
   // por baixo dele (antes ficava um "buraco" escuro sob cada pilha de blocos)
   if (ty > 0 && map.get(tx, ty - 1) === T.ALT) n = { ...n, u: false, ul: false, ur: false };
   const MAX = 3;
-  const ku = n.u ? 1 + countSolid(map, tx, ty - 1, 0, -1, MAX - 1) : 0;
+  const ku = n.u ? 1 + countSolid(map, tx, ty - 1, 0, -1, MAX - 1, soilLike) : 0;
   const kd = n.d ? 1 + countSolid(map, tx, ty + 1, 0, 1, MAX - 1) : 0;
   const kl = n.l ? 1 + countSolid(map, tx - 1, ty, -1, 0, MAX - 1) : 0;
   const kr = n.r ? 1 + countSolid(map, tx + 1, ty, 1, 0, MAX - 1) : 0;

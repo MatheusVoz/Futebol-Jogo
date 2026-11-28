@@ -135,7 +135,7 @@ import { hideRoom } from './w1_a.js';
   m.fill(104, 6, 138, 17, '#');
   m.fill(120, 15, 122, 17, '~'); m.put(121, 16, '*');          // ★2 no nicho
   current(m, 104, 19, 35, 7, 'l', 200);
-  m.fill(115, 18, 115, 27, 'S'); m.fill(128, 18, 128, 27, 'S');
+  for (const x of [115, 128]) { m.fill(x, 18, x, 21, '#'); m.fill(x, 22, x, 25, 'S'); m.fill(x, 26, x, 27, '#'); } // pilares do túnel, vão fechado por rede
   m.put(110, 27, 'l'); m.put(122, 27, 'l'); m.put(134, 27, 'l');
   m.line(106, 136, 23, 'o', 3);
   m.put(100, 20, 'e'); m.put(126, 22, 'e');

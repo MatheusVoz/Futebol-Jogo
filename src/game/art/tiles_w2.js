@@ -1584,7 +1584,7 @@ function decorate(map, rng, data) {
       const cols = x1 - x0 >= 3 ? [x0, x1] : [Math.round((x0 + x1) / 2)];
       // chão abaixo?
       let yb = -1;
-      for (let k = 1; k <= 18; k++) { const t = map.get(cols[0], ty + k); if (sol(cols[0], ty + k)) { yb = ty + k; break; } if (t === T.ONEWAY || t === T.SPIKE || ty + k >= map.rows) break; }
+      for (let k = 1; k <= 21; k++) { const t = map.get(cols[0], ty + k); if (sol(cols[0], ty + k)) { yb = ty + k; break; } if (t === T.ONEWAY || t === T.SPIKE || ty + k >= map.rows) break; }
       if (yb > 0 && cols.every((c) => sol(c, yb) || [1, 2, 3].some((k) => sol(c, yb + k - 1)))) {
         const hull = map.get(cols[0], yb) === T.ALT || WI.cover[(yb - 1) * map.cols + cols[0]] === 2;
         const wet = map.get(cols[0], yb - 1) === T.WATER;

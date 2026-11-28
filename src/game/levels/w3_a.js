@@ -168,7 +168,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   TW(88, 90, 15);
   m.put(94, 10, 'f');
   clk(m, 92, 14, 2, 0, 2.4); clk(m, 95, 15, 2, 1, 2.4);
-  I(97, 112, 17); m.put(104, 16, 'b'); m.put(99, 16, 'h'); m.line(99, 103, 14); m.put(101, 16, 'K');
+  I(97, 112, 17); m.put(104, 16, 'b'); m.put(99, 16, 'h'); m.line(99, 103, 14); m.put(98, 16, 'K');
   m.put(110, 9, 'v', { trigger: 'below' });
   // --- subida à ilha alta (Tique-Taque) --------------------------------------
   clk(m, 114, 14, 2, 1); TW(117, 119, 13); clk(m, 121, 11, 2, 0);
@@ -201,7 +201,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.line(197, 203, 11, 'o', 2);
   m.put(206, 8, 'v', { trigger: 'below' });                   // Remendo → degrau p/ a coluna
   m.fill(208, 4, 210, 4, '%'); m.put(209, 3, '*');            // ★2 (terraço do sobrado de fundo)
-  m.put(212, 18, 'b'); m.put(214, 18, 'K');
+  m.put(190, 18, 'a'); m.put(214, 18, 'K');   // soldadinho embaixo dos relógios que despencam
   // --- trecho 10: corrida final de relógios ----------------------------------
   clk(m, 216, 18, 2, 0, 2); clk(m, 219, 17, 2, 1, 2);
   TW(221, 222, 17);
