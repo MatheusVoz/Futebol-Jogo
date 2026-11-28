@@ -38,7 +38,7 @@ export function hide(m, x0, y0, x1, y1) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const ch = m.get(x, y), t = HIDE_T[ch];
     if (t) { m.obj({ type: t, x, y, ...(m.props[`${x},${y}`] || {}) }); delete m.props[`${x},${y}`]; m.put(x, y, 'H'); }
-    else if (ch === '.' || ch === ':') m.put(x, y, 'H');
+    else if (ch === '.' || ch === ':' || ch === '#' || ch === '%') m.put(x, y, 'H');   // (sala escavada mesmo dentro de parede)
   }
   return m;
 }

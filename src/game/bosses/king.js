@@ -6,24 +6,20 @@
 //   até a ARENA-MOSTRADOR (camera.lockTo). O chão da arena são 6 SEGMENTOS de
 //   mostrador (king_segment, entidades sólidas) sobre um fosso raso de engrenagens
 //   (king_gears: fere e arremessa para cima — dá para pular de volta).
-// Chefe 'boss_king' (Enemy, boss=true, ~28 PV × poder). Flutua um pouco acima do chão.
-//   Fase 1: CETRO-PÊNDULO (ergue 0,8 s com arco pontilhado → varre a frente; depois
-//           fica ofegante = janela para o chicote), PONTEIROS arremessados
-//           (EnemyProjectile refletível). O Remendo Temporal devolve os ponteiros
-//           TELEGUIADOS ao rei: dano grande + atordoado (pode pisar). O Tico ensina
-//           isso numa fala no primeiro arremesso.
-//   Fase 2 (≤66%): PARE! — CONGELA o tempo 1,5 s (tela sépia, Tico congelado) e
-//           crava 4 ponteiros em volta dele, que disparam 0,4 s após o degelo.
-//           LAÇO: o pêndulo (king_pendulum, rewindable) brilha e o rei ameaça
-//           "voltar o segundo" (recupera a vida perdida nos últimos 6 s). O pêndulo
-//           fica SELADO (selo roxo), exceto enquanto brilha: Remendo Temporal nele
-//           quebra o laço (rei atordoado) e acaba com a recuperação nesta fase.
-//           Segmentos do chão somem/voltam como ponteiros de relógio (piscam antes).
-//   Fase 3 (≤33%): o tempo ACELERA — tudo mais rápido; o laço volta a ameaçar.
+// Chefe 'boss_king' (Enemy, boss=true, ~22 PV × poder) — versão casual. Flutua acima do chão.
+//   Fase 1: CETRO-PÊNDULO (ergue 1 s com arco pontilhado → varre a frente; depois
+//           fica OFEGANTE 2,3 s = janela de soco, dano cheio), PONTEIROS lentos
+//           (2, meio coração; o Remendo Temporal os devolve teleguiados: bônus).
+//   Fase 2 (≤66%): PARE! — congela o tempo 1 s e crava 2 ponteiros dos lados do
+//           Tico, que disparam um de cada vez depois do degelo (pule). Segmentos
+//           do chão somem 1 por vez (nunca sob o Tico, 1,2 s piscando).
+//   Fase 3 (≤33%): um pouco mais rápido. Entre fases cai um coração.
 //   FINAL: 0 PV → cutscene 'boss3_defeat' ("Talvez crescer não seja esquecer.",
 //          mem_6, Mundo 4 liberado).
-// Justiça: corpo sólido (empurra; a esquiva não atravessa), encostar fere (em cima
-// também); pisar só vale atordoado. Fora das janelas o chicote dá 35% do dano.
+// Justiça: o corpo é sólido (empurra) mas NÃO fere — só o pêndulo na varrida,
+// os ponteiros e as engrenagens do fosso (meio coração). Pisar vale atordoado.
+// Fora das janelas o soco dá 50% do dano. (O laço que recuperava vida foi
+// desligado: habilidades são só bônus.)
 // Cutscenes: 'boss3_intro' (ao entrar na arena; curta nas tentativas), 'boss3_defeat'.
 // =============================================================================
 import { Entity } from '../../engine/entity.js';
@@ -122,7 +118,7 @@ function pxLine(ctx, x0, y0, x1, y1, color, w = 1) {
 /** Ponteiro de relógio. Refletido (Remendo Temporal) volta TELEGUIADO ao rei. */
 class KingHand extends EnemyProjectile {
   constructor(level, x, y, props = {}) {
-    super(level, x, y, { w: 8, h: 8, life: 5, color: AMBER, reflectable: true, ...props });
+    super(level, x, y, { w: 8, h: 8, life: 5, color: AMBER, reflectable: true, damage: 0.5, ...props });
     this.hold = props.hold || 0; this.fvx = this.vx; this.fvy = this.vy;
     if (this.hold > 0) { this.vx = 0; this.vy = 0; }
     this.ang = Math.atan2(this.fvy, this.fvx);
@@ -213,7 +209,7 @@ class KingGears extends Entity {
   constructor(level, x, y, props = {}) {
     super(level, x, y, props);
     this.x = AX0; this.w = AX1 - AX0; this.y = FLOOR + T + 6; this.h = 10;
-    this.enemy = true; this.contactDamage = 1; this.z = 4; this.alwaysUpdate = true; this.alwaysDraw = true;
+    this.enemy = true; this.contactDamage = 0.5; this.z = 4; this.alwaysUpdate = true; this.alwaysDraw = true;
   }
   update(dt) { this.t += dt; }
   onTouchPlayer(p) { p.vy = -330; }
@@ -273,7 +269,7 @@ registerEntity('king_pendulum', KingPendulum);
 // =============================================================================
 const FIGHT = new Set(['idle', 'walk', 'swingwind', 'swing', 'panting', 'throwwind', 'teach', 'stunned',
   'freezewind', 'frozen', 'selfrewind']);
-const WEAK = { panting: 0.6, stunned: 1 };
+const WEAK = { panting: 1, stunned: 1 };
 const PATTERNS = {
   1: ['swing', 'throw', 'swing', 'throw', 'walk'],
   2: ['freeze', 'swing', 'throw', 'swing'],
@@ -287,7 +283,7 @@ class KingBoss extends Enemy {
     this.bindable = false; this.flying = true; this.alwaysUpdate = true; this.alwaysDraw = true;
     this.z = 30; this.w = KW; this.h = KH;
     this.place(ACX + 120);
-    this.maxHp = this.hp = Math.max(18, Math.round(32 * (getStats().power || 1)));
+    this.maxHp = this.hp = Math.max(14, Math.round(22 * (getStats().power || 1)));   // −31% (versão casual)
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0; this.pending = 0;
     this.facing = -1; this.alpha = 1; this.pendAng = 0.25; this.handA = 0;
@@ -298,13 +294,15 @@ class KingBoss extends Enemy {
   setActive(on) { this.hittable = on; this.contact = on; this.enemy = on; this.stompable = false; }
   get fighting() { return FIGHT.has(this.state); }
   get weak() { return WEAK[this.state] !== undefined; }
-  get spd() { return [1, 1, 1.1, 1.35][this.phase]; }
-  get tele() { return [1, 1, 0.92, 0.75][this.phase]; }
+  get spd() { return [1, 1, 1.05, 1.15][this.phase]; }
+  get tele() { return [1, 1, 0.95, 0.9][this.phase]; }
   place(cx, bottom = FLOOR - HOVER) { this.x = cx - this.w / 2; this.y = bottom - this.h; }
   go(s) {
     this.state = s; this.st = 0; this.fired = 0;
     const stun = s === 'stunned';
-    this.contact = this.enemy = FIGHT.has(s) && !stun;
+    // o corpo NÃO fere por contato (só o pêndulo na varrida e os ponteiros);
+    // atordoado ele vira "pisável" (enemy só para a pisada, sem dano)
+    this.contact = false; this.enemy = stun; this.contactDamage = 0;
     this.hittable = FIGHT.has(s);
     this.stompable = stun;
   }
@@ -325,7 +323,7 @@ class KingBoss extends Enemy {
   die() {}
   unstitch() { return false; }
   onStomp(p) {
-    if (!this.stompable || (this.stompCd || 0) > 0) { p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170; p.hurt(1, this); return; }
+    if (!this.stompable || (this.stompCd || 0) > 0) { p.vy = -280; p.vx = (p.cx < this.cx ? -1 : 1) * 170; return; }
     this.stompCd = 0.6;
     this.hurt(2 * (p.stats?.power || 1), p, { raw: true });
   }
@@ -335,7 +333,7 @@ class KingBoss extends Enemy {
   }
   hurt(amount = 1, src = null, opts = {}) {
     if (!this.fighting || this.invuln > 0 || this.state === 'teach') return false;
-    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.35;
+    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.5;
     const floor = this.phase === 1 ? this.maxHp * (2 / 3) : this.phase === 2 ? this.maxHp / 3 : 0;
     this.hp = Math.max(floor, this.hp - amount * mul);
     this.flash = 0.1; this.invuln = 0.08;
@@ -392,12 +390,12 @@ class KingBoss extends Enemy {
     else { this.go('walk'); this.after = null; }
   }
   throwHands() {
-    const L = this.level, t = this.target(), n = this.phase >= 3 ? 4 : 3, sp = 125 * this.spd;
+    const L = this.level, t = this.target(), n = this.phase >= 3 ? 3 : 2, sp = 95 * this.spd;
     const ox = this.cx, oy = this.y + 22;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox + this.facing) - ox);
     for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.22;
-      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.12 }));
+      const a = base + (i - (n - 1) / 2) * 0.4;
+      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.25 }));
     }
     audio.sfx('whoosh'); audio.sfx('clock_tick');
   }
@@ -406,13 +404,13 @@ class KingBoss extends Enemy {
     this.timeFrozen = true;
     audio.sfx('king_freeze');
     if (p && p.state !== 'dead') { p.state = 'frozen'; p.vx = 0; }
-    // 4 ponteiros cravados em volta do Tico (disparam depois do degelo)
-    if (p) for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4 + rand(-0.2, 0.2), r = 76;
-      const x = clamp(p.cx + Math.cos(a) * r, AX0 + 8, AX1 - 8), y = clamp(p.cy + Math.sin(a) * r, ATOP + 8, FLOOR - 6);
-      const d = Math.hypot(p.cx - x, p.cy - y) || 1, sp = 150 * this.spd;
-      L.add(new KingHand(L, x, y, { vx: ((p.cx - x) / d) * sp, vy: ((p.cy - y) / d) * sp, hold: 0.45 + i * 0.12 }));
-    }
+    // 2 ponteiros cravados dos lados do Tico, na altura dele (disparam bem depois
+    // do degelo, um de cada vez: dá para pular os dois)
+    if (p) [-1, 1].forEach((side, i) => {
+      const x = clamp(p.cx + side * 80, AX0 + 8, AX1 - 8), y = p.cy;
+      const sp = 105 * this.spd;
+      L.add(new KingHand(L, x, y, { vx: -side * sp, vy: 0, hold: 0.7 + i * 0.5 }));
+    });
   }
   unfreeze() {
     if (!this.timeFrozen) return;
@@ -452,7 +450,7 @@ class KingBoss extends Enemy {
         break;
       }
       case 'swingwind': {
-        const dur = 0.8 * this.tele;
+        const dur = 1.0 * this.tele;
         this.pendAng = damp(this.pendAng, -2.5, 10, dt);
         if (Math.floor(this.st * 8) !== Math.floor((this.st - dt) * 8)) audio.sfx('king_tick');
         if (this.st >= dur) { audio.sfx('whip_big', { pitch: 0.6 }); this.go('swing'); }
@@ -468,21 +466,21 @@ class KingBoss extends Enemy {
       }
       case 'panting':
         this.pendAng = damp(this.pendAng, 0.3, 3, dt);
-        if (this.st >= [0, 1.1, 0.9, 0.75][this.phase]) this.go('idle');
+        if (this.st >= [0, 2.3, 2.1, 1.9][this.phase]) this.go('idle');
         break;
       case 'throwwind':
         faceT();
         if (!this.taught.throw && save.data.abilities?.rewind) { this.taught.throw = true; this.go('teach'); this.teach('throw'); break; }
-        if (this.st >= 0.6 * this.tele) { this.throwHands(); this.idleDelay = 0.9; this.go('idle'); }
+        if (this.st >= 0.9 * this.tele) { this.throwHands(); this.idleDelay = 1.2; this.go('idle'); }
         break;
       case 'teach': break;
       case 'freezewind':
         faceT();
         if (Math.floor(this.st * 10) !== Math.floor((this.st - dt) * 10)) audio.sfx('king_tick', { pitch: 1 + this.st });
-        if (this.st >= 0.8 * this.tele) { this.freezeTime(); this.go('frozen'); }
+        if (this.st >= 1.0 * this.tele) { this.freezeTime(); this.go('frozen'); }
         break;
       case 'frozen':
-        if (this.st >= (this.phase >= 3 ? 1.2 : 1.5)) { this.unfreeze(); this.idleDelay = 1.0; this.go('idle'); }
+        if (this.st >= 1.0) { this.unfreeze(); this.idleDelay = 1.6; this.go('idle'); }
         break;
       case 'stunned':
         this.pendAng = damp(this.pendAng, 0, 4, dt);
@@ -513,7 +511,8 @@ class KingBoss extends Enemy {
       default: break;
     }
     // --- laço do tempo (fase 2+): o pêndulo brilha por 2,6 s, depois ele volta a vida
-    if (this.phase >= 2 && !this.loopBroken && save.data.abilities?.rewind && this.fighting && !this.timeFrozen) {
+    // (versão casual: o laço que recuperava vida foi desligado — habilidades são só bônus)
+    if (false && this.phase >= 2 && !this.loopBroken && save.data.abilities?.rewind && this.fighting && !this.timeFrozen) {
       if (!this.loopOpen) {
         this.loopT -= dt;
         if (this.loopT <= 0 && this.hpHist.some((h) => h.hp > this.hp + 0.5)) {
@@ -529,11 +528,11 @@ class KingBoss extends Enemy {
     if (this.phase >= 2 && this.fighting) {
       this.segT -= dt;
       if (this.segT <= 0) {
-        this.segT = this.phase >= 3 ? 2.6 : 3.4;
+        this.segT = this.phase >= 3 ? 3.8 : 4.6;
+        // só 1 segmento por vez, nunca o que está sob o Tico, com 1,2 s de aviso
         const segs = (L._kingSegs || []).filter((g) => g.solid && g.warnT <= 0);
-        const p = L.player, under = segs.find((g) => p && p.cx >= g.x && p.cx < g.x + g.w);
-        const pool = segs.filter((g) => g !== under || Math.random() < 0.5);
-        for (let i = 0; i < 2 && pool.length; i++) pool.splice(Math.floor(Math.random() * pool.length), 1)[0].vanish(1.0 * this.tele, 2.4);
+        const p = L.player, pool = segs.filter((g) => !(p && p.right > g.x - 8 && p.x < g.x + g.w + 8));
+        if (pool.length) pool[Math.floor(Math.random() * pool.length)].vanish(1.2, 2.0);
       }
     }
   }
@@ -554,7 +553,7 @@ class KingBoss extends Enemy {
     this.tickTimers(dt);
     if (this.stompCd > 0) this.stompCd -= dt;
     // fase 3: o tempo dele corre mais rápido
-    const k = this.phase >= 3 && this.fighting ? 1.15 : 1;
+    const k = this.phase >= 3 && this.fighting ? 1.05 : 1;
     this.st += dt * k;
     this.handA += dt * (this.timeFrozen ? 0 : this.phase >= 3 ? 9 : this.state === 'selfrewind' ? -12 : 1.2);
     if (this.fighting) {
@@ -595,7 +594,7 @@ class KingBoss extends Enemy {
       for (let a = -2.4; a <= 2.3; a += 0.12) { const b = this.bob(a); if (a > -0.6) ctx.fillRect(Rn(b.x), Rn(b.y), 2, 1); }
     }
     if (s === 'freezewind') {
-      const k = this.st / (0.8 * this.tele);
+      const k = this.st / (1.0 * this.tele);
       ctx.fillStyle = `rgba(255,207,106,${0.3 + 0.4 * k})`;
       for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2 + this.t * 3, r = 40 - k * 16; ctx.fillRect(Rn(this.cx + Math.cos(a) * r), Rn(this.cy + Math.sin(a) * r), 2, 2); }
     }
