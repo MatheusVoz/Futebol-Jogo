@@ -358,8 +358,9 @@ class TailorBeam extends Entity {
     const y = Rn(this.cy);
     if (this.st < this.warn) {
       const blink = Math.floor(this.st * 14) % 2 === 0, k = this.st / this.warn;
-      ctx.fillStyle = blink ? 'rgba(255,150,220,0.9)' : 'rgba(224,184,255,0.45)';
-      for (let x = AX0; x < AX1; x += 6) ctx.fillRect(x, y, 3, 1);
+      ctx.fillStyle = `rgba(255,120,200,${0.08 + 0.12 * k})`; ctx.fillRect(AX0, y - 4, AX1 - AX0, 9);
+      ctx.fillStyle = blink ? 'rgba(255,150,220,1)' : 'rgba(224,184,255,0.6)';
+      for (let x = AX0 + ((this.st * 60) | 0) % 8; x < AX1; x += 8) { ctx.fillRect(x, y - 4, 4, 1); ctx.fillRect(x, y + 4, 4, 1); }
       drawGlow(ctx, AX0 + 4, y, 8 + Rn(k * 8), THREAD, 0.5); drawGlow(ctx, AX1 - 4, y, 8 + Rn(k * 8), THREAD, 0.5);
       return;
     }

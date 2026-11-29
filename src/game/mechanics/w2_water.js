@@ -889,7 +889,7 @@ class Angler extends Entity {
     let v = this.speed + Math.max(0, dist - 120) * 1.4;
     if (p.state === 'dead') v = -40;
     this.front += v * dt;
-    if (dist > 150) this.front = p.x - 150;
+    if (dist > 130) this.front = p.x - 130;
     this.fy = approach(this.fy, p.cy, 50 * dt);
     if (dist < 4 && p.state !== 'dead') {
       p.hurt(1, { cx: this.front - 30, x: this.front - 30, y: p.y });
@@ -902,30 +902,50 @@ class Angler extends Entity {
   }
   get cx() { return this.front + 26; }
   get cy() { return this.fy - 52; }
+  drawLight(lt) {
+    if (this.st === 'wait') return;
+    lt.add(this.front - 30, this.fy - 30, 30, '#ff6a4a', 0.8, 0.1);       // olho
+    lt.add(this.front - 10, this.fy, 40, '#ff8a5a', 0.5, 0.2);            // garganta
+  }
   draw(ctx) {
     if (this.st === 'wait') return;
     const f = Rn(this.front), y = Rn(this.fy), t = this.t;
-    const open = this.chomp > 0 ? 0.2 : 0.6 + 0.4 * Math.sin(t * 5);
-    const R = 56;
-    // corpo (círculo grande escuro) atrás da boca
-    ctx.fillStyle = '#0c1424';
-    for (let yy = -R; yy <= R; yy += 2) { const w = Math.sqrt(R * R - yy * yy); ctx.fillRect(f - 40 - Rn(w), y + yy, Rn(w) + 40, 2); }
-    ctx.fillStyle = '#18243a';
-    for (let yy = -R + 6; yy <= R - 10; yy += 2) { const w = Math.sqrt((R - 6) ** 2 - yy * yy); ctx.fillRect(f - 44 - Rn(w), y + yy, Rn(w) * 0.6, 2); }
-    // boca com dentes de agulha (costurados)
-    const mh = Rn(10 + 26 * open);
-    ctx.fillStyle = '#04060c'; ctx.fillRect(f - 26, y - mh, 30, mh * 2);
-    ctx.fillStyle = '#e8e4d0';
-    for (let i = 0; i < 6; i++) { ctx.fillRect(f - 24 + i * 5, y - mh, 2, 6); ctx.fillRect(f - 22 + i * 5, y + mh - 6, 2, 6); }
-    // olho e costura
-    ctx.fillStyle = '#f8f0c0'; ctx.fillRect(f - 34, y - 34, 8, 8); ctx.fillStyle = '#c03030'; ctx.fillRect(f - 31, y - 31, 3, 3);
-    ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 5; i++) ctx.fillRect(f - 70 + i * 6, y - 44 + (i & 1) * 2, 4, 1);
+    const open = this.chomp > 0 ? 0.15 : 0.55 + 0.45 * Math.sin(t * 4);
+    const R = 64, cx = f - 52;
+    const row = (yy, x0, x1, c) => { ctx.fillStyle = c; ctx.fillRect(Rn(x0), y + yy, Rn(x1 - x0), 2); };
+    // nadadeira dorsal e cauda (ondulam)
+    ctx.fillStyle = '#24385a';
+    for (let k = 0; k < 9; k++) ctx.fillRect(cx - 40 + k * 8, y - R - 10 + Math.round(Math.sin(t * 4 + k) * 3) + Math.abs(k - 4) * 2, 6, 14);
+    // corpo: contorno, base, luz de borda em cima, barriga
+    for (let yy = -R - 2; yy <= R + 2; yy += 2) { const w = Math.sqrt(Math.max(0, (R + 2) ** 2 - yy * yy)); row(yy, cx - w, Math.min(f, cx + w), '#060a14'); }
+    for (let yy = -R; yy <= R; yy += 2) {
+      const w = Math.sqrt(R * R - yy * yy), x1 = Math.min(f - 2, cx + w);
+      row(yy, cx - w, x1, yy < -R * 0.55 ? '#3e6290' : yy < 0 ? '#2a4670' : yy < R * 0.5 ? '#203858' : '#182a44');
+      if (yy > R * 0.35) row(yy, cx - w * 0.6, x1 - 6, '#3a3048');
+    }
+    // remendos e costuras de pelúcia
+    ctx.fillStyle = '#5a3a6a'; ctx.fillRect(cx - 30, y + 10, 18, 14); ctx.fillStyle = '#ffd23f';
+    for (let i = 0; i < 5; i++) { ctx.fillRect(cx - 30 + i * 4, y + 9, 2, 1); ctx.fillRect(cx - 30 + i * 4, y + 24, 2, 1); }
+    for (let i = 0; i < 8; i++) ctx.fillRect(cx - 50 + i * 6, y - 40 + Math.round(Math.sin(i) * 2), 3, 1);
+    // bocarra com dentes de agulha
+    const mh = Rn(12 + 30 * open);
+    ctx.fillStyle = '#060a14'; ctx.fillRect(f - 34, y - mh - 2, 38, mh * 2 + 4);
+    ctx.fillStyle = '#5a0c18'; ctx.fillRect(f - 32, y - mh, 34, mh * 2);
+    ctx.fillStyle = '#c03040'; ctx.fillRect(f - 30, y - Math.max(2, mh - 8), 22, Math.max(4, (mh - 8) * 2));
+    ctx.fillStyle = '#f4f0e0';
+    for (let i = 0; i < 7; i++) { ctx.fillRect(f - 32 + i * 5, y - mh, 3, 7); ctx.fillRect(f - 32 + i * 5, y - mh, 2, 9); ctx.fillRect(f - 30 + i * 5, y + mh - 8, 3, 8); }
+    // olho brilhante (botão)
+    ctx.fillStyle = '#060a14'; ctx.fillRect(f - 44, y - 40, 16, 16);
+    ctx.fillStyle = '#ffe8a0'; ctx.fillRect(f - 42, y - 38, 12, 12);
+    ctx.fillStyle = '#e03020'; ctx.fillRect(f - 39, y - 35, 6, 6);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(f - 41, y - 37, 2, 2);
     // antena com lanterna
-    ctx.fillStyle = '#2a3a52';
-    for (let k = 0; k < 30; k++) ctx.fillRect(Rn(f - 30 + k * 1.6), Rn(y - 50 - Math.sin(k / 30 * Math.PI) * 18 + Math.sin(t * 3) * k * 0.05), 2, 2);
-    const lx = f + 18, ly = y - 50 + Math.sin(t * 3) * 1.5;
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#bff8a0'; ctx.fillRect(lx - 7, ly - 7, 14, 14); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#efffd0'; ctx.fillRect(lx - 3, ly - 3, 6, 6);
+    ctx.fillStyle = '#4a6a90';
+    for (let k = 0; k < 36; k++) ctx.fillRect(Rn(f - 40 + k * 1.7), Rn(y - 58 - Math.sin(k / 36 * Math.PI) * 22 + Math.sin(t * 3) * k * 0.06), 2, 2);
+    const lx = f + 22, ly = y - 58 + Math.sin(t * 3) * 1.5;
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#bff8a0'; ctx.fillRect(lx - 10, ly - 10, 20, 20);
+    ctx.globalAlpha = 0.5; ctx.fillRect(lx - 6, ly - 6, 12, 12); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f4ffe0'; ctx.fillRect(lx - 3, ly - 3, 6, 6);
   }
 }
 registerEntity('w2_arena', Arena);

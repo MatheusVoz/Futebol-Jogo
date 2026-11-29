@@ -108,7 +108,7 @@ class BossFx extends Entity {
       const a = t < 0.2 ? t / 0.2 : t > dur - 0.3 ? Math.max(0, (dur - t) / 0.3) : 1;
       const line = `{${col}}${who}:{/} ${text}`;
       const tw = Math.min(W - 24, font.measure ? font.measure(`${who}: ${text}`) + 16 : W - 24);
-      const y = H - 44;
+      const y = H - 22;
       ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#0a0614'; ctx.fillRect(Rn(W / 2 - tw / 2), y - 4, Rn(tw), 18);
       ctx.fillStyle = col; ctx.fillRect(Rn(W / 2 - tw / 2), y - 4, Rn(tw), 1);
       ctx.globalAlpha = a;
