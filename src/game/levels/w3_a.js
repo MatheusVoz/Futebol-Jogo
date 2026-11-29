@@ -113,7 +113,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   //     os soldadinhos congelados... e o SINO no fim da rua (↑+soco) desperta tudo.
   m.sign(175, 20, 'w3_sign_frozen');
   m.put(177, 12, 'y', { w: 14, h: 9, signal: 'w31_thaw',
-    volley: [[2, 8, -120, 0], [5, 6, -120, 0], [4, 3, -110, 0], [9, 2, -120, 0], [11, 1, -120, 0], [13, 8, -125, 0]] });
+    volley: [[2, 8, -120, 0], [5, 6, -120, 0], [4, 3, -110, 0], [9, 1, -120, 0], [11, 1, -120, 0], [13, 8, -125, 0]] });
   m.put(183, 20, 'a');
   m.fill(186, 17, 189, 20, '%'); m.put(188, 16, 'a'); m.put(187, 16, 'h');
   m.put(191, 17, 'x', { signal: 'w31_thaw' });
@@ -181,6 +181,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.put(94, 10, 'f');
   clk(m, 92, 14, 2, 0, 2.4); clk(m, 95, 15, 2, 1, 2.4);
   I(97, 112, 17); m.put(104, 16, 'b'); m.put(99, 16, 'h'); m.line(99, 103, 14); m.put(98, 16, 'K');
+  m.put(107, 12, 'f'); m.put(111, 16, 'a');                    // briga na ilha: ampulheta no alto (↑+soco)
   m.put(110, 9, 'v', { trigger: 'below' });
   // --- subida à ilha alta (Tique-Taque) --------------------------------------
   clk(m, 114, 14, 2, 1); TW(117, 119, 13); clk(m, 121, 11, 2, 0);
@@ -197,12 +198,20 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   TW(156, 157, 15); m.line(156, 157, 13);
   m.put(162, 11, 'l', { len: 3, step: 30, beat: 0.5, angle: 90 });
   m.arc(141, 8, 7, 2);
+  m.put(154, 9, '3', { r: 6, spin: 1.5 });                   // O GRANDE RELÓGIO enlouquecido ao fundo
   // --- ilha 8: checkpoint 2 --------------------------------------------------
   I(164, 180, 14); m.put(168, 13, 'K'); m.put(170, 13, 'h'); m.put(176, 13, 'a'); m.line(170, 174, 11);
+  // DESAFIO OPCIONAL "Escada de Sinos": quique (↓+soco) de sino em sino até o terraço do baú
+  m.put(171, 10, 'x'); m.put(174, 7, 'x'); m.put(177, 5, 'x');
+  m.fill(179, 3, 181, 3, '%'); m.put(180, 2, 'c', { contents: 'patch' }); back(m, 179, 4, 181, 13);
   // --- trecho 9: rua com relógios que despencam + prédio (segredo, ★2) -------
-  I(184, 214, 19, 5);
-  m.sign(185, 18, 'w3_sign_fast');
-  m.put(187, 16, 's', { r: 2.5 });
+  // --- trecho 9: A CORRIDA DAS BADALADAS (peça de cena): o sino abre o portão da
+  //     guarita lá no fim da rua... só até a 10ª badalada. Explore antes, corra depois!
+  I(184, 218, 19, 5);
+  m.sign(185, 18, 'w3_sign_race'); m.put(187, 16, 'x', { signal: 'w32_bell' });
+  m.put(186, 9, 'z', { start: 'w32_bell', out: 'w32_race', chimes: 10, beat: 1.3, finish: 215 });
+  m.fill(213, 0, 214, 14, '%'); m.put(214, 18, 'G', { signal: 'w32_race' });   // guarita até o céu
+  m.put(189, 16, 's', { r: 2.5 });
   m.put(188, 12, 'v', { trigger: 'below' }); m.put(191, 12, 'v', { trigger: 'below' });
   m.line(186, 192, 17, 'o', 2);
   m.plat(192, 194, 15);
@@ -213,9 +222,9 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.line(197, 203, 11, 'o', 2);
   m.put(206, 8, 'v', { trigger: 'below' });                   // Remendo → degrau p/ a coluna
   m.fill(208, 4, 210, 4, '%'); m.put(209, 3, '*');            // ★2 (terraço do sobrado de fundo)
-  m.put(190, 18, 'a'); m.put(214, 18, 'K');   // soldadinho embaixo dos relógios que despencam
+  m.put(194, 18, 'a'); m.put(216, 18, 'K');   // soldadinho embaixo dos relógios que despencam
   // --- trecho 10: corrida final de relógios ----------------------------------
-  clk(m, 216, 18, 2, 0, 2); clk(m, 219, 17, 2, 1, 2);
+  clk(m, 219, 17, 2, 1, 2);
   TW(221, 222, 17);
   m.put(226, 14, 's', { r: 2 });
   clk(m, 224, 16, 2, 1, 2); clk(m, 227, 15, 2, 0, 2);

@@ -8,14 +8,14 @@
 //         portais para contorná-las, sala secreta só por portal, nichos de estrela.
 // =============================================================================
 import { registerLevel } from '../registry.js';
-import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor } from './w5_a.js';
+import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor, arena, phaseFlip, hooks, vault } from './w5_a.js';
 
 // =============================================================================
 // w5_3 — Ruínas dos Mundos. Chão na linha 21.
 // =============================================================================
 {
-  const m = grid(260, 28), G = 21;
-  m.ground(0, 259, G);
+  const m = grid(364, 28), G = 21;
+  m.ground(0, 363, G);
   // --- A: pedaço da Floresta ---------------------------------------------------
   m.put(3, 20, 'P'); m.sign(7, 20, 'w5_ruins_1');
   m.fill(14, 6, 14, 20, ':');
@@ -61,13 +61,39 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   isle5(m, 232, 238, 11, 2, '#', 1); m.put(234, 10, 'j', { pair: 'w53a' }); m.put(237, 10, '*');   // ★3
   m.line(224, 230, 18, 'o', 2);
   m.put(244, 20, 'a'); m.put(250, 15, 'b');
-  m.fill(252, 19, 259, 20, '%'); m.put(256, 18, 'E');
+  m.put(256, 20, 'K'); m.put(254, 20, 'h');
+  // --- G: A SALA VIRA — a fenda troca sozinha; pule NA HORA da virada ------------------
+  m.sign(259, 20, 'w5_sign_flip');
+  pit(m, 262, 301, G);
+  const flips = [[264, 19, 'm'], [269, 18, 'p'], [274, 17, 'm'], [279, 16, 'p'], [289, 16, 'p'], [294, 17, 'm'], [298, 18, 'p']];
+  for (const [x, y, ch] of flips) { rect(m, x, y, x + 2, y, ch); m.put(x + 1, y - 2, 'o'); }
+  isle5(m, 283, 286, 17, 2, '#', 1); m.put(284, 16, 'h');           // ilhota de respiro no meio
+  phaseFlip(m, { id: 'w53f', x0: 262, x1: 301, period: 2.6 });
+  // --- H: ARENA DAS RUÍNAS (inimigos de todos os mundos costurados juntos) ------------
+  m.put(303, 20, 'K');
+  arena(m, { id: 'w53a', x0: 306, x1: 322, floor: G, title: 'Ecos de todos os mundos!', reward: { x: 314, y: 20, contents: 'buttons:20' }, waves: [
+    [['w1_corrupt_toy', 310, 20], ['w3_tinsoldier', 318, 20], ['w3_cogbat', 314, 14]],
+    [['w4_creepydoll', 310, 20], ['w4_creepydoll', 318, 20], ['w1_paperbird', 314, 13]],
+    [['w5_patchgolem', 314, 20], ['w5_needlebat', 309, 13], ['w5_needlebat', 319, 13]],
+  ] });
+  // --- I: COFRE DAS RUÍNAS (desafio: ruínas que caem + Remendo, orbes + barreira) -----
+  m.sign(324, 20, 'w5_sign_vault2');
+  m.plat(323, 325, 18);
+  vault(m, { x0: 326, x1: 348, top: 13, inTop: 15, floor: G, ch: '#' });
+  m.fill(329, 20, 342, 20, '^');
+  m.fill(329, 18, 341, 18, 'u');
+  m.put(332, 16, 'v'); m.put(338, 16, 'v');
+  m.fill(344, 15, 344, 20, 'Y');
+  m.put(347, 20, 'c', { contents: 'patch' });
+  m.line(327, 347, 12, 'o', 3);
+  // --- J: saída --------------------------------------------------------------------------
+  m.fill(352, 19, 363, 20, '%'); m.put(358, 18, 'E');
   back(m, 2, 12, 26, 20); back(m, 42, 10, 66, 20); back(m, 76, 12, 88, 20); back(m, 206, 10, 230, 20); back(m, 168, 17, 205, 20);
 
   registerLevel({
     ...W5, id: 'w5_3', index: 3, name: 'Ruínas dos Mundos', subtitle: 'Mundo 5-3',
-    music: 'w5_level', timeOfDay: 'dusk', parTime: 260, darkness: 0,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_level', timeOfDay: 'dusk', parTime: 340, darkness: 0,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }
 
@@ -89,7 +115,13 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   m.put(70, 31, 'K'); m.put(72, 31, 'h');
   m.put(78, 31, 'l'); rect(m, 82, 24, 83, 31, 'p'); rect(m, 90, 24, 91, 31, 'm'); m.put(86, 31, 'l'); m.put(94, 31, 'l');
   m.put(100, 30, 'v'); m.put(103, 30, 'v'); rect(m, 108, 24, 108, 31, 'Y');
-  m.put(118, 31, 'f'); m.put(125, 25, 'g'); m.put(140, 25, 'g');
+  m.put(140, 25, 'g');
+  // ARENA DO SALÃO DE BAIXO (eco espelha seus dashes; sentinela: desvie do raio; golem: Tesoura)
+  arena(m, { id: 'w54a', x0: 111, x1: 127, floor: 32, top: 24, title: 'O salão se fecha!', reward: { x: 119, y: 31, contents: 'buttons:20' }, waves: [
+    [['w5_echo', 119, 31], ['w5_needlebat', 115, 26], ['w5_needlebat', 123, 26]],
+    [['w5_riftweaver', 116, 31], ['w5_sentinel', 122, 26]],
+    [['w5_patchgolem', 119, 31], ['w5_needlebat', 119, 25]],
+  ] });
   // segredo: sala sob o piso, só por portal
   m.put(132, 31, 'j', { pair: 'w54s' });
   m.clear(129, 33, 140, 34);
@@ -107,6 +139,7 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   m.put(170, 15, 'g'); m.put(160, 16, 'b'); m.line(150, 175, 19, 'o', 5);
   m.put(124, 21, 'K'); m.put(117, 20, 'v'); m.put(115, 20, 'v'); rect(m, 110, 14, 110, 21, 'Y');
   m.put(100, 21, 'd');
+  phaseFlip(m, { id: 'w54f', x0: 78, x1: 94, period: 2.4 });     // as passarelas de fase viram sozinhas
   m.fill(80, 21, 85, 21, '^'); m.fill(86, 20, 86, 21, '%'); m.fill(87, 21, 92, 21, '^');
   rect(m, 81, 19, 84, 19, 'm'); rect(m, 88, 19, 91, 19, 'p'); m.put(86, 19, 'l');
   m.line(81, 91, 17, 'o', 2);
@@ -123,7 +156,8 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   m.put(60, 11, 'a'); m.put(70, 6, 'b');
   m.put(77, 11, 'l'); rect(m, 80, 4, 81, 11, 'm'); m.put(84, 11, 'l'); rect(m, 87, 4, 88, 11, 'p'); m.put(91, 11, 'l');
   m.put(95, 10, 'v'); m.put(97, 10, 'v'); threadDoor(m, 100, 100, 3, 4, 11);
-  m.put(103, 11, 'K'); m.put(110, 6, 'g'); m.put(125, 6, 'g');
+  m.put(103, 11, 'K'); m.put(110, 6, 'g');
+  m.put(112, 5, '@', { group: 'w54sky' }); isle5(m, 114, 118, 3, 2, '#', 1); m.put(117, 2, 'c', { contents: 'buttons:20' }); m.line(114, 116, 2);   // gancho → baú no céu m.put(125, 6, 'g');
   m.put(130, 11, 'j', { pair: 'w54c' }); isle5(m, 148, 152, 4, 1, '#', 1); m.put(149, 3, 'j', { pair: 'w54c' }); m.put(151, 3, '*');  // ★2
   m.put(140, 11, 'f'); m.put(160, 11, 'd');
   m.fill(170, 11, 175, 11, '^'); m.fill(170, 10, 175, 10, 'u');
@@ -134,7 +168,7 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
 
   registerLevel({
     ...W5, id: 'w5_4', index: 4, name: 'Labirinto de Portais', subtitle: 'Mundo 5-4',
-    music: 'w5_level', timeOfDay: 'night', parTime: 300, darkness: 0.1,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_level', timeOfDay: 'night', parTime: 340, darkness: 0.1,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }

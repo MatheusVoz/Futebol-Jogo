@@ -261,10 +261,10 @@ export function drawCostureiro(ctx, C, t) {
   ctx.globalAlpha *= C.vis;
   ctx.save(); ctx.translate(RN(C.x), RN(C.y)); ctx.rotate(C.lean); ctx.scale(s, s); ctx.drawImage(P.torso, -18, -57); ctx.restore();
   // fios roxos vazando do rasgo do peito
-  const [tx, ty] = W(1, -31);
-  for (let i = 0; i < 4; i++) {
+  const [tx, ty] = W(1, -31), leak = C.leak ?? 1;
+  for (let i = 0; i < 4 && leak > 0.01; i++) {
     for (let k = 0; k < 14; k++) {
-      ctx.globalAlpha = C.vis * (1 - k / 14);
+      ctx.globalAlpha = C.vis * (1 - k / 14) * leak;
       ctx.fillStyle = k % 4 === 0 ? '#f0b8ff' : '#b050ff';
       ctx.fillRect(RN(tx + (i - 1.5) + Math.sin(t * 3 + i * 1.3 + k * 0.45) * k * 0.35), RN(ty + k * 1.4), 1, 1);
     }
@@ -892,7 +892,7 @@ registerCutscene('opening', {
     // ele recua, o portal fecha e o rasgo se costura de novo
     yield* cs.parallel(
       tws(cs, C, { x: R.x + 34, lean: -0.2, vis: 0, eye: 0 }, 1.2, 'inCubic'),
-      (function* () { yield 0.5; yield* tws(cs, PT, { r: 0, a: 0 }, 0.6, 'inBack'); cs.flash('#ffffff', 0.2); cs.shake(0.25); cs.sfx('boom'); })(),
+      (function* () { yield 0.5; yield* tws(cs, PT, { r: 0, a: 0 }, 0.6, 'inBack'); cs.flash('#ffffff', 0.2); cs.shake(0.25); cs.sfx('explosion', { vol: 0.6 }); })(),
       (function* () { yield 0.9; for (const s of R.stitches) s.b = 0; cs.sfx('stitch_connect'); yield* tws(cs, R, { open: 0, glow: 0 }, 0.8); yield* tws(cs, R, { seam: 0 }, 0.5); })(),
       tws(cs, S, { wind: 0 }, 2));
     // 8) silêncio. A Lia tateia o espaço vazio.
@@ -926,7 +926,7 @@ function* fallTo(cs, a, x, y, dur) {
 function* faceplant(cs, a, gy) {
   // cai de cara no chão: pose deitada de verdade (sem girar o sprite para dentro do chão)
   a.anim = 'lying'; a.frame = null; a.t = 0; a.rot = 0; a.y = gy; a.sx = 1.25; a.sy = 0.75;
-  cs.sfx('land'); cs.sfx('en_bonk'); cs.shake(0.4);
+  cs.sfx('land'); cs.sfx('stomp'); cs.shake(0.4);
   cs.particles('dust', a.x - 12, gy, 12); cs.particles('fluff', a.x - 10, gy - 4, 6);
   yield* tws(cs, a, { sx: 1, sy: 1 }, 0.2, 'outQuad');
 }

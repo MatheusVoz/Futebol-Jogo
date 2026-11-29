@@ -6,20 +6,18 @@
 //   até a ARENA-MOSTRADOR (camera.lockTo). O chão da arena são 6 SEGMENTOS de
 //   mostrador (king_segment, entidades sólidas) sobre um fosso raso de engrenagens
 //   (king_gears: fere e arremessa para cima — dá para pular de volta).
-// Chefe 'boss_king' (Enemy, boss=true, ~22 PV × poder) — versão casual. Flutua acima do chão.
-//   Fase 1: CETRO-PÊNDULO (ergue 1 s com arco pontilhado → varre a frente; depois
-//           fica OFEGANTE 2,3 s = janela de soco, dano cheio), PONTEIROS lentos
-//           (2, meio coração; o Remendo Temporal os devolve teleguiados: bônus).
-//   Fase 2 (≤66%): PARE! — congela o tempo 1 s e crava 2 ponteiros dos lados do
-//           Tico, que disparam um de cada vez depois do degelo (pule). Segmentos
-//           do chão somem 1 por vez (nunca sob o Tico, 1,2 s piscando).
-//   Fase 3 (≤33%): um pouco mais rápido. Entre fases cai um coração.
+// Chefe 'boss_king' (Enemy, boss=true, ~28 PV × poder). Flutua acima do chão.
+//   Fase 1: CETRO-PÊNDULO (ergue 1 s com arco pontilhado → varre a FRENTE; depois fica
+//           OFEGANTE = janela de soco), 3 PONTEIROS (½ coração; o Remendo devolve: bônus).
+//   Fase 2 (≤66%): PARE! — congela 1 s e crava 3 ponteiros em volta (1 coração cada,
+//           disparam um de cada vez). Segmentos do chão somem (nunca sob o Tico).
+//   Fase 3 (≤33%): DESESPERO "A HORA FINAL" — elipse pontilhada 1 s e o pêndulo dá 1,5
+//           volta em torno dele (fique longe), depois fica tonto 2,2 s. Mais rápido.
+//   Épico: banner/tom/destroços nas trocas, falas, câmera lenta no golpe final.
 //   FINAL: 0 PV → cutscene 'boss3_defeat' ("Talvez crescer não seja esquecer.",
 //          mem_6, Mundo 4 liberado).
-// Justiça: o corpo é sólido (empurra) mas NÃO fere — só o pêndulo na varrida,
-// os ponteiros e as engrenagens do fosso (meio coração). Pisar vale atordoado.
-// Fora das janelas o soco dá 35% do dano. (O laço que recuperava vida foi
-// desligado: habilidades são só bônus.)
+// Justiça: o corpo empurra mas NÃO fere — só o pêndulo, os ponteiros e as engrenagens.
+// Fora das janelas o soco dá 30% do dano. Entre fases cai um coração.
 // Cutscenes: 'boss3_intro' (ao entrar na arena; curta nas tentativas), 'boss3_defeat'.
 // =============================================================================
 import { Entity } from '../../engine/entity.js';

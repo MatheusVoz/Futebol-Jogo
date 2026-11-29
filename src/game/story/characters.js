@@ -888,11 +888,11 @@ defineSprite('cs_lia_sit', {
     if (anim.startsWith('arms_')) {
       const sq = anim === 'arms_hug' && f ? 1 : 0;
       if (anim === 'arms_hug') {
-        liaArm(pc, 13, 27, 18, 36, 30 - sq, 37, true);           // braço de trás: mãozinha aparece do outro lado
-        liaArm(pc, 28, 26, 26, 35, 36 + sq, 33, false);          // braço da frente envolve o Tico
+        pc.ellipse(45 - sq, 27, 2.3, 2.1, CSK[0]); pc.px(45 - sq, 26, CSK[1]);   // mãozinha de trás, do outro lado do Tico
+        liaArm(pc, 28, 26, 30, 34, 40 + sq, 31, false);          // braço da frente envolve o Tico
       } else if (anim === 'arms_hold') {
-        liaArm(pc, 13, 27, 16, 36, 27, 38, true);
-        liaArm(pc, 28, 26, 30, 35, 39, 35, false);
+        pc.ellipse(38, 30, 2.3, 2.1, CSK[0]); pc.px(38, 29, CSK[1]);
+        liaArm(pc, 28, 26, 32, 35, 50, 33, false);
       } else if (anim === 'arms_reach') {
         liaArm(pc, 28, 26, 35, 30 + f, 43, 33 + f, false);
         for (const [dx, dy] of [[2, -1], [3, 0], [3, 2]]) pc.px(44 + dx, 33 + f + dy, CSK[1]);
@@ -1155,6 +1155,9 @@ defineSprite('cs_celeste', {
     if (anim === 'cry' || anim === 'reach') { pc.px(cx - 2, ey + 2 + f, '#8ad0ff'); pc.px(cx + 3, ey + 3 - f, '#8ad0ff'); }
   },
 });
+
+// Celeste menina fala sem retrato (só o nome no balão)
+REG.portraits.has('celeste') || REG.portraits.set('celeste', { id: 'celeste', name: 'Celeste', color: '#ffd24a', none: true });
 
 // ------------------------------------------------------------- retrato da Mãe
 REG.portraits.has('mae') || (function () {

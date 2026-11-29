@@ -10,6 +10,8 @@
 // =============================================================================
 import { registerLevel } from '../registry.js';
 import { grid, pit, back, hide, isle, npc } from './w3_a.js';
+import { arena, phaseFlip, hooks, vault } from './w4/kit.js';
+export { arena, phaseFlip, hooks, vault };
 
 export const W5 = { world: 5, tileset: 'w5', background: 'w5', ambient: 'w5_threads', oxygen: false };
 /** Retângulo de células de mecânica (m/p/w/Y...) com props na célula do canto. */
@@ -49,8 +51,8 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
 // w5_1 — O Tear das Tecelãs. Chão na linha 21 (Tico em pé na 20).
 // =============================================================================
 {
-  const m = grid(250, 28), G = 21;
-  m.ground(0, 249, G);
+  const m = grid(322, 28), G = 21;
+  m.ground(0, 321, G);
   // --- A: chegada + Eco da Tecelã + altar ------------------------------------
   m.put(3, 20, 'P'); m.sign(6, 20, 'w5_sign_heart'); m.line(9, 14, 18);
   m.put(18, 15, 'g');
@@ -108,13 +110,32 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
   m.put(236, 20, '*'); m.put(234, 20, 'o');                  // ★3
   m.line(232, 238, 13, 'o', 2);
   m.put(242, 20, 'a');
-  m.fill(244, 19, 249, 20, '%'); m.put(247, 18, 'E');
+  m.put(246, 20, 'K'); m.put(248, 20, 'h');
+  // --- I: O TEAR DESPERTA — arena (morcegos: soco ↑; golem: Tesoura; tecelã: pule o fio)
+  arena(m, { id: 'w51a', x0: 251, x1: 269, floor: G, title: 'O Tear desperta!', reward: { x: 260, y: 20, contents: 'buttons:20' }, waves: [
+    [['w5_needlebat', 255, 14], ['w5_needlebat', 265, 14], ['w5_riftweaver', 260, 20]],
+    [['w5_patchgolem', 260, 20]],
+    [['w5_sentinel', 255, 13], ['w5_echo', 264, 20], ['w5_needlebat', 260, 12]],
+  ] });
+  // --- J: COFRE DE FIOS (desafio: Descosturar → 2 orbes → Forma Desfiada → barreira →
+  //        degraus no ar sobre as agulhas; ou gancho no teto) ---------------------------
+  m.sign(271, 20, 'w5_sign_vault');
+  m.plat(270, 272, 18);
+  vault(m, { x0: 273, x1: 294, top: 13, inTop: 15, floor: G, ch: '#' });
+  m.put(275, 19, 'v'); m.put(277, 18, 'v');
+  m.fill(279, 15, 279, 20, 'Y');
+  m.fill(281, 20, 291, 20, '^');
+  m.line(281, 291, 17, 'o', 2);
+  m.put(293, 20, 'c', { contents: 'patch' });
+  m.line(274, 293, 12, 'o', 3);
+  // --- K: saída ------------------------------------------------------------------------
+  m.fill(300, 19, 321, 20, '%'); m.put(314, 18, 'E');
   back(m, 7, 10, 22, 20); back(m, 64, 10, 82, 20); back(m, 140, 12, 150, 20); back(m, 190, 10, 210, 20);
 
   registerLevel({
     ...W5, id: 'w5_1', index: 1, name: 'O Tear das Tecelãs', subtitle: 'Mundo 5-1',
-    music: 'w5_calm', timeOfDay: 'night', parTime: 250, darkness: 0,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_calm', timeOfDay: 'night', parTime: 320, darkness: 0,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }
 
@@ -122,7 +143,7 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
 // w5_2 — Ponte de Fios. Ilhas sobre o vazio.
 // =============================================================================
 {
-  const m = grid(260, 30);
+  const m = grid(352, 30);
   const I = (x0, x1, top, d = 4, full = 2) => isle5(m, x0, x1, top, d, '#', full);
   I(0, 14, 18, 7, 3); m.put(3, 17, 'P'); m.sign(7, 17, 'w5_sign_bridge'); m.line(9, 13, 15);
   I(21, 32, 16); m.put(27, 15, 'a'); m.line(22, 25, 14);
@@ -155,18 +176,37 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
   m.put(183, 11, 'q', { dx: 8, dy: 5 });
   I(188, 200, 17); m.put(190, 16, 'K'); m.put(192, 16, 'h'); m.put(196, 13, 'b');
   I(207, 215, 15); m.put(211, 10, 'g'); m.line(208, 214, 13, 'o', 2);
+  // desafio opcional: ilhó solitário no céu → GANCHO até a ilhota do baú
+  m.put(211, 8, '@', { group: 'w52sky' }); isle5(m, 213, 217, 5, 2, '#', 1); m.put(216, 4, 'c', { contents: 'buttons:20' }); m.line(213, 215, 4);
   m.put(203, 14, 's', { w: 2, ay: 1, period: 3 });
   I(222, 235, 17); m.put(223, 15, 'v'); m.put(224, 15, 'v');
   m.fill(225, 14, 226, 16, '#');
   m.fill(228, 11, 234, 16, '#'); m.clear(229, 14, 233, 16); m.fill(228, 14, 228, 16, 'Y');
   m.put(231, 16, '*'); m.line(229, 233, 10);                 // ★3
   m.put(218, 13, 's', { w: 3, ay: 1, period: 3.5 });
-  I(242, 259, 16, 8, 3); m.put(246, 15, 'a'); m.put(250, 11, 'g'); m.put(255, 15, 'E');
+  I(242, 259, 16, 6, 3); m.put(246, 15, 'a'); m.put(250, 11, 'g'); m.put(244, 15, 'K');
+  // --- A PONTE DESABA: a dimensão se desfaz atrás do Tico — corra pelas ruínas! ------
+  m.sign(256, 15, 'w5_sign_collapse');
+  m.obj({ type: 'w4_chase_trigger', x: 259, y: 0, from: 'left', endX: 328, speed: 108, skin: 'void', toast: 'A ponte está se desfazendo!' });
+  m.fill(260, 16, 284, 16, 'u'); m.line(262, 283, 14, 'o', 3);
+  for (const x of [266, 273, 280]) m.fill(x, 16, x, 16, '#');           // nós de tecido que seguram a ponte (respiro)
+  I(286, 292, 15); m.put(289, 10, 'g');
+  m.put(293, 13, 'q', { dx: 10, dy: 4 }); m.line(295, 301, 12, 'o', 3);
+  isle5(m, 297, 298, 18, 1); isle5(m, 302, 304, 18, 1, '#', 1); m.put(306, 17, 's', { w: 3, ay: 1, period: 3 });
+  I(311, 318, 15); m.fill(319, 15, 326, 15, 'u'); m.put(322, 15, '#');
+  // --- ilha final: os guardiões da ponte (arena) e a saída -------------------------------
+  I(327, 351, 15, 7, 3); m.put(329, 14, 'K');
+  arena(m, { id: 'w52a', x0: 332, x1: 346, floor: 15, title: 'Guardiões da ponte!', reward: { x: 339, y: 14, contents: 'buttons:20' }, waves: [
+    [['w5_needlebat', 336, 8], ['w5_needlebat', 343, 8], ['w5_sentinel', 339, 7]],
+    [['w5_riftweaver', 339, 14], ['w5_echo', 336, 14]],
+    [['w5_patchgolem', 339, 14], ['w5_needlebat', 339, 7]],
+  ] });
+  m.put(349, 14, 'E');
   m.put(238, 13, 's', { w: 3, ax: 1, period: 3 });
 
   registerLevel({
     ...W5, id: 'w5_2', index: 2, name: 'Ponte de Fios', subtitle: 'Mundo 5-2',
-    music: 'w5_level', timeOfDay: 'day', parTime: 240, darkness: 0,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_level', timeOfDay: 'day', parTime: 320, darkness: 0,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }

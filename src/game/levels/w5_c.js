@@ -7,13 +7,13 @@
 //   w5_bonus "O Último Fio" — desafio final; memória 'mem_10' e fio antigo.
 // =============================================================================
 import { registerLevel } from '../registry.js';
-import { grid, hide, isle, isle5, npc, W5, rect, threadDoor } from './w5_a.js';
+import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, hooks, vault } from './w5_a.js';
 
 // =============================================================================
 // w5_5 — A Costura do Céu.
 // =============================================================================
 {
-  const m = grid(280, 30);
+  const m = grid(392, 30);
   const I = (x0, x1, top, d = 5) => isle5(m, x0, x1, top, d);
   // --- I1: Eco + Agulheta ------------------------------------------------------
   I(0, 20, 20, 7); m.put(3, 19, 'P'); npc(m, 9, 19, 'tecela', 'w5_tecela_3'); m.put(16, 19, 'U');
@@ -61,13 +61,36 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor } from './w5_a.js';
   I(247, 258, 10); m.put(249, 9, 'j', { pair: 'w55b' }); m.put(254, 6, 'b'); m.put(256, 9, 'a');
   m.line(248, 257, 7, 'o', 3);
   // --- I14: saída --------------------------------------------------------------------
-  I(265, 279, 14, 8); m.put(270, 13, 'd'); m.put(276, 13, 'E'); m.line(266, 269, 11);
+  I(265, 279, 14, 5); m.put(270, 13, 'd'); m.put(274, 13, 'K'); m.line(266, 269, 11);
+  // --- FINAL: O CÉU SE DESCOSTURA — perseguição pelo vazio até a última ilha ------------
+  m.sign(277, 13, 'w5_sign_collapse');
+  m.obj({ type: 'w4_chase_trigger', x: 279, y: 0, from: 'left', endX: 348, speed: 104, skin: 'void', toast: 'O céu está se descosturando!' });
+  m.fill(281, 14, 292, 14, 'u'); m.put(286, 14, '#'); m.line(282, 291, 12, 'o', 3);
+  I(294, 299, 13); m.put(297, 8, 'g');
+  m.put(300, 10, 'q', { dx: 12, dy: 4 }); isle5(m, 305, 306, 16, 1); m.line(302, 310, 9, 'o', 4);
+  I(313, 318, 15); m.put(321, 13, 's', { w: 3, ay: 1.2, period: 2.6 });
+  I(325, 330, 12); m.put(328, 7, 'b');
+  m.fill(331, 12, 340, 12, 'u'); m.put(335, 12, '#');
+  I(342, 347, 13);
+  // --- a última ilha: o GUARDIÃO DO CÉU (arena) e o cofre do fim -------------------------
+  I(349, 391, 14, 8, 3); m.put(350, 13, 'K'); m.put(351, 13, 'h');
+  arena(m, { id: 'w55a', x0: 353, x1: 367, floor: 14, title: 'Os últimos guardiões!', reward: { x: 360, y: 13, contents: 'buttons:25' }, waves: [
+    [['w5_riftweaver', 357, 13], ['w5_echo', 363, 13], ['w5_needlebat', 356, 7], ['w5_needlebat', 364, 7]],
+    [['w5_patchgolem', 357, 13], ['w5_patchgolem', 363, 13]],
+    [['w5_sentinel', 356, 6], ['w5_sentinel', 364, 6], ['w5_echo', 360, 13], ['w5_riftweaver', 360, 13]],
+  ] });
+  m.plat(369, 371, 11);
+  vault(m, { x0: 372, x1: 386, top: 7, inTop: 9, floor: 14, ch: '#' });
+  m.put(374, 12, 'v'); m.put(376, 11, 'v'); m.fill(378, 9, 378, 13, 'Y');
+  m.fill(380, 13, 384, 13, '^');
+  m.put(385, 13, 'c', { contents: 'patch' }); m.line(373, 385, 6, 'o', 3);
+  m.put(389, 13, 'E');
   rect(m, 261, 4, 262, 12, 'w'); m.put(263, 3, '*');         // ★3 (corrente sobre o vão)
 
   registerLevel({
     ...W5, id: 'w5_5', index: 5, name: 'A Costura do Céu', subtitle: 'Mundo 5-5',
-    music: 'w5_level', timeOfDay: 'night', parTime: 280, darkness: 0,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_level', timeOfDay: 'night', parTime: 380, darkness: 0,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }
 

@@ -55,11 +55,20 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.fill(118, 20, 118, 23, 'B'); m.line(108, 116, 20, 'o', 2);
   m.clear(121, G, 123, G); m.put(122, G, 'D', { signal: 'w33_gate' });
   m.fill(127, 0, 129, 19, '%'); m.put(128, 23, 'G', { signal: 'w33_gate' });
-  // --- E: porta costurada + elevador de engrenagem (★2) ----------------------
-  m.put(137, 23, 'b'); m.put(131, 23, 'K');
+  // --- E: ARENA DO TURNO DA NOITE (peça de cena): a sirene da fábrica dispara, os
+  //     portões travam e três ondas de brinquedos vêm bater ponto. Combo, ↑+soco nas
+  //     ampulhetas, Tesourada nos robôs blindados. Depois: porta costurada (Descosturar).
+  m.put(131, 23, 'K');
+  m.put(129, 23, 'G', { signal: 'w33_arena', invert: true });
+  m.put(130, 15, '2', { w: 20, h: 9, signal: 'w33_arena', title: 'A sirene tocou! Turno da noite: derrote todos!', clear: 'Turno encerrado! Portões liberados.',
+    waves: [
+      [['w3_tinsoldier', 6, 8], ['w3_livingclock', 11, 8], ['w3_tinsoldier', 16, 8]],
+      [['w3_timewarper', 5, 3], ['w3_rustbot', 10, 8], ['w3_timewarper', 15, 3]],
+      [['w3_rustbot', 5, 8], ['w3_livingclock', 10, 8], ['w3_rustbot', 15, 8]],
+    ] });
   m.fill(139, 11, 142, 11, '%'); m.line(139, 141, 10); m.put(142, 10, '*');  // ★2
   m.put(145, 21, 'm', { size: 3, speed: -30, dy: -8, moveSpeed: 30 });
-  m.fill(150, 0, 151, 19, '%'); m.fill(150, 20, 151, 23, 'S');
+  m.fill(150, 0, 151, 19, '%'); m.put(150, 23, 'G', { signal: 'w33_arena', invert: true }); m.fill(151, 20, 151, 23, 'S');
   m.put(148, 23, 'e');
   // --- F: esteira rápida sob serras + bolha lenta -----------------------------
   m.put(155, 23, 'K'); m.put(157, 22, 'h');
@@ -84,6 +93,9 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.plat(226, 228, 19);
   m.put(230, 15, 'v', { trigger: 'below' });                  // Remendo → degrau fixo
   m.fill(232, 11, 234, 11, '%'); m.put(233, 10, '*');          // ★3
+  // DESAFIO OPCIONAL "Gerência": ilhó ESCONDIDO (Descosturar revela) → gancho → terraço do baú
+  m.put(234, 15, '@', { hidden: true });
+  m.fill(237, 9, 241, 9, '%'); m.put(239, 8, 'c', { contents: 'buttons:30' }); m.put(240, 8, 'h'); m.put(237, 10, 'g');
   m.put(236, 23, 'd'); m.put(240, 23, 'a');
   m.fill(242, 22, 249, 23, '%'); m.put(246, 21, 'E'); m.line(243, 245, 20);
   back(m, 9, 12, 30, 23); back(m, 102, 8, 126, 23); back(m, 130, 8, 149, 23); back(m, 215, 8, 241, 23);
@@ -170,17 +182,22 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   // poço C (★2 num desvio)
   m.plat(194, 196, 14); m.plat(188, 190, 11);
   clk(m, 196, 8, 2, 0); m.put(198, 6, '*');                   // ★2
+  // DESAFIO OPCIONAL "Sino do Mirante": quique no sino (↓+soco) e voe até o mirante do baú
+  m.put(191, 8, 'x'); m.fill(184, 4, 187, 4, '%'); m.put(185, 3, 'c', { contents: 'buttons:30' }); m.put(186, 3, 'e');
   // ---------------------------------------------------------------- T4 (←)
-  m.put(170, 8, 'a'); m.put(176, 8, 'K'); m.put(93, 8, 'K');
+  // A TORRE DESABA (peça de cena): depois do portão do compasso, o telhado começa a ruir
+  // atrás do Tico — destroços chovendo, tremor — e é correr até a saída.
+  m.put(170, 8, 'a'); m.put(176, 8, 'K');
   m.fill(151, 8, 156, 8, '^'); m.put(153, 4, 'l', { len: 3, speed: 45 });
   m.put(140, 8, 'b'); m.line(140, 148, 5, 'o', 2);
-  m.fill(128, 0, 129, 5, '%');                // torre do portão até o céu (sem pular por cima) m.put(128, 8, 'u', { open: 1.4, closed: 2, h: 3 }); m.put(129, 8, 'u', { open: 1.4, closed: 2, h: 3 });
-  m.put(115, 5, 'f');
-  m.fill(96, 8, 101, 8, '^'); m.fill(102, 7, 102, 8, '%'); m.fill(103, 8, 108, 8, '^');
-  clk(m, 97, 6, 2, 1, 2.4); clk(m, 105, 6, 2, 0, 2.4); m.line(97, 107, 4, 'o', 2);
-  m.put(80, 8, 'd');
-  m.put(70, 8, 'a');
-  m.put(60, 8, 'a'); m.put(50, 8, 'b');
+  m.put(134, 8, 'K');
+  m.fill(128, 0, 129, 5, '%');                // torre do portão até o céu (sem pular por cima)
+  m.put(128, 8, 'u', { open: 1.4, closed: 2, h: 3 }); m.put(129, 8, 'u', { open: 1.4, closed: 2, h: 3 });
+  m.put(125, 8, '1', { dir: -1, x1: 30, speed: 85 });
+  m.line(118, 112, 7, 'o', 1);
+  m.fill(104, 8, 106, 8, '^'); m.line(103, 107, 5, 'o', 2);   // espinhos curtos: pulo correndo
+  m.put(84, 8, 'd');
+  m.fill(66, 8, 68, 8, '^'); m.line(65, 69, 5, 'o', 2);
   // segredo T4 (★3): rachadura no terraço
   m.put(36, 9, 'H'); m.put(37, 9, 'H');
   m.put(31, 11, 'X'); m.put(33, 11, '*'); m.line(39, 41, 11); m.put(29, 11, 'h');   // ★3

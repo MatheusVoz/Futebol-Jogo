@@ -95,5 +95,8 @@ registerDialogues({
   w4_sign_vault: placa('Baú costurado: Descosturar abre. Lá dentro só espinhos... lance o gancho no teto (↑ + Costura) e voe!'),
   w4_sign_chase1: placa('O chão está tremendo. Tem ALGO grande debaixo da cama... Se ouvir o coração bater: CORRA!'),
   w4_sign_cellar: placa('O piso aqui está COSTURADO. Descosture e desça ao porão... dizem que tem um tesouro lá embaixo.'),
+  w4_sign_dollhouse: placa('Casa de bonecas costurada. O assoalho lá dentro DESMORONA... o Remendo Temporal conserta o passado.'),
+  w4_sign_tower: placa('Torre de blocos costurada. Descosture para passar. Lá no alto, ilhós: costure pontes e suba até o baú!'),
+  w4_sign_swap: placa('Cofre costurado. A placa fica LONGE do portão: deixe a cópia nela e use de novo para TROCAR de lugar!'),
   w4_sign_bonus: placa('Pesadelo Sem Fim: tudo o que dá medo, de uma vez só. O fio antigo espera no fim.'),
 });

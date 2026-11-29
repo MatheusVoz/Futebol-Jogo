@@ -69,5 +69,9 @@ registerDialogues({
   w5_sign_bridge: placa('Ponte de Fios. Lá embaixo não tem nada. Nem chão, nem fim. Segure firme.'),
   w5_sign_updraft: placa('Costuras de gravidade sopram pra cima e devolvem o pulo duplo. Suba sem medo!'),
   w5_sign_portal: placa('Portais da mesma cor estão ligados. Entre num, saia no outro — com a mesma velocidade.'),
+  w5_sign_vault: placa('Cofre de fios. Descosture a entrada, encha a carga nos orbes e atravesse a barreira DESFIADO!'),
+  w5_sign_collapse: placa('Daqui pra frente o mundo está se DESFAZENDO. Não pare de correr. Nem pra respirar.'),
+  w5_sign_flip: placa('Aqui a fenda vira SOZINHA. Quando a borda da tela piscar, a cor vai trocar: pule na hora certa!'),
+  w5_sign_vault2: placa('Cofre das ruínas: o chão lá dentro desaba. Remendo Temporal traz de volta; os orbes abrem caminho pela barreira.'),
   w5_sign_bonus: placa('O Último Fio. Uma canção antiga ecoa no fim deste caminho.'),
 });

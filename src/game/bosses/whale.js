@@ -9,8 +9,9 @@
 // Chefe 'boss_whale' — luta justa, estilo Cuphead/Hollow Knight:
 //   PONTOS FRACOS: crochezinhos roxos (entidades 'whale_stitch', hittable)
 //   costurados sobre as marcas do vidro. Soco, flecha ({kind:'arrow'}), agulhada,
-//   Descosturar ou golpe especial cortam o crochê (2 golpes × poder cada).
-//   Versão casual: anéis/cacos/ondas tiram meio coração; boca/barriga, um inteiro.
+//   Descosturar ou golpe especial cortam o crochê (3 golpes × poder cada).
+//   Todos os ataques principais tiram 1 coração. Fase 3: DESESPERO = pancada TRIPLA
+//   seguida. Épico: título, banner/tom/destroços nas trocas, falas, câmera lenta final.
 //   Fase 1: 2 crochês (dorso, flanco) · Fase 2: 3 (cauda, papo, cabeça) ·
 //   Fase 3: 3 (dorso, flanco, cauda) + penumbra. Barra = crochês restantes.
 //   JUSTIÇA: o corpo de vidro NUNCA fere nem empurra — só a BOCA na investida e a
@@ -375,7 +376,7 @@ class WhaleBoss extends Enemy {
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 30;
     this.w = HW * 2; this.h = HH * 2;
     this.place(ACX + 60, ACY);
-    this.patchHp = 3 * Math.max(1, getStats().power || 1);   // 3 socos por crochê
+    this.patchHp = 3.5 * Math.max(1, getStats().power || 1);   // 3–4 socos por crochê
     this.maxHp = this.hp = TOTAL_SPOTS * this.patchHp;
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0;
@@ -400,7 +401,7 @@ class WhaleBoss extends Enemy {
   }
   get fighting() { return FIGHT.has(this.state); }
   get stunned() { return TIRED.has(this.state); }
-  get spd() { return [1, 1, 1.1, 1.22][this.phase]; }
+  get spd() { return [1, 1.05, 1.15, 1.28][this.phase]; }
   get tele() { return [1, 1, 0.92, 0.84][this.phase]; }
   place(cx, cy) { this.x = cx - this.w / 2; this.y = cy - this.h / 2; }
   go(s) { this.state = s; this.st = 0; this.fired = 0; }
@@ -589,7 +590,7 @@ class WhaleBoss extends Enemy {
     }
     this.slamChain = 0; this.fastRise = false;
     this.go('tired');
-    this.tiredDur = [0, 3.2, 2.8, 2.4][this.phase] + (this.wasChain ? 0.8 : 0);
+    this.tiredDur = [0, 3.0, 2.6, 2.2][this.phase] + (this.wasChain ? 0.8 : 0);
     this.wasChain = false;
     if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 16, 'Cansada! Corte os crochês!', '#ffd23f'); }
   }
@@ -672,7 +673,7 @@ class WhaleBoss extends Enemy {
         break;
       }
       case 'charge': {
-        const v = 300 * this.spd, dir = -this.enterSide;
+        const v = 330 * this.spd, dir = -this.enterSide;
         this.place(this.cx + dir * v * dt, this.laneY(this.lane));
         if (Math.random() < 0.7) L.particles.emit('bubble', this.cx - dir * HW, this.cy + rand(-10, 10), 1);
         const far = this.offX(dir);
@@ -752,7 +753,7 @@ class WhaleBoss extends Enemy {
         this.nextShard -= dt;
         if (this.nextShard <= 0 && st < dur - 0.8) {
           this.fired++;
-          this.nextShard = this.phase >= 3 ? 0.45 : 0.55;
+          this.nextShard = this.phase >= 3 ? 0.4 : 0.5;
           this.spawnShard(this.fired % 3 === 0 && p ? p.cx : rand(AX0 + 16, AX1 - 16));
         }
         if (st >= dur) this.go('idle');

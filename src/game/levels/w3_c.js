@@ -77,15 +77,22 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   m.put(215, 16, 'd'); m.put(209, 16, 'K'); m.put(222, 16, 'b'); m.line(210, 220, 14, 'o', 2);
   m.put(226, 10, 'l', { len: 3, speed: -40 });
   m.fill(228, 4, 230, 4, '%'); m.put(229, 3, '*'); back(m, 228, 5, 230, 16);   // ★3 (terraço)
+  // DESAFIO OPCIONAL: escada de sinos (↓+soco) até o terraço — baú ao lado da ★3
+  m.put(218, 13, 'x'); m.put(222, 10, 'x'); m.put(225, 7, 'x'); m.put(230, 3, 'c', { contents: 'buttons:30' });
   clk(m, 232, 17, 2, 1);
   // --- R10: checkpoint 3, pêndulo final -----------------------------------------
   R(237, 250, 18);
+  // OS SINOS DA MEIA-NOITE (peça de cena): o sino abre o último portão do castelo só
+  // por 8 badaladas — pêndulo, relógio e portão no ritmo do sino.
   m.put(239, 17, 'K'); m.put(241, 17, 'h');
+  m.put(242, 15, 'x', { signal: 'w35_bell' }); m.sign(237, 17, 'w3_sign_midnight');
+  m.put(240, 8, 'z', { start: 'w35_bell', out: 'w35_race', chimes: 8, beat: 1.45, finish: 264 });
   m.fill(244, 6, 249, 6, '%'); back(m, 244, 7, 244, 17); back(m, 249, 7, 249, 17); m.put(247, 7, 'p', { len: 9, amp: 50, period: 2.4 });
   clk(m, 252, 17, 2, 0);
   // --- R11: último portão e saída ----------------------------------------------
   R(257, 279, 16);
-  m.fill(262, 0, 263, 12, '%'); m.put(262, 15, 'u', { open: 1.4, closed: 1.8 }); m.put(263, 15, 'u', { open: 1.4, closed: 1.8 });
+  m.fill(262, 0, 263, 12, '%'); m.put(262, 15, 'G', { signal: 'w35_race' }); m.put(263, 15, 'G', { signal: 'w35_race' });
+  m.put(270, 7, '3', { r: 5, hh: 11, mm: 59, stopped: true });   // 11h59: um minuto para a meia-noite
   m.put(268, 15, 'a'); m.line(265, 272, 13, 'o', 2);
   m.put(275, 15, 'E');
   back(m, 2, 12, 12, 19); back(m, 30, 10, 36, 17); back(m, 78, 9, 84, 16); back(m, 208, 9, 214, 16); back(m, 258, 8, 261, 15);
@@ -125,12 +132,13 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   clk(m, 114, 17, 2, 1, 1.5); clk(m, 132, 17, 2, 0, 1.5);
   B(137, 148, 18); m.fill(138, 18, 147, 18, 'w'); m.props['138,18'] = { dir: 'r', speed: 90 };
   m.line(138, 147, 16, 'o', 2);
-  B(155, 166, 16); m.put(156, 15, 'K'); m.put(160, 13, 'm', { hazard: true, size: 2, dx: 4, moveSpeed: 70 });
+  B(155, 166, 16); m.put(156, 15, 'K'); m.put(162, 12, 'm', { hazard: true, size: 2, dx: 3, moveSpeed: 70 });
+  m.put(158, 13, 'x', { signal: 'wb_bell' }); m.put(157, 8, 'z', { start: 'wb_bell', out: 'wb_race', chimes: 14, beat: 1.25, finish: 198 });
   clk(m, 150, 17, 2, 1, 1.5); clk(m, 168, 16, 2, 0, 1.5);
   B(173, 184, 17); m.put(178, 16, 'a'); m.line(174, 183, 14, 'o', 3);
   m.put(187, 12, 'l', { len: 3, speed: -60 });
   B(191, 219, 15);
-  m.fill(196, 0, 197, 12, '%'); m.put(196, 14, 'u', { open: 0.8, closed: 1.2 }); m.put(197, 14, 'u', { open: 0.8, closed: 1.2 });
+  m.fill(196, 0, 197, 12, '%'); m.put(196, 14, 'G', { signal: 'wb_race' }); m.put(197, 14, 'G', { signal: 'wb_race' });
   clk(m, 201, 11, 2, 0, 1.4); clk(m, 204, 8, 2, 1, 1.4); m.put(205, 5, '*');    // ★3
   m.put(210, 14, 'T'); m.line(206, 209, 14); m.put(215, 14, 'E');
 

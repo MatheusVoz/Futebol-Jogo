@@ -538,11 +538,15 @@ class MemoriesScene extends ProgressMenu {
     ctx.fillStyle = 'rgba(74,44,40,0.35)'; ctx.fillRect(rxp - 1, py + 2, 2, ph - 4);
     const id = ids[this.idx], def = id && R.memories.get(id), unlocked = id && hasMemory(id);
     // página esquerda: vinheta
-    const vw = Math.min(220, pw - 14), vh = Math.min(130, R0(vw * 130 / 220), ph - 30);
+    const vw = Math.min(220, pw - 8), vh = Math.min(130, R0(vw * 130 / 220), ph - 26);
     const vw2 = Math.min(vw, R0(vh * 220 / 130));
-    const vx = lx + R0((pw - vw2) / 2), vy = py + 8;
-    ctx.fillStyle = '#7a4e2a'; ctx.fillRect(vx - 3, vy - 3, vw2 + 6, vh + 6);
-    ctx.fillStyle = '#c8945a'; ctx.fillRect(vx - 2, vy - 2, vw2 + 4, vh + 4);
+    const vx = lx + R0((pw - vw2) / 2), vy = py + Math.max(6, R0((ph - 16 - vh) / 2));
+    if (def && unlocked && def.scene) { // a vinheta é uma polaroide: só uma sombra suave por baixo
+      ctx.fillStyle = 'rgba(74,44,40,0.28)'; ctx.fillRect(vx + 2, vy + 2, vw2, vh);
+    } else {
+      ctx.fillStyle = '#7a4e2a'; ctx.fillRect(vx - 3, vy - 3, vw2 + 6, vh + 6);
+      ctx.fillStyle = '#c8945a'; ctx.fillRect(vx - 2, vy - 2, vw2 + 4, vh + 4);
+    }
     if (def && unlocked && def.scene) {
       ctx.save(); ctx.translate(vx, vy); ctx.beginPath(); ctx.rect(0, 0, vw2, vh); ctx.clip();
       try { def.scene(ctx, vw2, vh, this.pageT || t); } catch (e) { /* vinheta com problema: ignora */ }

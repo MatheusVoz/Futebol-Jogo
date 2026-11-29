@@ -12,15 +12,16 @@
 //     costuramos o fio de parede a parede (thread_bridge, contrato de stitch.js).
 //     Lustre de brinquedos (rabbit_chandelier) preso por corda num gancho na
 //     parede direita (rabbit_cleat, atacável).
-// Chefe 'boss_rabbit' (Enemy, boss=true, ~16 PV × poder do jogador) — versão casual:
-//   Fase 1: pulo-esmagador (agacha 0,9 s → sombra-alvo → ondas lentas no chão: pule
-//           → fica ENTALADO 2,4 s = janela; pisar também vale), golpe de orelhas
-//           (preparação 0,9 s; depois fica 2 s ofegante = janela).
-//   Fase 2 (≤60%): rasga a barriga; 2 bolas de enchimento em arco, 1 besourinho,
-//           INVESTIDA: bate na parede e fica tonto 2,4 s (ou o fio dos ilhós o derruba).
-//   Fase 3 (≤25%): birra no centro (2 pisões); lustre continua como bônus.
-//   Entre fases cai um coração. Ondas/bolas tiram meio coração; o corpo só fere
-//   caindo do pulo ou na investida. Fora das janelas o soco ainda vale × 0,5.
+// Chefe 'boss_rabbit' (Enemy, boss=true, ~21 PV × poder do jogador):
+//   Fase 1: pulo-esmagador (agacha 0,8 s → sombra-alvo → ondas: pule → ENTALADO 1,9 s =
+//           janela; pisar vale), golpe de orelhas (preparação 0,8 s → ofegante 1,2 s).
+//   Fase 2 (≤60%): rasga a barriga; 3 bolas de enchimento, 1 besourinho, INVESTIDA
+//           (bate na parede → tonto 1,6 s; o fio dos ilhós o derruba: bônus).
+//   Fase 3 (≤25%): DESESPERO — 3 pulos-esmagadores seguidos (depois exausto), birra
+//           com 3 pisões; lustre continua como bônus.
+//   Épico: título na arena, banner + tom + destroços nas trocas de fase, falas,
+//   câmera lenta + zoom no golpe final. Ataques principais = 1 coração; bolas = ½.
+//   Fora das janelas o soco vale × 0,35. Entre fases cai um coração.
 //   FINAL: 0 PV → desaba; "Costure o rosto!" (habilidade/ataque/interagir perto)
 //           → cutscene 'boss1_defeat' (olhos de botão, "Davi...", mem_2, Pulo Duplo).
 // Cutscenes: 'boss1_intro' (intro da fase), 'boss1_arena', 'boss1_defeat'.

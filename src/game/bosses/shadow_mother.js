@@ -4,17 +4,16 @@
 // Fase 'w4_6' "Debaixo de Tudo" (penumbra leve, Luzinha acompanha, música
 // 'boss_shadow'): aproximação curta (esconderijo, abajur, estrelas, checkpoint)
 // e então a ARENA debaixo da cama: chão de assoalho e 5 vazados.
-// Chefe 'boss_shadow_mother' (16 PV): silhueta gigante no alto, cheia de olhos.
-// SEM abajures e SEM escuridão como dificuldade: a luta é de janelas de soco.
-//   Ciclo: ela faz uma sequência de ataques TELEGRAFADOS e então CANSA — o
-//   olho-núcleo desce num caule de sombra até o chão, aberto e ofegante, por
-//   3,8/3,4/3,0 s. Soque o olho (qualquer soco; habilidades são bônus).
-//   Fase 1: MÃOS DE SOMBRA brotam sob o alvo (rachadura brilha 0,9 s).
-//   Fase 2 (≤11 PV): + ONDAS rasteiras (aviso na borda 1 s; pule ou suba num vazado).
-//   Fase 3 (≤5 PV): + RAJADAS DE OLHOS (olhos piscam 0,9 s; 2×3 bolinhas lentas,
-//           que um soco desfaz). Ao cansar ela recolhe todas as sombras.
-//   Todo perigo tira MEIO coração. Entre fases cai um coração. O corpo/olho NUNCA fere por contato: só mãos,
-//   ondas e bolinhas. Mãos miram Enemy.target() (o Retalho Fantasma as atrai).
+// Chefe 'boss_shadow_mother' (23 PV): silhueta gigante no alto, cheia de olhos.
+// SEM abajures: a luta é de janelas de soco.
+//   Ciclo: sequência de ataques TELEGRAFADOS e então ela CANSA — o olho-núcleo desce
+//   num caule de sombra até o chão por 3,0/2,6/2,2 s. Soque o olho.
+//   Fase 1: MÃOS DE SOMBRA sob o alvo (rachadura 0,8 s; 1 coração).
+//   Fase 2 (≤15 PV): + ONDAS rasteiras (aviso 1 s, nascem dentro da tela).
+//   Fase 3 (≤7 PV): DESESPERO — fileira de 8 mãos varrendo o chão até o Tico (pule-as) +
+//           RAJADAS DE OLHOS (3×3 bolinhas, ½ coração, um soco desfaz) + penumbra leve.
+//   Épico: título, banner/tom/destroços nas trocas, falas, câmera lenta no golpe final.
+//   Entre fases cai um coração. O corpo/olho NUNCA fere por contato.
 // Cutscenes 'boss4_intro' e 'boss4_defeat' (mem_8, Mundo 5).
 // =============================================================================
 import { Entity } from '../../engine/entity.js';

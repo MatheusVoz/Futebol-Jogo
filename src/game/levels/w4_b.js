@@ -11,6 +11,7 @@
 import { registerLevel } from '../registry.js';
 import { save } from '../../engine/save.js';
 import { grid, gateWall, pit } from './w4_a.js';
+import { arena, blackout, hooks, vault, gap3, low2 } from './w4/kit.js';
 
 // =============================================================================
 // w4_3 — Quarto das Bonecas. Chão na linha 22 (Tico em pé na 21).
@@ -18,8 +19,8 @@ import { grid, gateWall, pit } from './w4_a.js';
 {
   const G = 22;
   const REV_X = 120;                                            // coluna da revelação
-  const m = grid(240, 28);
-  m.ground(0, 239, G);
+  const m = grid(320, 28);
+  m.ground(0, 319, G);
   // --- A: bonecas (olhe para elas!) ---------------------------------------------
   m.put(2, 21, 'P');
   m.sign(5, 21, 'w4_sign_dolls');
@@ -71,22 +72,42 @@ import { grid, gateWall, pit } from './w4_a.js';
   m.put(206, 21, 'b'); m.put(214, 21, 'b'); m.put(220, 21, 'a');
   m.plat(209, 212, 18); m.put(210, 17, 'h');
   pit(m, 224, 227, G); m.arc(224, 19, 4, 2);
-  m.put(236, 21, 'E');
+  m.put(232, 21, 'K'); m.put(234, 21, 'h');
+  // --- G: BAILE DAS BONECAS NO ESCURO (arena: encare, soque, pule por cima) ------
+  arena(m, { id: 'w43a', x0: 237, x1: 253, floor: G, title: 'O baile das bonecas começou...', reward: { x: 245, y: 21, contents: 'buttons:15' }, waves: [
+    [['w4_creepydoll', 241, 21], ['w4_creepydoll', 245, 21], ['w4_creepydoll', 250, 21]],
+    [['w4_shadowstalker', 243, 16], ['w4_moth', 247, 15], ['w4_moth', 250, 14]],
+    [['w4_wardrobe', 245, 21], ['w4_creepydoll', 240, 21], ['w4_creepydoll', 251, 21]],
+  ] });
+  // --- H: CASA DE BONECAS COSTURADA (desafio: ponte que desmorona + Remendo) ------
+  m.plat(254, 256, 17);                                          // degrau para o telhado
+  vault(m, { x0: 257, x1: 277, top: 13, inTop: 16, floor: G });
+  m.sign(255, 21, 'w4_sign_dollhouse');
+  m.fill(260, 21, 274, 21, '^');
+  m.fill(260, 19, 274, 19, 'C');                                 // assoalho que desmorona (Remendo traz de volta)
+  m.line(261, 273, 18, 'o', 2);
+  m.obj({ type: 'w4_moth', x: 267, y: 17 });
+  m.put(276, 21, 'c', { contents: 'patch' });
+  m.line(258, 276, 12, 'o', 3);                                  // botões no telhado (rota de cima)
+  // --- I: corredor final e saída -------------------------------------------------
+  m.put(282, 21, 'm', { on: false, radius: 5 }); m.put(288, 21, 'd');
+  gap3(m, 292, G); m.put(298, 21, 'b'); low2(m, 302, G); m.put(302, 19, 'o');
+  m.put(308, 21, 'a'); m.put(314, 21, 'E');
 
   m.put(55, 21, 'K');  // QA: checkpoint no meio
   registerLevel({
     id: 'w4_3', world: 4, index: 3, name: 'Quarto das Bonecas', subtitle: 'Mundo 4-3',
-    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 220,
+    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 280,
     darkness: 0.8, ambient: 'w4_dust', oxygen: false, luzinha: true,
     map: m.build(), props: m.props, objects: m.objects,
-    onUpdate(level) {
+    ...hooks(m, { onUpdate(level) {
       const p = level.player;
       if (level._w4rev || !p || p.x < REV_X * 16) return;
       level._w4rev = true;
       if (save.flag('w4_revelation_seen')) return;
       save.setFlag('w4_revelation_seen');
       level.cutscene('w4_revelation');
-    },
+    } }),
   });
 }
 
@@ -95,8 +116,8 @@ import { grid, gateWall, pit } from './w4_a.js';
 // =============================================================================
 {
   const G = 26;
-  const m = grid(240, 32);
-  m.ground(0, 239, G);
+  const m = grid(310, 32);
+  m.ground(0, 309, G);
   // --- A: entrada e primeiro sussurro --------------------------------------------
   m.put(2, 25, 'P');
   m.sign(5, 25, 'w4_sign_maze');
@@ -138,6 +159,7 @@ import { grid, gateWall, pit } from './w4_a.js';
   m.fill(141, 0, 143, 21, '%');
   // --- E: corredor dos abajures, bloco secreto (★2) -------------------------------
   m.sign(146, 25, 'w4_sign_lamps');
+  blackout(m, { id: 'w44b', x0: 147, x1: 177 });                 // APAGÃO: acenda os 3 abajures
   m.put(149, 25, 'm', { on: false, radius: 4 }); m.put(157, 25, 'm', { on: false, radius: 4 });
   m.put(169, 25, 'm', { on: false, radius: 4 });
   m.put(153, 25, 'd'); m.put(162, 25, 'd'); m.put(174, 25, 'd');
@@ -156,13 +178,32 @@ import { grid, gateWall, pit } from './w4_a.js';
   m.put(220, 25, 'u', { height: 9 });
   m.plat(222, 224, 20); m.plat(225, 229, 15); m.put(227, 14, '*');
   m.put(232, 25, 'b');
-  m.put(237, 25, 'E');
+  m.put(237, 25, 'K');
+  // --- G: ARENA DOS BRINQUEDOS (sombras voando, guarda-roupa, bonecas) ------------
+  arena(m, { id: 'w44a', x0: 240, x1: 256, floor: G, title: 'O labirinto fecha as portas!', reward: { x: 248, y: 25, contents: 'buttons:18' }, waves: [
+    [['w4_shadowstalker', 244, 20], ['w4_shadowstalker', 252, 20], ['w4_moth', 248, 18]],
+    [['w4_wardrobe', 248, 25], ['w4_creepydoll', 243, 25], ['w4_creepydoll', 253, 25]],
+    [['w4_moth', 244, 18], ['w4_moth', 248, 16], ['w4_moth', 252, 18], ['w4_shadowstalker', 248, 21]],
+  ] });
+  // --- H: TORRE DE BLOCOS COSTURADA (passagem + desafio vertical de pontes de fio) -
+  m.sign(258, 25, 'w4_sign_tower');
+  vault(m, { x0: 260, x1: 274, top: 7, inTop: 9, floor: G });
+  m.clear(274, 23, 274, 25);                                     // saída do outro lado (caminho principal)
+  m.put(262, 24, '@', { group: 'w44t' });                        // ilhó do chão → ledge da direita
+  m.fill(268, 18, 272, 18, '%'); m.put(270, 17, '@', { group: 'w44t' });
+  m.fill(261, 11, 265, 11, '%'); m.put(262, 10, '@', { group: 'w44t' });
+  m.put(264, 10, 'c', { contents: 'buttons:20' });
+  m.obj({ type: 'w4_moth', x: 267, y: 14 });
+  m.line(266, 271, 17, 'o', 5);
+  // --- I: saída ----------------------------------------------------------------------
+  m.fill(280, 26, 292, 26, 'q'); m.put(286, 25, 'd');
+  m.put(296, 25, 'h'); m.put(303, 25, 'E');
 
   m.put(145, 25, 'K'); m.put(147, 25, 'h');  // QA: checkpoint no meio
   registerLevel({
     id: 'w4_4', world: 4, index: 4, name: 'Labirinto de Brinquedos', subtitle: 'Mundo 4-4',
-    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 230,
+    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'night', parTime: 300,
     darkness: 0, ambient: 'w4_ash', oxygen: false, luzinha: true,
-    map: m.build(), props: m.props, objects: m.objects,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }
