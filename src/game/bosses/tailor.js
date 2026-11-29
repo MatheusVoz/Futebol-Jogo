@@ -5,19 +5,27 @@
 //   Caminho curto (3 estrelas, checkpoint) até a ARENA (camera.lockTo). No centro, no
 //   alto, uma GAIOLA de fios dourados ('Y' = thread_barrier) guarda o CORAÇÃO do Avesso
 //   (tailor_heart). Parapeitos laterais e a plataforma da gaiola ('=').
-// Chefe 'boss_tailor' (Enemy, boss=true, 28 PV × poder; a barra da HUD usa o próprio chefe).
-// VERSÃO CASUAL: toda etapa se vence só no soco; habilidades são bônus.
-//   Regra geral: depois de cada CHICOTADA (linha pontilhada 1 s) ou agarrão errado ele
-//   fica CANSADO no chão 2,2–2,4 s = dano cheio. Fora disso o soco vale 40%.
-//   Fase 1 (100→75%): chuva de agulhas (3–4, linha de queda 1 s) e chicotada.
-//     Costura nos ilhós dos ombros: amarra 2,6 s (bônus).
-//   Fase 2 (75→25%): fragmentos dos mundos (12,5% cada): Floresta, Oceano (coral
-//     bloqueia fora das janelas; Descosturar tira), Relógios (2 ponteiros lentos;
-//     o Remendo devolve), Quarto (mão rasteira — pule; errou = cansado).
-//   Fase 3 (25→0%): FORMA GIGANTE. 3 mãos (sombra 1,1 s) e agulhas; então ele
-//     cansa e o CORAÇÃO escapa da gaiola até o chão por 4,2 s: soque! (A Forma
-//     Desfiada ainda alcança o coração na gaiola.)
-//   Entre etapas cai um coração. Agulhas/mão rasteira tiram meio coração.
+// Chefe 'boss_tailor' (Enemy, boss=true, 38 PV × poder) — A BATALHA FINAL, a mais longa e difícil.
+//   Regra geral: depois de cada CHICOTADA (linha pontilhada 1 s, 1 coração) ele fica
+//   CANSADO 1,7 s = dano cheio; fora disso o soco vale 35%. Cada etapa equipa e
+//   RECOMPENSA uma habilidade (grandes aberturas), mas o soco sempre funciona.
+//   Etapa 0 Prólogo (100→88%): chuva de agulhas + chicotada. Costura nos ilhós: amarra.
+//   Etapa 1 Floresta (→72%, trilha do Coelho): fileira de ESPINHOS varrendo o chão e
+//     SALTO com ondas (pouso = cansado 1,1 s). Laço da Costura: amarrado 2,6 s.
+//   Etapa 2 Oceano (→56%, trilha da Baleia): armadura de coral + BOLHAS-ANEL refletíveis
+//     + agulhas laterais. A Tesourada em área (Descosturar) quebra o coral.
+//   Etapa 3 Relógios (→40%, trilha do Rei): ponteiros (o Remendo devolve → atordoado) e
+//     PARE! (congela 0,7 s; 2 agulhas dos lados disparam uma de cada vez).
+//   Etapa 4 Pesadelo (→25%, trilha da Mãe das Sombras, penumbra): mãos de sombra sob o
+//     Tico + mão rasteira (o Retalho Fantasma o engana → 3 s de janela).
+//   Etapa 5 Coração do Avesso (→0, trilha final): FORMA GIGANTE — mãos (sombra 1,1 s),
+//     agulhas, RAIOS DE FIO horizontais (rasteiro: pule; alto: fique no chão). A cada 3
+//     mãos o coração escapa da gaiola (4,2 s, soco). Forma Desfiada alcança sempre.
+//     DESESPERO (<10%): a dimensão RASGA (rasgos, teias, destroços), tudo mais rápido.
+//   Espetáculo: banner por etapa, teias de fio na troca, tom da arena por mundo, falas
+//   no meio da luta (sem pausar), câmera lenta + zoom no golpe final.
+//   CHECKPOINT: cada etapa grava L.run.tailorStage; morrer recomeça NA etapa (o run é
+//   preservado no respawn). Entre etapas cai um coração.
 //   0 PV → cutscene 'ending_choice' (cutscenes/ending.js).
 // Justiça: corpo sólido (empurra) mas NÃO fere; pisar só vale atordoado.
 // Cada ataque tem aviso ≥ 0,8 s.
@@ -720,9 +728,10 @@ class TailorBoss extends Enemy {
         if (this.st >= 0.9) {
           L.flash('#ffcf6a', 0.25); audio.sfx('clock_chime', { pitch: 0.6 });
           if (p && p.state !== 'dead') { p.state = 'frozen'; p.vx = 0; p.vy = 0; this.froze = true; }
-          if (p) [[-1, 0], [1, 0], [0, -1]].forEach(([sx, sy], i) => {
-            const x = clamp(p.cx + sx * 84, AX0 + 8, AX1 - 8), y = clamp(p.cy + sy * 84, ATOP + 8, FLOOR - 6), d = Math.hypot(p.cx - x, p.cy - y) || 1;
-            L.add(new TailorNeedle(L, x, y, { vx: ((p.cx - x) / d) * 135, vy: ((p.cy - y) / d) * 135, warn: 1.05 + i * 0.3, damage: 1 }));
+          // 2 agulhas dos lados, na altura do Tico, uma de cada vez (pule as duas)
+          if (p) [-1, 1].forEach((sx, i) => {
+            const x = clamp(p.cx + sx * 84, AX0 + 8, AX1 - 8);
+            L.add(new TailorNeedle(L, x, p.cy, { vx: -sx * 135, vy: 0, warn: 1.1 + i * 0.45, damage: 1 }));
           });
           spawnFloatingText(L, this.cx, this.y - 14, 'PARE!', GOLD);
           this.go('frozen');
