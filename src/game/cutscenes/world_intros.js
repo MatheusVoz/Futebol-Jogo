@@ -393,8 +393,9 @@ const AB = {
     { expr: 'determined', text: '↑ lança alto, ↓ solta aos meus pés. Usando de novo, eu troco de lugar com ela!' }] },
   unravel: { fx: fxUnravel, lines: [
     { expr: 'surprised', text: 'Eu sou... fio. Fio de verdade. E eu não tenho medo.' },
-    { expr: 'happy', text: 'Com a carga cheia, use a habilidade: fico mais rápido e forte e atravesso barreiras de fios.' },
-    { expr: 'determined', text: 'Desfiado, eu crio plataformas no ar. E apertando de novo... Tempestade de Fios!' }] },
+    { expr: 'happy', text: 'Com a carga cheia, use a habilidade: por 3 segundos eu atravesso barreiras de fios e inimigos.' },
+    { expr: 'determined', text: 'Mas fico pesado e lento, e tiros e espinhos ainda doem! Pulando no ar, crio até duas plataformas...' },
+    { expr: 'happy', text: '...e apertando de novo: Tempestade de Fios! Depois preciso de um tempinho pra me recosturar.' }] },
 };
 function* abilityRun(cs, id) {
   const L = cs.level, p = cs.player;

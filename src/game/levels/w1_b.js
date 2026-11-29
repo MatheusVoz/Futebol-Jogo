@@ -28,6 +28,10 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   m.plat(18, 20, 18); m.line(18, 20, 17);
   m.put(23, 21, 'J'); m.plat(22, 26, 13); m.line(22, 26, 12, 'o', 2);     // mola → galho
   m.put(26, 21, 'a');
+  // desafio opcional: mola → galho → plataformas que caem → tábua do prêmio sobre o riacho
+  m.put(29, 12, 'W', { width: 2 }); m.put(33, 11, 'W', { width: 2 }); m.put(37, 10, 'W', { width: 2 });
+  m.put(30, 10, 'o'); m.put(34, 9, 'o'); m.put(38, 8, 'o');
+  m.plat(40, 43, 9); m.put(41, 8, 'O'); m.put(43, 8, 'h');
   m.sign(28, 21, 'w1_sign_pip');
   m.put(33, 21, 'n', { npc: 'pip', dialog: 'w1_pip_1', flee: true });
   creek(m, 38, 40, G, 3); m.arc(38, 19, 3, 1);                // riacho (3)
@@ -50,6 +54,7 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   tower(108, 110, 19); m.arc(105, 18, 3, 1);
   tower(114, 116, 20); m.arc(111, 17, 3, 1);
   tower(120, 123, 18); m.line(120, 123, 16); m.put(121, 16, 'h');
+  m.plat(120, 123, 12); m.put(121, 11, '@', { group: 'gancho3' }); m.put(122, 11, 'c', { contents: 'buttons:10' }); // prateleira do gancho
   tower(128, 130, 20); m.arc(124, 17, 4, 1);
   tower(134, 136, 19); m.arc(131, 18, 3, 1);
   tower(140, 142, 21); m.arc(137, 18, 3, 1);
@@ -68,6 +73,7 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   m.fill(178, 19, 179, 21, '#'); m.fill(180, 16, 181, 21, '#');
   m.fill(182, 13, 183, 21, '#'); m.fill(184, 10, 187, 21, '#');
   m.put(179, 18, 'o'); m.put(181, 15, 'o'); m.put(183, 12, 'o');
+  m.put(170, 21, 'b'); m.put(174, 21, 'a');                     // quem cai da ravina encontra companhia
   // sala secreta 1 dentro dos terraços (parede falsa no pé do primeiro degrau)
   m.fill(178, 20, 179, 21, 'H'); hideRoom(m, 180, 20, 187, 21);
   m.put(181, 21, 'X'); m.line(182, 184, 21); m.put(185, 21, 'r'); m.put(186, 21, 'h');
@@ -156,7 +162,8 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   hideRoom(m, 128, 16, 136, 18); m.fill(131, 15, 132, 15, 'H');   // chão falso + sala rasa
   m.put(129, 18, '*'); m.put(135, 18, 'X'); m.put(134, 18, 'e'); m.line(130, 133, 18, 'o', 2);
   m.put(137, 14, 'b');
-  m.fill(141, 5, 142, 6, '#'); m.put(141, 7, '#'); m.fill(148, 5, 148, 6, '#'); // raízes pendentes (presas ao teto)
+  m.fill(141, 5, 142, 6, '#'); m.put(141, 7, '#'); m.fill(148, 5, 148, 8, '#'); // raízes pendentes (presas ao teto)
+  m.clear(144, 15, 149, 16); m.fill(144, 17, 149, 17, '^');        // fosso de 6: balanço do gancho na raiz (ou corrida + dash)
   m.line(144, 154, 13, 'o', 2);
   m.put(152, 14, 'a');
   // --- raízes fundas E (rota de baixo, chave do Pip) ---------------------------
@@ -187,6 +194,8 @@ import { grid, hideRoom, spikePit, creek } from './w1_a.js';
   cave(186, 15, 190, 18); m.put(190, 18, '%'); m.fill(186, 15, 190, 15, 'S');
   m.put(188, 18, 'c', { contents: 'buttons:15' });
   m.line(193, 200, 12);
+  m.plat(195, 200, 8); m.put(197, 7, '@', { group: 'gancho4' }); m.put(196, 7, 'o'); m.put(199, 7, 'c', { contents: 'buttons:15' }); // prateleira alta (gancho)
+  m.put(199, 14, 'b');
   m.put(203, 14, 'f');
   m.fill(208, 11, 210, 14, '%'); m.line(208, 210, 10);
   m.put(214, 14, 'a');

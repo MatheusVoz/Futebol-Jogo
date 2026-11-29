@@ -1,7 +1,7 @@
 // =============================================================================
 // abilities/decoy.js — RETALHO FANTASMA
 //
-// Habilidade 'decoy' (custo 30, recarga 1 s). Cria a entidade 'decoy': cópia
+// Habilidade 'decoy' (custo 30, recarga 1.5 s; troca: custo 10, recarga 1.2 s). Cria a entidade 'decoy': cópia
 // translúcida em retalhos do Tico (sprite 'tico' variante 'ghost' + pontos de costura),
 // com gravidade, que dura 8 s × getStats().duration (pisca no fim e se desfaz em
 // retalhos). É lançada à frente do Tico:
@@ -27,7 +27,7 @@ import { buildTestMap } from './stitch.js';
 import * as VFX from '../art/vfx.js';
 
 // ----------------------------------------------------------------- ajustes
-const COST = 30, COOLDOWN = 1, SWAP_COST = 10;
+const COST = 30, COOLDOWN = 1.5, SWAP_COST = 10, SWAP_CD = 1.2;   // recargas maiores: sem "teleporte" em cadeia
 const LIFE = 8, TAUNT = 2, HITS = 3;
 const TOSS = { fwd: [120, -190], up: [70, -460], down: [0, 0] };
 const CYAN = '#9ff6ff', CYAN_D = '#3fc7c0', STITCH = '#e8fdff';
@@ -165,7 +165,7 @@ registerAbility('decoy', {
     if (d && !d.dead) {
       if (!p.spendEnergy(SWAP_COST)) return;
       swap(p, d, level);
-      p.setCooldown('decoy', 0.4);
+      p.setCooldown('decoy', SWAP_CD);
       return;
     }
     if (!p.spendEnergy(COST)) return;

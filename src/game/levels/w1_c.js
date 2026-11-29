@@ -9,7 +9,7 @@
 // Mapas montados com grid()/burrow() de w1_a.js.
 // =============================================================================
 import { registerLevel } from '../registry.js';
-import { grid, hideRoom, spikePit } from './w1_a.js';
+import { grid, hideRoom, spikePit, cave } from './w1_a.js';
 
 // =============================================================================
 // w1_5 — Névoa do Coelho. Chão na linha 22 (Tico em pé na 21).
@@ -47,8 +47,11 @@ import { grid, hideRoom, spikePit } from './w1_a.js';
   // segredo 1: toca sob o chão (piso oco, golpe p/ baixo)
   m.sign(97, 21, 'w1_sign_burrow');
   m.put(100, 22, 'B'); m.put(101, 22, 'B');
-  hideRoom(m, 98, 23, 106, 24);
-  m.put(99, 24, 'X'); m.line(101, 104, 24); m.put(105, 24, 'h');
+  cave(m, 96, 23, 112, 27);                                     // toca-desafio vista em corte
+  m.plat(99, 102, 25);                                          // degrau de saída sob o buraco
+  m.put(97, 27, 'h'); m.put(102, 27, 'a');
+  m.fill(104, 27, 108, 27, '^'); m.plat(105, 107, 25); m.line(105, 107, 24);
+  m.put(110, 27, 'X'); m.put(111, 27, 'c', { contents: 'buttons:15' });
   m.sign(103, 21, 'w1_sign_faceless2');
   m.line(105, 109, 20, 'o', 2);
   m.plat(106, 109, 18); m.put(107, 17, 'e'); m.put(108, 9, 'g');   // galho baixo da árvore das bonecas
@@ -85,7 +88,9 @@ import { grid, hideRoom, spikePit } from './w1_a.js';
   m.put(229, 10, 'X'); m.put(230, 10, '*'); m.put(232, 10, 'M', { memory: 'mem_1' }); m.line(230, 232, 8);
   m.put(216, 5, 'g');
   // --- E: reta final ------------------------------------------------------------
-  m.put(236, 21, 'a'); m.plat(214, 218, 18); m.put(232, 21, 'B', { contents: 'buttons:3' });
+  m.put(236, 21, 'a');
+  m.plat(234, 239, 15); m.put(236, 14, '@', { group: 'gancho5' }); m.put(238, 14, 'c', { contents: 'buttons:20' }); m.put(239, 14, 'o'); // casa na árvore (gancho)
+  m.put(245, 12, 'g'); m.put(191, 19, 'a'); m.plat(214, 218, 18); m.put(232, 21, 'B', { contents: 'buttons:3' });
   m.put(240, 21, 'K');
   m.put(244, 21, 'B'); m.put(245, 21, 'B'); m.put(244, 20, 'B'); m.put(245, 20, 'B', { contents: 'patch' });
   m.put(249, 19, 'e');
@@ -102,7 +107,7 @@ import { grid, hideRoom, spikePit } from './w1_a.js';
     decor: [
       { t: 'tree', x: 32, base: 22, top: 12 }, { t: 'faceless', kind: 'hang', x: 30.6, y: 15.2 },
       { t: 'tree', x: 111, base: 22, top: 11 }, { t: 'faceless', kind: 'dolls', x: 112.5, y: 15.5 },
-      { t: 'faceless', kind: 'crowd', x: 259.5, y: 22, n: 6 },
+      { t: 'faceless', kind: 'crowd', x: 259.5, y: 22, n: 6 }, { t: 'tree', x: 236.5, base: 22, top: 11 },
       { t: 'tree', x: 128, base: 22, top: 9 }, { t: 'tree', x: 140.5, base: 22, top: 8 },
       { t: 'tree', x: 207, base: 22, top: 9, dead: true }, { t: 'tree', x: 230.5, base: 22, top: 11, dead: true, canopy: false, w: 22 },
     ],

@@ -648,6 +648,291 @@ class Bottle extends Entity {
   }
 }
 
+
+// ============================================================ momentos especiais (set pieces)
+// Usados como `objects` nas fases (x/y/w/h em tiles):
+//  w2_arena   SALA DE DESAFIO opcional. Zona {x,y,w,h}; props.lock = sinal que fecha os
+//             portões (use gates com {signal: lock, invert: true}); props.waves = [[{type,x,y,
+//             props}],...] (tiles); props.reward = {x,y,contents}. Ao entrar: tranca, ondas de
+//             inimigos; vencidas → destranca + baú. Sair/cair (respawn) reinicia. Vencida = flag.
+//  w2_quake   DESMORONAMENTO: entre x0 e x1 (tiles), depois de props.signal (ou ao entrar),
+//             pedaços do teto/coral caem À FRENTE do Tico com aviso (poeira + sombra). Tremor.
+//  w2_storm   TEMPESTADE no convés: zona {x,y,w,h}. Chuva, relâmpagos e RAJADAS de vento
+//             avisadas (riscos + assobio 1 s antes) que empurram para props.dir (1|-1|0=alterna).
+//  w2_chase   PERSEGUIÇÃO do Peixe-Pescador gigante: ao cruzar a coluna x (tiles), uma bocarra
+//             vem da esquerda pela água, com lanterna; encostar = 1 de dano e ela recua um pouco.
+//             Termina em props.endX (tiles) → ela bate na rocha e foge.
+const rnd = (a, b) => a + Math.random() * (b - a);
+class Arena extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = (p.w || 8) * TILE; this.h = (p.h || 5) * TILE;
+    this.alwaysUpdate = true; this.st = 'idle'; this.wave = -1; this.foes = []; this.delay = 0;
+    this.flag = `arena:${l.data.id}:${p.lock || 'a'}`;
+    if (save.flag(this.flag)) { this.st = 'done'; this.spawnChest(true); }
+  }
+  inside(p) { return p.x > this.x + 6 && p.x + p.w < this.x + this.w - 6 && p.y + p.h > this.y && p.y < this.y + this.h; }
+  spawnChest(quiet) {
+    const r = this.props.reward; if (!r || this.chest) return;
+    this.chest = this.level.spawn('chest', r.x * TILE, r.y * TILE, { contents: r.contents || 'buttons:12', pid: `${this.level.data.id}:arena:${this.props.lock}` });
+    if (!quiet) { this.level.particles.emit('sparkle', r.x * TILE + 8, r.y * TILE + 8, 16); audio.sfx('secret'); }
+  }
+  setLock(v) { this.level.signal(this.props.lock, v); }
+  update(dt) {
+    const L = this.level, p = L.player;
+    if (!p || this.st === 'done') return;
+    if (this.st === 'idle') {
+      if (p.state !== 'dead' && this.inside(p)) {
+        this.st = 'fight'; this.setLock(true); this.wave = -1; this.delay = 0.7;
+        L.toast(this.props.title || 'Desafio! Derrote todos!', 'icon_star'); audio.sfx('en_alert'); L.shake(0.15);
+      }
+      return;
+    }
+    // luta
+    if (!this.inside(p) && p.state !== 'dead') { this.reset(); return; }
+    this.foes = this.foes.filter((e) => !e.dead && !e.dying);
+    if (this.foes.length) return;
+    if ((this.delay -= dt) > 0) return;
+    const waves = this.props.waves || [];
+    this.wave++;
+    if (this.wave >= waves.length) { this.win(); return; }
+    for (const s of waves[this.wave]) {
+      const e = L.spawn(s.type, s.x * TILE, s.y * TILE, { ...(s.props || {}), pid: `${L.data.id}:arenafoe:${this.wave}:${s.x},${s.y}` });
+      if (e) { this.foes.push(e); L.particles.emit('smoke', s.x * TILE + 8, s.y * TILE + 8, 8); L.particles.emit('thread', s.x * TILE + 8, s.y * TILE + 8, 6); }
+    }
+    audio.sfx('rabbit_pop', { vol: 0.6 });
+    this.delay = 0.9;
+  }
+  reset() {
+    for (const e of this.foes) if (!e.dead) e.remove();
+    this.foes = []; this.st = 'idle'; this.setLock(false);
+  }
+  win() {
+    const L = this.level;
+    this.st = 'done'; this.setLock(false); save.setFlag(this.flag);
+    L.toast('Desafio vencido!', 'icon_check'); audio.sfx('secret'); L.shake(0.1);
+    this.spawnChest(false);
+  }
+}
+
+class Debris extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = 12; this.h = 12; this.warn = p.warn ?? 0.7; this.vy = 0; this.z = 30; this.alwaysUpdate = true;
+    this.kind = p.kind || 'rock'; this.rot = Math.random() * 6; this.gy = p.groundY || y + 200;
+  }
+  update(dt) {
+    this.tickTimers(dt);
+    const L = this.level;
+    if (this.warn > 0) {
+      this.warn -= dt;
+      if (Math.random() < dt * 20) L.particles.emit('dust', this.cx + rand(-5, 5), this.y + 2, 1);
+      return;
+    }
+    const wet = L.map.get(Math.floor(this.cx / TILE), Math.floor(this.cy / TILE)) === T.WATER;
+    this.vy = Math.min(wet ? 150 : 360, this.vy + (wet ? 380 : 900) * dt);
+    this.y += this.vy * dt; this.rot += dt * 5;
+    const p = L.player;
+    if (p && p.state !== 'dead' && this.overlaps(p)) { p.hurt(1, this); this.shatter(); return; }
+    if (L.map.solidAt(this.cx, this.y + this.h) || this.y > L.map.height) this.shatter();
+  }
+  shatter() {
+    const L = this.level;
+    L.particles.emit('dust', this.cx, this.y + this.h, 6);
+    L.particles.emit('hit', this.cx, this.y + this.h - 2, 4, { colors: this.kind === 'coral' ? [CORAL.lt, CORAL.md, CORAL.dk] : [STONE[0], STONE[1], STONE[2]] });
+    if (nearPlayer(this, 200, 140)) audio.sfx('w4e_rumble', { vol: 0.35, pitch: 1.6, cooldown: 0.15 });
+    this.remove();
+  }
+  draw(ctx) {
+    if (this.warn > 0) {     // sombra/alerta no chão
+      const a = 0.25 + 0.35 * Math.abs(Math.sin(this.t * 12));
+      ctx.globalAlpha = a; ctx.fillStyle = '#ff5a5a';
+      ctx.fillRect(Rn(this.x), Rn(this.gy) - 2, 12, 2);
+      ctx.fillRect(Rn(this.cx) - 1, Rn(this.y), 2, 4);
+      ctx.globalAlpha = 1;
+    }
+    const x = Rn(this.x), y = Rn(this.y);
+    const c = this.kind === 'coral' ? [CORAL.dk, CORAL.md, CORAL.lt] : [STONE[3], STONE[1], STONE[0]];
+    ctx.fillStyle = OUT; ctx.fillRect(x, y + 1, 12, 10); ctx.fillRect(x + 1, y, 10, 12);
+    ctx.fillStyle = c[0]; ctx.fillRect(x + 1, y + 1, 10, 10);
+    ctx.fillStyle = c[1]; ctx.fillRect(x + 2, y + 2, 7, 7);
+    ctx.fillStyle = c[2]; ctx.fillRect(x + 2, y + 2, 3, 2);
+    if (this.kind === 'coral') { ctx.fillStyle = CORAL.hi; ctx.fillRect(x + 8, y + 3, 2, 2); ctx.fillRect(x + 4, y + 7, 1, 1); }
+  }
+}
+
+class Quake extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.x0 = (p.x0 ?? 0) * TILE; this.x1 = (p.x1 ?? 0) * TILE; this.alwaysUpdate = true;
+    this.on = false; this.done = false; this.timer = 0.5; this.rumble = 0;
+  }
+  update(dt) {
+    const L = this.level, p = L.player, pr = this.props;
+    if (!p || this.done) return;
+    const inZone = p.cx > this.x0 && p.cx < this.x1;
+    if (!this.on) {
+      if (inZone && (!pr.signal || L.signals?.[pr.signal])) { this.on = true; L.shake(0.45); audio.sfx('w4e_rumble', { vol: 0.9 }); if (pr.text) L.toast(pr.text); }
+      return;
+    }
+    if (p.cx >= this.x1) { this.done = true; L.shake(0.35); audio.sfx('boom', { vol: 0.5, pitch: 0.7 }); return; }
+    if (!inZone) return;
+    L.camera.shake?.(0.06);
+    if ((this.rumble -= dt) <= 0) { this.rumble = 1.6; audio.sfx('w4e_rumble', { vol: 0.4 }); }
+    if ((this.timer -= dt) > 0) return;
+    this.timer = pr.rate ?? 0.55;
+    const dir = p.vx < -20 ? -1 : 1;
+    const x = clamp(p.cx + dir * rnd(10, 110) + (Math.random() < 0.3 ? 0 : p.vx * 0.4), this.x0 + 8, this.x1 - 8);
+    // teto acima do ponto (ou borda da câmera)
+    const tx = Math.floor(x / TILE);
+    let ty = Math.floor(p.cy / TILE);
+    while (ty > 0 && !L.map.isSolid(tx, ty - 1) && p.cy - ty * TILE < 200) ty--;
+    let gy = Math.floor(p.cy / TILE);
+    while (gy < L.map.rows && !L.map.isSolid(tx, gy)) gy++;
+    if (gy - ty < 3) return;
+    L.add(new Debris(L, tx * TILE + 2, ty * TILE, { kind: pr.kind, warn: pr.warn ?? 0.75, groundY: gy * TILE }));
+  }
+}
+
+const RAIN = 70;
+class Storm extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = (p.w || 30) * TILE; this.h = (p.h || 12) * TILE; this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 70;
+    this.cyc = 0; this.flashT = 0; this.bolt = rnd(2, 4); this.k = 0; this.gdir = p.dir || 1; this.n = 0;
+    this.drops = Array.from({ length: RAIN }, () => [Math.random(), Math.random(), 0.6 + Math.random() * 0.6]);
+  }
+  get phase() { const c = this.cyc % 5.2; return c < 2.4 ? 'calm' : c < 3.5 ? 'warn' : 'gust'; }
+  update(dt) {
+    this.tickTimers(dt);
+    const L = this.level, p = L.player;
+    const inside = p && p.cx > this.x && p.cx < this.x + this.w && p.cy > this.y - 64 && p.cy < this.y + this.h;
+    this.k = approach(this.k, inside ? 1 : 0, dt * 1.5);
+    if (this.k <= 0.01) return;
+    const prev = this.phase;
+    this.cyc += dt;
+    const ph = this.phase;
+    if (ph !== prev) {
+      if (ph === 'warn') { this.n++; if (!this.props.dir) this.gdir = this.n % 2 ? 1 : -1; audio.sfx('w3e_wind', { vol: 0.5 * this.k }); }
+      if (ph === 'gust') audio.sfx('en_wind', { vol: 0.7 * this.k });
+    }
+    if (ph === 'gust' && inside && p.state !== 'dead' && !p.inWater) p.addForce(this.gdir * (this.props.force ?? 760), 0);
+    if ((this.bolt -= dt) <= 0) {
+      this.bolt = rnd(3.5, 7); this.flashT = 0.25;
+      if (inside) { L.flash('#e8f4ff', 0.12); audio.sfx('boom', { vol: 0.35, pitch: 0.55 }); L.shake(0.12); }
+    }
+    if (this.flashT > 0) this.flashT -= dt;
+  }
+  draw(ctx) {
+    if (this.k <= 0.01) return;
+    const cam = this.level.camera, W = cam.viewW || 480, H = cam.viewH || 260, t = this.t;
+    const ph = this.phase, gust = ph === 'gust', warn = ph === 'warn';
+    const slant = (gust ? 0.9 : 0.25) * this.gdir;
+    ctx.globalAlpha = 0.18 * this.k; ctx.fillStyle = '#0a1830'; ctx.fillRect(cam.x, cam.y, W, H);
+    ctx.fillStyle = '#c8e8ff';
+    for (const [u, v, s] of this.drops) {
+      const x = cam.x + ((u * W + t * 60 * slant * s * 3) % W + W) % W, y = cam.y + ((v * H + t * 320 * s) % H);
+      ctx.globalAlpha = 0.45 * this.k;
+      for (let k = 0; k < 6; k++) ctx.fillRect(Rn(x + slant * k), Rn(y + k), 1, 1);
+    }
+    if (warn || gust) {    // riscos de vento mostram a direção
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 14; i++) {
+        const yy = cam.y + ((i * 37) % H), len = gust ? 26 : 12;
+        const xx = cam.x + (((i * 71 + t * (gust ? 520 : 200) * this.gdir) % W) + W) % W;
+        ctx.globalAlpha = (gust ? 0.55 : 0.3 + 0.2 * Math.sin(t * 20)) * this.k;
+        ctx.fillRect(Rn(xx), Rn(yy), len, 1);
+      }
+      if (warn) {   // seta piscando no topo
+        ctx.globalAlpha = (Math.floor(t * 6) % 2 ? 0.9 : 0.4) * this.k;
+        const ax = cam.x + W / 2, ay = cam.y + 34;
+        for (let k = 0; k < 4; k++) { ctx.fillRect(Rn(ax - 10 * this.gdir + k * 5 * this.gdir), ay, 4, 2); }
+        ctx.fillRect(Rn(ax + 12 * this.gdir), ay - 2, 2, 6);
+      }
+    }
+    if (this.flashT > 0) {   // raio
+      ctx.globalAlpha = this.flashT * 3 * this.k; ctx.fillStyle = '#ffffff';
+      let bx = cam.x + W * 0.7, by = cam.y;
+      while (by < cam.y + H * 0.5) { const nx = bx + rnd(-8, 8), ny = by + rnd(6, 14); ctx.fillRect(Rn(Math.min(bx, nx)), Rn(by), Math.max(1, Rn(Math.abs(nx - bx))), Rn(ny - by)); bx = nx; by = ny; }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+class Angler extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.startX = (p.x ?? 0) * TILE; this.endX = (p.endX ?? 0) * TILE; this.speed = p.speed ?? 66;
+    this.st = 'wait'; this.front = 0; this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 58; this.chomp = 0; this.fy = 0; this.leave = 0;
+    this.w = 1; this.h = 1;
+  }
+  update(dt) {
+    this.tickTimers(dt);
+    const L = this.level, p = L.player, cam = L.camera;
+    if (!p) return;
+    if (this.st === 'wait') {
+      if (p.cx > this.startX && p.state !== 'dead') {
+        this.st = 'chase'; this.front = cam.x - 40; this.fy = p.cy;
+        audio.playMusic('boss_whale', { fade: 0.3 }); audio.sfx('whale_song', { pitch: 0.6 }); L.shake(0.4);
+        L.toast(this.props.text || 'Um Peixe-Pescador gigante! NADE!');
+      }
+      return;
+    }
+    if (this.st === 'leave') { this.leave += dt; this.front -= 160 * dt; if (this.leave > 2) this.remove(); return; }
+    if (p.cx >= this.endX) {
+      this.st = 'leave'; L.shake(0.5); audio.sfx('boom', { vol: 0.6, pitch: 0.6 });
+      audio.playMusic(L.data.music || 'w2_level', { fade: 1 }); L.toast('Ufa! Ele ficou entalado.');
+      return;
+    }
+    const dist = p.x - this.front;
+    let v = this.speed + Math.max(0, dist - 150) * 1.4;
+    if (p.state === 'dead') v = -40;
+    this.front += v * dt;
+    if (dist > 190) this.front = p.x - 190;
+    this.fy = approach(this.fy, p.cy, 50 * dt);
+    if (dist < 4 && p.state !== 'dead') {
+      p.hurt(1, { cx: this.front - 30, x: this.front - 30, y: p.y });
+      p.vx = 220; this.front -= 70; this.chomp = 0.4; audio.sfx('w4e_lunge', { vol: 0.7 });
+    }
+    if (this.chomp > 0) this.chomp -= dt;
+    this.x = this.front - 120; this.y = this.fy - 60; this.w = 124; this.h = 120;
+    this.light = { r: 46, color: '#bff8a0', i: 0.9, flicker: 0.2 };
+    if (Math.random() < dt * 12) L.particles.emit('bubble', this.front + rand(-20, 0), this.fy + rand(-40, 40), 1);
+  }
+  get cx() { return this.front + 26; }
+  get cy() { return this.fy - 52; }
+  draw(ctx) {
+    if (this.st === 'wait') return;
+    const f = Rn(this.front), y = Rn(this.fy), t = this.t;
+    const open = this.chomp > 0 ? 0.2 : 0.6 + 0.4 * Math.sin(t * 5);
+    const R = 56;
+    // corpo (círculo grande escuro) atrás da boca
+    ctx.fillStyle = '#0c1424';
+    for (let yy = -R; yy <= R; yy += 2) { const w = Math.sqrt(R * R - yy * yy); ctx.fillRect(f - 40 - Rn(w), y + yy, Rn(w) + 40, 2); }
+    ctx.fillStyle = '#18243a';
+    for (let yy = -R + 6; yy <= R - 10; yy += 2) { const w = Math.sqrt((R - 6) ** 2 - yy * yy); ctx.fillRect(f - 44 - Rn(w), y + yy, Rn(w) * 0.6, 2); }
+    // boca com dentes de agulha (costurados)
+    const mh = Rn(10 + 26 * open);
+    ctx.fillStyle = '#04060c'; ctx.fillRect(f - 26, y - mh, 30, mh * 2);
+    ctx.fillStyle = '#e8e4d0';
+    for (let i = 0; i < 6; i++) { ctx.fillRect(f - 24 + i * 5, y - mh, 2, 6); ctx.fillRect(f - 22 + i * 5, y + mh - 6, 2, 6); }
+    // olho e costura
+    ctx.fillStyle = '#f8f0c0'; ctx.fillRect(f - 34, y - 34, 8, 8); ctx.fillStyle = '#c03030'; ctx.fillRect(f - 31, y - 31, 3, 3);
+    ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 5; i++) ctx.fillRect(f - 70 + i * 6, y - 44 + (i & 1) * 2, 4, 1);
+    // antena com lanterna
+    ctx.fillStyle = '#2a3a52';
+    for (let k = 0; k < 30; k++) ctx.fillRect(Rn(f - 30 + k * 1.6), Rn(y - 50 - Math.sin(k / 30 * Math.PI) * 18 + Math.sin(t * 3) * k * 0.05), 2, 2);
+    const lx = f + 18, ly = y - 50 + Math.sin(t * 3) * 1.5;
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#bff8a0'; ctx.fillRect(lx - 7, ly - 7, 14, 14); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#efffd0'; ctx.fillRect(lx - 3, ly - 3, 6, 6);
+  }
+}
+registerEntity('w2_arena', Arena);
+registerEntity('w2_debris', Debris);
+registerEntity('w2_quake', Quake);
+registerEntity('w2_storm', Storm);
+registerEntity('w2_chase', Angler);
+
 // ============================================================ registro
 registerEntity('w2_current', Current);
 registerEntity('w2_air_bubble', AirVent);

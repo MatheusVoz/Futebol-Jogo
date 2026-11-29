@@ -108,5 +108,11 @@ registerDialogues({
   w2_sign_trench: placa('Fossa Escura. Respiradouros são raros: guarde fôlego e siga as águas-vivas brilhantes.'),
   w2_sign_whirl: placa('Redemoinho! Ele te puxa para o olho e te ARREMESSA. Use a seu favor.'),
   w2_sign_lurker: placa('Espreitadores vivem sob a superfície. Pule de plataforma em plataforma sem parar.'),
+  w2_sign_pier: placa('Píer podre! As tábuas desabam logo depois que você pisa. Não pare de correr!'),
+  w2_sign_arena: placa(`Gruta do Desafio: entre, a porta se fecha. Vença todos os inimigos e o ${G('tesouro')} é seu.`),
+  w2_sign_grapple: placa(`Ilhó lá no alto? Use a ${G('Costura')} segurando ↑: o GANCHO DE FIO te puxa até ele.`),
+  w2_sign_storm: placa('Tempestade no convés! Quando as setas piscarem, segure firme: a rajada vem logo depois.'),
+  w2_sign_quake: placa('As paredes do recife estão rachadas... se tremer, nade sem parar e olhe para o teto!'),
+  w2_sign_chase: placa('Silêncio... Algo enorme dorme no fundo da fossa. Uma luzinha verde balança no escuro.'),
   w2_sign_bonus: placa('Corrente Turbulenta: só para marujos corajosos. O fio antigo espera no fim.'),
 });

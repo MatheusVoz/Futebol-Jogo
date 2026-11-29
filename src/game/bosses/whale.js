@@ -46,6 +46,7 @@ import { R, registerEntity, registerLevel, registerCutscene, makeScene } from '.
 import { getStats } from '../stats.js';
 import { Enemy, EnemyProjectile } from '../enemies/base.js';
 import { spawnShockwave, spawnFloatingText, drawGlow } from '../art/vfx.js';
+import * as FX from './boss_fx.js';
 
 // ----------------------------------------------------------------- geometria
 const T = TILE;
@@ -228,7 +229,7 @@ class WhaleShard extends Entity {
     super(level, x, y, props);
     this.w = 8; this.h = 14; this.x = x - 4; this.y = ATOP - 6;
     this.warn = props.warn ?? 0.95; this.vy = 0; this.z = 45; this.alwaysUpdate = true;
-    this.enemy = false; this.contactDamage = 0.5;
+    this.enemy = false; this.contactDamage = 1;
     // onde vai bater: primeiro sólido/vazado abaixo do teto
     let fy = ATOP + 2;
     while (fy < AFLOOR + 4 && !level.map.solidAt(x, fy) && level.map.at(x, fy) !== TT.ONEWAY) fy += 2;
@@ -274,7 +275,7 @@ class WhaleWave extends Entity {
   constructor(level, x, y, props = {}) {
     super(level, x, y, props);
     this.w = 14; this.h = 14; this.x = x - 7; this.y = AFLOOR - 14;
-    this.vx = props.vx || 150; this.enemy = true; this.contactDamage = 0.5; this.z = 44; this.alwaysUpdate = true;
+    this.vx = props.vx || 150; this.enemy = true; this.contactDamage = 1; this.z = 44; this.alwaysUpdate = true;
   }
   update(dt) {
     this.t += dt; this.x += this.vx * dt;
@@ -356,7 +357,7 @@ const TOTAL_SPOTS = 8;
 const PATTERNS = {
   1: ['rings', 'charge', 'slam'],
   2: ['charge', 'song', 'rings', 'slam'],
-  3: ['charge2', 'song', 'slam', 'rings', 'charge', 'slam'],
+  3: ['charge2', 'song', 'slam', 'rings', 'slam3'],
 };
 // estados em que a luta está rolando (crochês atingíveis)
 const FIGHT = new Set(['idle', 'reposition', 'ringwind', 'ringpost', 'exit', 'lanewarn', 'charge', 'returnwarn', 'return',
@@ -374,7 +375,7 @@ class WhaleBoss extends Enemy {
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 30;
     this.w = HW * 2; this.h = HH * 2;
     this.place(ACX + 60, ACY);
-    this.patchHp = 2 * Math.max(1, getStats().power || 1);   // 2 socos por crochê (versão casual)
+    this.patchHp = 2.5 * Math.max(1, getStats().power || 1);   // 2–3 socos por crochê
     this.maxHp = this.hp = TOTAL_SPOTS * this.patchHp;
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0;
@@ -510,6 +511,8 @@ class WhaleBoss extends Enemy {
   defeat() {
     const L = this.level;
     this.hp = 0;
+    FX.finalHit(L, this.cx, this.cy, ['#ffffff', CYAN, '#c8fcff']);
+    FX.tint(L, null, 0); FX.debris(L, 40, ['#c8fcff', '#9fe8ff', '#ffffff'], 1.8);
     this.go('defeated');
     this.rot = 0; this.jx = 0;
     L.boss = null;
@@ -537,12 +540,18 @@ class WhaleBoss extends Enemy {
       this.exitSide = this.cx < ACX ? -1 : 1;
       this.go('exit');
     } else if (k === 'song') this.go('songprep');
-    else this.go('rise');
+    else {
+      if (k === 'slam3') {
+        this.slamChain = 3; this.wasChain = true;
+        FX.bark(this.level, 'Baleia', 'NINGUÉM SAI DO MEU VIDRO!', 2.2, CYAN); FX.zoomPunch(this.level, 1.12, 0.6);
+      }
+      this.go('rise');
+    }
   }
   mouth() { return this.world(60, 6); }
   fireRings() {
     const L = this.level, t = this.target(), m = this.mouth();
-    const n = this.phase >= 3 ? 3 : 2, spread = 0.55, sp = 64 * this.spd;
+    const n = this.phase >= 3 ? 4 : 3, spread = 0.45, sp = 74 * this.spd;
     // com o Tico de carona, ela atira para a frente (nunca nele, que está nas costas)
     const aim = !this.rider && t;
     const base = aim ? Math.atan2(t.cy - m.y, t.cx - m.x) : (this.facing > 0 ? 0 : Math.PI);
@@ -567,14 +576,21 @@ class WhaleBoss extends Enemy {
     L.shake(0.5); L.hitstop(0.06);
     L.particles.emit('bubble', this.cx, AFLOOR - 4, 14);
     L.particles.emit('dust', this.cx - HW, AFLOOR - 2, 6); L.particles.emit('dust', this.cx + HW, AFLOOR - 2, 6);
-    const v = [0, 120, 135, 150][this.phase];
+    const v = [0, 135, 150, 170][this.phase];
     for (const d of [-1, 1]) L.add(new WhaleWave(L, this.cx + d * (HW - 4), 0, { vx: d * v }));
     if (this.phase >= 2) {
-      const n = this.phase >= 3 ? 2 : 1;
+      const n = this.phase >= 3 ? 3 : 2;
       for (let i = 0; i < n; i++) this.spawnShard(rand(AX0 + 50, AX1 - 50), 1.0 + i * 0.3);
     }
+    FX.zoomPunch(L, 1.1, 0.3);
+    if (this.slamChain > 1) {                // DESESPERO: pancada tripla — sobe de novo já
+      this.slamChain--; this.go('rise'); this.fastRise = true;
+      return;
+    }
+    this.slamChain = 0; this.fastRise = false;
     this.go('tired');
-    this.tiredDur = [0, 4.2, 3.8, 3.4][this.phase];
+    this.tiredDur = [0, 3.8, 3.3, 2.9][this.phase] + (this.wasChain ? 0.8 : 0);
+    this.wasChain = false;
     if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 16, 'Cansada! Corte os crochês!', '#ffd23f'); }
   }
   /** Ela se sacode: quem estiver nas costas é arremessado para cima (sem dano). */
@@ -693,7 +709,7 @@ class WhaleBoss extends Enemy {
         const tx = clamp(t ? t.cx : ACX, RX0, RX1);
         if (t && Math.abs(t.cx - this.cx) > 30 && !this.rider) this.facing = t.cx < this.cx ? -1 : 1;
         this.rot = damp(this.rot, 0, 8, dt);
-        if (this.swimTo(tx, CY_MIN + 4, 150, dt) || st > 1.8) {
+        if (this.swimTo(tx, CY_MIN + 4, this.fastRise ? 240 : 150, dt) || st > (this.fastRise ? 1.1 : 1.8)) {
           audio.sfx('rumble', { vol: 0.6 }); audio.sfx('whale_song', { pitch: 0.6, vol: 0.7 });
           this.go('slamwind');
         }
@@ -736,7 +752,7 @@ class WhaleBoss extends Enemy {
         this.nextShard -= dt;
         if (this.nextShard <= 0 && st < dur - 0.8) {
           this.fired++;
-          this.nextShard = this.phase >= 3 ? 0.65 : 0.8;
+          this.nextShard = this.phase >= 3 ? 0.5 : 0.65;
           this.spawnShard(this.fired % 3 === 0 && p ? p.cx : rand(AX0 + 16, AX1 - 16));
         }
         if (st >= dur) this.go('idle');
@@ -764,6 +780,11 @@ class WhaleBoss extends Enemy {
     audio.sfx('boss_roar', { pitch: 0.6 }); audio.sfx('whale_song', { pitch: 0.7 });
     L.shake(0.4); L.flash(VIOLET, 0.2);
     spawnFloatingText(L, this.cx, this.y - 14, 'O Costureiro a remenda!', VIOLET);
+    this.slamChain = 0; this.fastRise = false;
+    const two = this.newPhase === 2;
+    FX.phaseShift(L, { flash: two ? '#bff6ff' : '#c070ff', tintColor: two ? '#06304a' : '#1a0630', tint: two ? 0.12 : 0.2,
+      debrisCols: ['#c8fcff', '#9fe8ff', '#ffffff', '#3d9ccc'], name: two ? 'Fase 2' : 'Fase Final', sub: two ? 'O canto dos cacos' : 'O vidro vai se partir!', col: two ? CYAN : '#e0b0ff' });
+    FX.bark(L, 'Baleia', two ? 'Pare... está doendo... NÃO ME SOLTE!' : 'Se eu quebrar... tudo se perde de vez!', 2.6, CYAN);
   }
   updateTransition(dt) {
     const L = this.level, st = this.st;
@@ -1117,7 +1138,7 @@ registerCutscene('boss2_intro', {
         { who: 'baleia', expr: 'sad', text: 'Os crochês doem... mas eles não me deixam soltar nada...' },
         { who: 'tico', expr: 'determined', text: 'Crochês escuros... coisa do Costureiro! Se eu cortar todos, talvez ela se acalme.' },
       ]);
-    } else yield 0.3;
+    } else yield* cs.title('A Baleia de Vidro', 'Guardiã do Oceano das Lágrimas', 1.4);
     yield* cs.panTo(p, 0.6);
   },
 });

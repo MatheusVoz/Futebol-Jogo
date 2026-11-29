@@ -114,19 +114,24 @@ Contratos entre sistemas (TODOS devem respeitar):
   um FIO até o ilhó parceiro mais próximo (≤ 10 tiles, preferindo `props.group` igual) criando uma **ponte/corda de fio**
   caminhável (`thread_bridge`) por `6 s × duration`. Ilhós com `props.signal` emitem `level.signal(signal,true)` enquanto costurados
   (false ao expirar, salvo `props.latch`). Sem ilhó por perto: o fio laça o inimigo `bindable` mais próximo à frente (≤ 6 tiles)
-  → `enemy.bind(3 × duration)`. Chefes expõem pontos de costura próprios (podem registrar entidades `anchor` com `props.boss`).
+  → puxa o inimigo até o Tico (com colisão), dano 1.5 × power e `enemy.bind(3 × duration)` (chefes/grandes/`heavy`/`noYank`
+  só ficam presos). Sem inimigo: **gancho** (`thread_grapple`) num ilhó, `grappleHook=true` ou teto/parede sólida ≤ 8 tiles —
+  puxa o Tico ou balança em pêndulo; pulo solta com impulso. Prioridade: ponte → inimigo → gancho (↑ = gancho antes). Chefes expõem pontos de costura próprios (podem registrar entidades `anchor` com `props.boss`).
 - **Descosturar a Realidade (unstitch)** — afeta entidades num raio de ~4 tiles que implementem `unstitch(player) → bool`:
   `seam_wall` (`S`, parede costurada: some por `props.time||6 s`, ou permanente com `props.permanent`), inimigos `armored`,
-  armadilhas/barreiras mágicas, objetos com `hidden=true` (revela). Efeito: fios se soltando, fragmentos sumindo.
+  armadilhas/barreiras mágicas, objetos com `hidden=true` (revela). Efeito: fios se soltando, fragmentos sumindo. Também solta uma
+  **rajada de tesouras** (raio 60 px) que descostura tudo no raio e causa 2 × power a todos os inimigos nele.
 - **Remendo Temporal (rewind)** — entidades com `rewindable=true` + `captureState()`/`restoreState(s)` têm histórico de ~4 s gravado
   pela habilidade; ao usar (raio ~6 tiles) elas voltam ~3 s no tempo (plataformas `crumble` `C`, pontes que caem, pedregulhos, portas).
-  Projéteis inimigos com `reflectable` no raio são **devolvidos** (`reflect()`). Custo alto + recarga (não desfaz tudo; não afeta
-  o jogador nem inimigos).
+  Projéteis inimigos com `reflectable` no raio são **devolvidos** (`reflect()`). Além disso, rebobina o **mundo** perto do Tico
+  ~5 s (buffer de snapshots a cada 0.1 s: Tico, inimigos comuns, projéteis, plataformas; opt-in `captureWorld()/restoreWorld(s)`,
+  opt-out `noWorldRewind`). Não volta vida, coletáveis nem inimigos mortos; fica fora de chefes, veículos e fases com rolagem.
 - **Retalho Fantasma (decoy)** — cria cópia translúcida (`level.decoy`, entidade `decoy`) por `8 s × duration`; inimigos miram nela
   (`Enemy.target()`), ela pesa em `pressure_plate` (`D`). Usar de novo com a cópia ativa = **trocar de lugar** com ela.
-- **Forma Desfiada (unravel)** — exige `player.unravelMeter >= 1` (enche batendo em inimigos/carretéis). 10 s: velocidade ×1.45,
-  dano ×2.5, `player.mods.phase` (atravessa `thread_barrier` `Y` e inimigos comuns), pulo no ar cria plataforma instantânea
-  (`mods.airPlatform`), ataque especial devastador ao apertar habilidade de novo. Visual: corpo desfiado com fios orbitando.
+- **Forma Desfiada (unravel)** — exige `player.unravelMeter >= 1` + 30 de energia; recarga de 8 s ao terminar. 3 s × duration
+  (orbe coletado na forma +1.5 s): velocidade ×0.8, dano ×1.5, `player.mods.phase` (atravessa `thread_barrier` `Y` e inimigos
+  comuns; projéteis, chefes, espinhos e buracos ainda machucam), até 2 plataformas no ar por pulo (`mods.airPlatform`),
+  "Tempestade de Fios" (raio 96, dano 4) ao apertar habilidade de novo. Visual: corpo desfiado com fios orbitando.
 
 ## Mapas das fases (ASCII) — `registerLevel({...})`
 ```

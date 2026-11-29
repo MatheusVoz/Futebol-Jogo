@@ -436,7 +436,7 @@ const TIPS = [
   '{#ffd23f}Descosturar a Realidade{/} corta todos os inimigos em volta e abre paredes costuradas.',
   'O {#ffd23f}Remendo Temporal{/} rebobina o mundo uns 5 segundos. Plataformas que caíram voltam!',
   'O {#ffd23f}Retalho Fantasma{/} distrai inimigos e pesa sobre placas de pressão.',
-  'Bata em inimigos para encher o medidor da {#ffd23f}Forma Desfiada{/}.',
+  'Bata em inimigos para encher o medidor da {#ffd23f}Forma Desfiada{/}: 3 s para atravessar barreiras de fios.',
   'Cada fase esconde {#ffd23f}3 estrelas costuradas{/}. Procure em cantos suspeitos!',
   'No ar, aperte para baixo e ataque para quicar em cima dos inimigos.',
   'Botões dourados compram itens na loja. Retalhos mágicos melhoram suas habilidades.',

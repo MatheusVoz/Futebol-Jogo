@@ -120,6 +120,10 @@ registerDialogues({
     ...placa('Este buraco é de verdade: espinhos lá embaixo! Costure e atravesse rápido.'),
     { who: 'tico', expr: 'determined', text: 'Fio dourado, não me deixa na mão. Quer dizer... na pata.' },
   ],
+  w1_sign_grapple: placa(
+    `Ilhó solto lá no alto? Segure ↑ e aperte HABILIDADE: o ${G('gancho de fio')} puxa você até ele.`,
+    'Embaixo de um teto, o gancho vira balanço: ← → dão embalo e PULAR solta com tudo!',
+  ),
   w1_sign_burrow: placa('Toca dos Botões. Dizem que o chão por aqui é oco... um golpe para baixo bem dado e quem sabe?'),
   w1_sign_gate: placa('Portão de raízes. Dizem que ele se abre quando alguém costura os ilhós da frente.'),
 

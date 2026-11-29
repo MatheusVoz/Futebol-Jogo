@@ -104,6 +104,8 @@ export function spikePit(m, x0, x1, top, floor) {
   return m;
 }
 /** Riacho: vala rasa cheia d'água (vão seguro e legível). depth = linhas de água. */
+/** Caverna aberta (fundo de árvore oca ':'), visível em corte: salas de desafio. */
+export function cave(m, x0, y0, x1, y1) { return m.fill(x0, y0, x1, y1, ':'); }
 export function creek(m, x0, x1, top, depth = 3) {
   m.clear(x0, top, x1, m.H - 1);
   m.ground(x0, x1, top + depth);
@@ -166,9 +168,15 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.put(115, 18, 'o'); m.put(116, 18, 'o'); m.put(119, 18, 'o'); m.put(120, 18, 'o');
   m.put(124, 18, 'c', { contents: 'buttons:5' });
   m.sign(126, 18, 'w1_sign_downstrike');
-  hideRoom(m, 126, 20, 134, 21);                              // câmara escondida (sob o chão)
+  // toca-desafio sob o chão (vista em corte): piso quebrável → saltinhos sobre sarças → baú
+  cave(m, 126, 20, 142, 22);
   m.put(128, 19, 'B'); m.put(129, 19, 'B');                   // piso quebrável
-  m.put(127, 21, 'e'); m.line(128, 130, 21); m.put(132, 21, 'X'); m.put(133, 21, 'r');
+  m.fill(128, 22, 129, 22, '%');                              // bloco-degrau sob o buraco (saída)
+  m.put(127, 22, 'e'); m.line(130, 131, 22);
+  m.fill(132, 22, 133, 22, '^'); m.line(132, 133, 20);
+  m.put(135, 22, 'r');
+  m.fill(137, 22, 138, 22, '^'); m.line(137, 138, 20);
+  m.put(140, 22, 'X'); m.put(141, 22, 'c', { contents: 'buttons:8' });
   // --- E: dash ----------------------------------------------------------------
   m.put(140, 18, 'K');
   m.sign(143, 18, 'w1_sign_dash');
@@ -193,7 +201,7 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.put(188, 18, 'B'); m.put(188, 17, 'B', { contents: 'buttons:3' });
   m.put(199, 10, 'g');
   m.put(192, 18, 'a');
-  m.plat(195, 197, 16); m.line(195, 197, 15);
+  m.plat(195, 197, 16); m.line(195, 195, 15); m.put(196, 15, 'a'); // besouro na tábua: soco p/ cima
   m.put(201, 18, 'a');
   m.fill(207, 18, 219, 18, '%'); m.fill(210, 17, 219, 17, '%'); m.fill(213, 16, 219, 16, '%');
   m.put(208, 17, 'o'); m.put(211, 16, 'o'); m.put(214, 15, 'o');
@@ -236,17 +244,25 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.ground(59, 103, 17);
   // --- B2: primeiros inimigos + toca dos botões (segredo 1: piso oco) ----------
   m.sign(62, 16, 'w1_sign_enemies');
+  // Toca dos Botões (desafio opcional, vista em corte): piso quebrável → sarças → baú
+  cave(m, 60, 18, 78, 22);
   m.put(66, 17, 'B'); m.put(67, 17, 'B');                     // piso quebrável (golpe p/ baixo)
-  hideRoom(m, 63, 18, 71, 19);
-  m.put(64, 19, 'X'); m.line(65, 69, 19); m.put(70, 19, 'r');
+  m.plat(65, 68, 20);                                         // degrau de saída
+  m.put(62, 22, 'a'); m.line(61, 64, 21, 'o', 3);
+  m.fill(70, 22, 74, 22, '^'); m.plat(71, 73, 20); m.line(71, 73, 19);
+  m.put(76, 22, 'X'); m.put(77, 22, 'c', { contents: 'patch' });
   m.put(72, 16, 'a');
-  m.plat(73, 76, 14); m.line(73, 76, 13);
+  m.plat(73, 76, 15); m.line(73, 76, 14);
+  // casa na árvore (atalho opcional do GANCHO: ilhó solto pregado no tronco)
+  m.sign(77, 16, 'w1_sign_grapple');
+  m.plat(78, 83, 10); m.put(80, 9, '@', { group: 'gancho2' });
+  m.put(79, 9, 'o'); m.put(82, 9, 'c', { contents: 'buttons:15' }); m.put(83, 9, 'o');
   m.put(79, 16, 'K');
   m.sign(82, 16, 'w1_sign_lasso');
   m.put(87, 16, 'b');
   m.plat(89, 92, 14); m.line(89, 92, 13);
   m.put(95, 16, 'a');
-  m.put(88, 9, 'g');
+  m.put(96, 9, 'g');
   m.put(99, 16, 'h');
   // --- C: abismo de verdade (fosso de sarças) ---------------------------------
   spikePit(m, 104, 111, 17, 23);
@@ -276,7 +292,7 @@ export function creek(m, x0, x1, top, depth = 3) {
   // --- E: inimigos, riacho, penhasco com sala secreta (★3) e saída -------------
   m.put(175, 16, 'a');
   m.plat(180, 184, 14); m.put(182, 13, 'b');
-  m.line(186, 189, 15);
+  m.line(186, 189, 14); m.put(188, 16, 'd');
   m.put(192, 16, 'a');
   creek(m, 196, 198, 17, 3); m.arc(196, 15, 3, 1);
   m.put(200, 16, 'K');
@@ -295,7 +311,7 @@ export function creek(m, x0, x1, top, depth = 3) {
     id: 'w1_2', world: 1, index: 2, name: 'Altar da Primeira Costura', subtitle: 'Mundo 1-2',
     music: 'w1_level', tileset: 'w1', background: 'w1', timeOfDay: 'day', parTime: 190,
     darkness: 0, ambient: 'w1_fireflies', oxygen: false,
-    decor: [{ t: 'tree', x: 163, base: 17, top: 8 }],
+    decor: [{ t: 'tree', x: 163, base: 17, top: 8 }, { t: 'tree', x: 80.5, base: 17, top: 6 }],
     map: m.build(), props: m.props, objects: m.objects,
   });
 }

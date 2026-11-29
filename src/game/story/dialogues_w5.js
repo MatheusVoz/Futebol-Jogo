@@ -62,7 +62,7 @@ registerDialogues({
   w5_sign_heart: placa('O Coração da Dimensão. Aqui o tecido do mundo é fino como papel de seda.'),
   w5_sign_unravel: placa(
     `Carretéis de luz enchem o fio. Fio cheio: ative a ${G('Forma Desfiada')} e atravesse a barreira de fios!`),
-  w5_sign_airplat: placa('Desfiado, cada pulo no ar tece um degrau dourado. Três por voo. Lá em cima brilha algo...'),
+  w5_sign_airplat: placa('Desfiado, cada pulo no ar tece um degrau dourado. Dois por voo, e a forma dura pouco: seja rápido! Lá em cima brilha algo...'),
   w5_sign_rift: placa(`Cristal da fenda: bata nele e o mundo troca de cor. ${V('Vermelho')} ou {#6ab8ff}azul{/}, nunca os dois.`),
   w5_sign_rail: placa('Tirolesa de fio dourado! Pule nela, deslize e solte com um pulo no final.'),
   w5_sign_decoy: placa('O portão pede alguém na placa. Alguém... ou uma cópia de alguém.'),

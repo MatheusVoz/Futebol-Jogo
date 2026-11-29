@@ -1,13 +1,18 @@
 // =============================================================================
 // abilities/unravel.js — FORMA DESFIADA
 //
-// Habilidade 'unravel' (sem custo de energia): exige player.unravelMeter >= 1
-// (enche batendo em inimigos, +0.5 por 'unravel_orb', +0.05 por energia coletada).
-// Ativação: congelamento dramático (hitstop 0.5), clarão, explosão de fios.
-// Dura enquanto o medidor esvazia: 10 s × getStats().duration (orbes no meio estendem).
-//   player.mods = { speed 1.45, damage 2.5, phase true, trail true, trailColor ouro,
-//                   airPlatform: pulo no ar cria 'unravel_platform' (máx. 3 por voo) }
-// Apertar de novo durante a forma = TEMPESTADE DE FIOS: golpe radial (120 px, 6 de dano,
+// Habilidade 'unravel': exige player.unravelMeter >= 1 (enche batendo em inimigos,
+// +0.5 por 'unravel_orb', +0.05 por energia coletada) E custa 30 de energia.
+// Ativação: congelamento dramático (hitstop 0.35), clarão, explosão de fios.
+// FORMA CURTA e PESADA (rebalanceada — antes era um "modo invencível" de 10 s que
+// atropelava as fases):
+//   - dura 3 s × getStats().duration (orbe pego durante a forma: +1.5 s; golpes NÃO estendem);
+//   - Tico fica MAIS LENTO (velocidade ×0.8) e bate mais forte (dano ×1.5);
+//   - atravessa barreiras de fios ('Y') e inimigos comuns (mods.phase), mas NÃO é invencível:
+//     projéteis inimigos, chefes, espinhos, esmagadores e abismos continuam ferindo;
+//   - pulo no ar cria até 2 plataformas de fio por voo (mods.airPlatform) — a ★1 do w5_1 precisa;
+//   - ao terminar: recarga de 8 s.
+// Apertar de novo durante a forma = TEMPESTADE DE FIOS: golpe radial (96 px, 4 de dano,
 // chefes inclusive) que encerra a forma.
 // Entidades deste módulo:
 //   thread_barrier  'Y'  parede de fios esticados: sólida, exceto com player.mods.phase
@@ -26,13 +31,18 @@ import { save } from '../../engine/save.js';
 import { R, registerAbility, registerEntity, registerLevel } from '../registry.js';
 import { getStats } from '../stats.js';
 import { buildTestMap } from './stitch.js';
+import { EnemyProjectile } from '../enemies/base.js';
 import * as VFX from '../art/vfx.js';
 
 // ----------------------------------------------------------------- ajustes
-const DURATION = 10, BLAST_R = 120, BLAST_DMG = 6, ORB_GAIN = 0.5, ENERGY_GAIN = 0.05;
+const DURATION = 3, BLAST_R = 96, BLAST_DMG = 4, ORB_GAIN = 0.5, ENERGY_GAIN = 0.05;
+const ENERGY_COST = 30;           // energia gasta ao ativar (além da carga cheia)
+const END_COOLDOWN = 8;           // recarga depois que a forma acaba (s)
+const ORB_EXTEND = 1.5;           // orbe pego durante a forma: +s
+const PLATS_PER_FLIGHT = 2;       // plataformas de fio por voo (antes 3, com 10 s de forma)
 const PLAT_LIFE = 1.6, PLAT_JUMP = 340;
 const GOLD = '#ffd23f', GOLD_L = '#fff3a0', GOLD_D = '#e0a020', TEAL = '#7fe6df';
-const MODS_ON = { speed: 1.45, damage: 2.5, phase: true, trail: true, trailColor: GOLD };
+const MODS_ON = { speed: 0.8, damage: 1.5, phase: true, trail: true, trailColor: GOLD };
 const MODS_OFF = { speed: 1, damage: 1, phase: false, trail: false, trailColor: undefined, airPlatform: null };
 const Rn = Math.round;
 const dur = () => getStats().duration || 1;
@@ -85,6 +95,8 @@ registerEntity('unravel_platform', UnravelPlatform);
 
 function airPlatform(p) {
   const L = p.level;
+  if (!p._unr || p._unr.plat >= PLATS_PER_FLIGHT) return;   // limite por voo
+  p._unr.plat++;
   L.add(new UnravelPlatform(L, Rn(p.cx - 14), Rn(p.bottom) + 1));
   L.particles.emit('unravel_fiber', p.cx, p.bottom, 6, { angle: [20, 160] });
   p.doJump(PLAT_JUMP, true);
@@ -174,11 +186,12 @@ class UnravelOrb extends Entity {
   }
   get bob() { return Rn(Math.sin(this.t * 3) * 2); }
   pick(p) {
-    p.unravelMeter = Math.min(1, (p.unravelMeter || 0) + ORB_GAIN);
+    if (p._unr) { p._unr.left = Math.min(p._unr.total, p._unr.left + ORB_EXTEND); p._unr.total = Math.max(p._unr.total, p._unr.left); }
+    else p.unravelMeter = Math.min(1, (p.unravelMeter || 0) + ORB_GAIN);
     audio.sfx('star', { pitch: 1.5, vol: 0.5 });
     this.level.particles.emit('thread', this.cx, this.cy, 10);
     this.level.particles.emit('sparkle', this.cx, this.cy, 8);
-    VFX.spawnFloatingText(this.level, this.cx, this.y - 4, p.unravelMeter >= 1 ? 'Carga cheia!' : '+Carga', GOLD);
+    VFX.spawnFloatingText(this.level, this.cx, this.y - 4, p._unr ? '+Tempo' : p.unravelMeter >= 1 ? 'Carga cheia!' : '+Carga', GOLD);
     if (this.props.once) { this.remove(); return; }
     this.hideT = this.props.respawn ?? 10;
     this.light = null;
@@ -226,13 +239,14 @@ registerEntity('unravel_blast_fx', BlastFx);
 // HABILIDADE
 // ============================================================================
 function activate(p, level) {
-  p._unr = { t: 0 };
+  const total = DURATION * dur();
+  p._unr = { t: 0, left: total, total, plat: 0 };
   p.unravelMeter = 1;
   Object.assign(p.mods, MODS_ON, { airPlatform });
   p.castT = 0.4;
-  p.invuln = Math.max(p.invuln, 0.6);
+  p.invuln = Math.max(p.invuln, 0.5);
   p.setCooldown('unravel', 0.35);
-  level.hitstop(0.5);
+  level.hitstop(0.35);
   level.flash('#fff3c0', 0.4);
   level.shake(0.45);
   level.particles.emit('unravel_fiber', p.cx, p.cy, 28, { speed: [60, 160] });
@@ -246,7 +260,7 @@ function finish(p, level) {
   p._unr = null;
   p.unravelMeter = 0;
   Object.assign(p.mods, MODS_OFF);
-  p.setCooldown('unravel', 1);
+  p.setCooldown('unravel', END_COOLDOWN);
   audio.sfx('unravel_end');
   if (level) {
     level.particles.emit('unravel_fiber', p.cx, p.cy, 14, { gravity: 120 });
@@ -306,8 +320,8 @@ function orbit(ctx, p, front) {
 }
 
 registerAbility('unravel', {
-  name: 'Forma Desfiada', icon: 'icon_ab_unravel', cost: 0, cooldown: 1, color: GOLD,
-  desc: 'Com a carga cheia, Tico se desfia: mais rápido e forte, atravessa barreiras de fios e cria plataformas no ar. Aperte de novo para a Tempestade de Fios.',
+  name: 'Forma Desfiada', icon: 'icon_ab_unravel', cost: ENERGY_COST, cooldown: END_COOLDOWN, color: GOLD,
+  desc: 'Com a carga cheia (+30 de energia), Tico se desfia por 3 s: fica mais lento e forte, atravessa barreiras de fios e inimigos comuns e cria até 2 plataformas no ar. Tiros, chefes e espinhos ainda ferem. Aperte de novo: Tempestade de Fios. Recarga de 8 s.',
   onPress(p, level) {
     if (p._unr) { blast(p, level); return; }
     if ((p.unravelMeter || 0) < 1) {
@@ -316,6 +330,7 @@ registerAbility('unravel', {
       p.setCooldown('unravel', 0.6);
       return;
     }
+    if (!p.spendEnergy(ENERGY_COST)) { level.toast('A Forma Desfiada precisa de 30 de energia!', 'icon_ab_unravel'); p.setCooldown('unravel', 0.6); return; }
     activate(p, level);
   },
   update(p, dt) {
@@ -325,10 +340,22 @@ registerAbility('unravel', {
       }
       return;
     }
-    p._unr.t += dt;
-    p.unravelMeter = Math.max(0, p.unravelMeter - dt / (DURATION * dur()));
-    if (Math.random() < dt * 10) p.level.particles.emit('unravel_fiber', p.cx, p.cy, 1, { speed: [10, 30] });
-    if (p.unravelMeter <= 0 || p.state === 'dead') finish(p, p.level);
+    const u = p._unr, L = p.level;
+    u.t += dt;
+    u.left -= dt;
+    p.unravelMeter = Math.max(0, u.left / u.total);   // golpes não estendem a forma
+    if (p.grounded) u.plat = 0;
+    if (Math.random() < dt * 10) L.particles.emit('unravel_fiber', p.cx, p.cy, 1, { speed: [10, 30] });
+    // não é invencível: a fase (mods.phase) ignora inimigos comuns, mas projéteis inimigos ainda ferem
+    if (p.state !== 'dead' && !(p.invuln > 0)) {
+      for (const e of L.entities) {
+        if (e.dead || !(e instanceof EnemyProjectile) || !e.enemy || e.reflected || !rectsOverlap(p, e)) continue;
+        p.hurt(e.contactDamage ?? 1, e);
+        e.onTouchPlayer?.(p);
+        break;
+      }
+    }
+    if (u.left <= 0 || p.state === 'dead') finish(p, L);
   },
   drawBehind(ctx, p) {
     if (!p._unr) return;

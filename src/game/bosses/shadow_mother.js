@@ -28,6 +28,7 @@ import { game } from '../../engine/game.js';
 import { R, registerEntity, registerLevel, registerCutscene, makeScene } from '../registry.js';
 import { getStats } from '../stats.js';
 import { EnemyProjectile } from '../enemies/base.js';
+import * as FX from './boss_fx.js';
 
 const T = TILE;
 const Rn = Math.round;
@@ -63,7 +64,7 @@ class ShadowHand extends Entity {
   constructor(level, x, floorY) {
     super(level, x - 7, floorY - 4, {});
     this.w = 14; this.h = 4; this.floorY = floorY; this.state = 'crack'; this.st = 0; this.reach = 0;
-    this.z = 45; this.alwaysUpdate = true; this.enemy = false; this.contactDamage = 0.5;   // meio coração
+    this.z = 45; this.alwaysUpdate = true; this.enemy = false; this.contactDamage = 1;
     audio.sfx('sm_crack', { vol: 0.7 });
   }
   setReach(k) { this.reach = k; this.h = Math.max(4, Rn(50 * k)); this.y = this.floorY - this.h; this.enemy = k > 0.25; }
@@ -72,7 +73,7 @@ class ShadowHand extends Entity {
     const L = this.level;
     if (this.state === 'crack') {
       if (Math.random() < dt * 20) L.particles.emit('dust', this.cx + rand(-6, 6), this.floorY - 1, 1);
-      if (this.st > 0.9) {
+      if (this.st > 0.8) {
         this.state = 'grab'; this.st = 0; audio.sfx('sm_grab'); L.particles.emit('shadow', this.cx, this.floorY - 4, 8);
       }
     } else if (this.state === 'grab') {
@@ -86,7 +87,7 @@ class ShadowHand extends Entity {
   draw(ctx) {
     const x = Rn(this.cx), fy = Rn(this.floorY);
     if (this.state === 'crack') { // rachadura brilhando + olhinhos
-      const k = Math.min(1, this.st / 0.9), w = Rn(6 + 10 * k);
+      const k = Math.min(1, this.st / 0.8), w = Rn(6 + 10 * k);
       ctx.fillStyle = OUT; ctx.fillRect(x - w, fy - 1, w * 2, 2);
       ctx.fillStyle = Math.floor(this.st * 16) % 2 ? '#ff7a3a' : '#c84a2a';
       for (let i = -w; i < w; i += 3) ctx.fillRect(x + i, fy - 1 - ((i * 7) & 1), 2, 1);
@@ -113,7 +114,7 @@ class ShadowWave extends Entity {
     const x = x0 ?? (dir > 0 ? AX0 + 2 : AX1 - 18);
     super(level, x, AFLOOR - 14, {});
     this.w = 16; this.h = 14; this.dir = dir; this.st = 0; this.z = 44; this.alwaysUpdate = true;
-    this.enemy = false; this.contactDamage = 0.5;
+    this.enemy = false; this.contactDamage = 1;
   }
   update(dt) {
     this.t += dt; this.st += dt;
@@ -171,9 +172,9 @@ const SIDE_EYES = [[-90, -18, 5], [-62, -34, 4], [-40, 10, 3], [58, -30, 4], [88
 
 // Sequências de ataque por fase (cada uma termina com ela CANSADA = janela de soco)
 const SM_SEQ = {
-  1: ['hand', 'hand', 'hand'],
-  2: ['wave', 'hand2', 'hand', 'wave'],
-  3: ['barrage', 'hand2', 'wave', 'barrage'],
+  1: ['hand', 'hand2', 'hand', 'hand2'],
+  2: ['wave', 'hand2', 'wave', 'hand2', 'hand'],
+  3: ['ripple', 'barrage', 'hand2', 'wave', 'ripple'],
 };
 const DROOP_Y = AFLOOR - 22;                 // olho cansado: na altura do soco
 class ShadowMother extends Entity {
@@ -181,7 +182,7 @@ class ShadowMother extends Entity {
     super(level, x, y, props);
     this.w = EYE.w; this.h = EYE.h; this.x = ACX - EYE.w / 2; this.y = EYE.cy - EYE.h / 2;
     this.boss = true; this.bossName = 'A Mãe das Sombras';
-    this.hp = this.maxHp = 16;
+    this.hp = this.maxHp = 21;
     this.hittable = true; this.enemy = false; this.stompable = false; this.bindable = false;
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 5;
     this.fighting = false; this.state = 'dormant'; this.st = 0; this.phase = 1;
@@ -190,7 +191,7 @@ class ShadowMother extends Entity {
   }
   go(s) { this.state = s; this.st = 0; this.fired = 0; }
   get vulnerable() { return this.fighting && (this.state === 'tired' || (this.state === 'droop' && this.st > 0.7)); }
-  get tiredDur() { return [0, 3.8, 3.4, 3.0][this.phase]; }
+  get tiredDur() { return [0, 3.2, 2.8, 2.4][this.phase]; }
   beginFight() {
     const L = this.level;
     this.fighting = true; this.alpha = 1; L.boss = this; this.go('idle');
@@ -213,8 +214,8 @@ class ShadowMother extends Entity {
     audio.sfx('boss_hit', { pitch: 0.6, randomPitch: 0.08 }); L.hitstop(0.05); L.shake(0.12);
     L.particles.emit('shadow', this.cx, this.cy, 8);
     if (this.hp <= 0) { this.defeat(); return true; }
-    if (this.phase === 1 && this.hp <= 11) this.toPhase(2);
-    else if (this.phase === 2 && this.hp <= 5) this.toPhase(3);
+    if (this.phase === 1 && this.hp <= 14) this.toPhase(2);
+    else if (this.phase === 2 && this.hp <= 7) this.toPhase(3);
     return true;
   }
   clearHazards() {
@@ -226,10 +227,16 @@ class ShadowMother extends Entity {
     audio.sfx('boss_roar', { pitch: 0.5 }); audio.sfx('sm_moan'); L.shake(0.4); L.flash(VIOLET, 0.2);
     this.clearHazards();
     L.spawn('heart', ACX - 8, AFLOOR - 24);
+    FX.phaseShift(L, { flash: VIOLET, tintColor: n === 2 ? '#1a0630' : '#2a0418', tint: n === 2 ? 0.14 : 0.22,
+      debrisCols: ['#2a1c48', '#4a2a88', '#9a6aff', '#05030a'], name: n === 2 ? 'Fase 2' : 'Pesadelo Final', sub: n === 2 ? 'As sombras se agitam' : 'O medo debaixo de tudo', col: '#c8a8ff' });
+    FX.bark(L, 'Mãe das Sombras', n === 2 ? 'Você deveria estar com MEDO!' : 'Eu sou TODO o escuro deste quarto!', 2.6, VIOLET);
+    if (n === 3) this.darkT = 0.5;
     L.toast(n === 2 ? 'Ela ficou furiosa! Cuidado com as ondas rasteiras.' : 'Os olhos dela vão atirar! Ela está quase cedendo...', 'icon_memory');
   }
   defeat() {
     const L = this.level;
+    FX.finalHit(L, this.cx, this.cy, ['#ffffff', GOLD, VIOLET]);
+    FX.tint(L, null, 0); FX.debris(L, 30, ['#2a1c48', '#9a6aff', GOLD], 1.6);
     this.fighting = false; this.go('defeated'); this.hittable = false; L.boss = null;
     this.clearHazards();
     audio.sfx('boss_roar', { pitch: 0.4 }); L.shake(0.6); L.flash('#ffffff', 0.3);
@@ -297,9 +304,28 @@ class ShadowMother extends Entity {
         }
         if (st > 2.4) this.go('idle');
         break;
+      // DESESPERO (fase 3): fileira de mãos que varre o chão na direção do Tico
+      case 'ripple': {
+        if (!this.fired) {
+          this.fired = 1; const pc = L.player.cx;
+          this.rdir = pc > ACX ? 1 : -1;
+          this.rx = clamp(pc - this.rdir * 170, AX0 + 12, AX1 - 12); this.rn = 0; this.rt = 0;
+          FX.bark(L, 'Mãe das Sombras', 'Durma... para SEMPRE.', 2.0, VIOLET); FX.zoomPunch(L, 1.08, 0.5);
+          audio.sfx('sm_moan', { pitch: 1.4 });
+        }
+        this.rt -= dt;
+        if (this.rn < 8 && this.rt <= 0) {
+          this.rt = 0.2; this.rn++;
+          const x = clamp(this.rx, AX0 + 10, AX1 - 10);
+          L.add(new ShadowHand(L, x, groundBelow(L, x, AFLOOR - 20)));
+          this.rx += this.rdir * 44;
+        }
+        if (st > 3.2) this.go('idle');
+        break;
+      }
       case 'barrage':
         // olhos piscam 0,9 s (aviso) e então 3 rajadas lentas de 3 bolinhas
-        if (st > 0.9 && this.fired < 2 && st > 0.9 + this.fired * 1.2) {
+        if (st > 0.9 && this.fired < 3 && st > 0.9 + this.fired * 1.0) {
           this.fired++;
           // sai do olho lateral mais perto do Tico (sempre visível na tela)
           const p = L.player;
@@ -312,7 +338,7 @@ class ShadowMother extends Entity {
           }
           audio.sfx('sm_eye');
         }
-        if (st > 3.6) this.go('idle');
+        if (st > 4.0) this.go('idle');
         break;
       case 'droop': {   // o olho desce até o chão (0,9 s): aviso claro de janela
         const k = Math.min(1, st / 0.9);
@@ -352,7 +378,7 @@ class ShadowMother extends Entity {
     ctx.drawImage(B.canvas, Rn(ACX - B.w / 2), Rn(EYE.cy - 70 + bob));
     // olhos laterais (piscam brancos no aviso da rajada)
     const p = this.level.player;
-    const warn = this.state === 'barrage' && this.st < 0.9 + this.fired * 1.2 && Math.floor(this.st * 14) % 2;
+    const warn = this.state === 'barrage' && this.st < 0.9 + this.fired * 1.0 && Math.floor(this.st * 14) % 2;
     for (const [dx, dy, r] of SIDE_EYES) {
       if (!this.eyeOpen(dx)) continue;
       const ex = Rn(ACX + dx), ey = Rn(EYE.cy + dy + bob);
@@ -444,7 +470,7 @@ registerCutscene('boss4_intro', {
     cs.sfx('sm_moan'); cs.shake(0.3);
     for (let i = 0; i < 20; i++) { if (b) b.alpha = (i + 1) / 20; yield 0.05; }
     cs.flash('#9a6aff', 0.25); cs.sfx('boss_roar', { pitch: 0.45 });
-    yield* cs.title('A Mãe das Sombras', 'O Medo Debaixo de Tudo', 2.6);
+    yield* cs.title('A Mãe das Sombras', 'O Medo Debaixo de Tudo', first ? 2.6 : 1.4);
     if (first) {
       yield* cs.say([
         { who: 'mae_sombras', text: 'Shhh... volte para debaixo das cobertas, brinquedinho. Aqui embaixo, quem manda sou eu.', shake: true },

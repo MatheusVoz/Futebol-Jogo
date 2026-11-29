@@ -28,6 +28,7 @@
 //   2) inimigo à frente (≤ 6 tiles) → LAÇO-PUXÃO: o fio laça, arrasta o inimigo até o Tico,
 //      causa dano (1.5 × poder) e o deixa amarrado por 3 s × duração.
 //   3) senão → GANCHO DE FIO até o ilhó/teto mais próximo (↑ prioriza o gancho sobre o laço).
+//      Custa 25 e recarrega em 1.4 s (não dá para escalar a fase encadeando ganchos).
 //   Nada disponível → laço no vazio (sem custo). Máx. 2 pontes. Prévia: mira tracejada.
 // =============================================================================
 import { Entity } from '../../engine/entity.js';
@@ -57,6 +58,8 @@ const GRAPPLE = 8 * TILE;       // alcance do gancho de fio
 const GRAPPLE_MIN = 26;         // alvo perto demais não conta
 const PULL_SPEED = 430;         // velocidade máx. do puxão (px/s)
 const YANK_DMG = 1.5;           // dano do laço-puxão (× poder)
+const GRAPPLE_COST = 25;        // gancho custa mais e tem recarga maior: não dá p/ escalar
+const GRAPPLE_CD = 1.4;         //   a fase inteira encadeando ganchos
 const GOLD = '#ffd23f';
 const Rn = Math.round;
 
@@ -859,9 +862,9 @@ registerAbility('stitch', {
     };
     const hook = p.inWater || p.vehicle ? null : grappleTarget(level, p);
     const grapple = () => {
-      if (!p.spendEnergy(COST)) return;
+      if (!p.spendEnergy(GRAPPLE_COST)) return;
       castFx(p, level);
-      p.setCooldown('stitch', COOLDOWN + 0.1);
+      p.setCooldown('stitch', GRAPPLE_CD);
       audio.sfx('whip', { pitch: 1.2, vol: 0.6 });
       level.add(new ThreadGrapple(level, p.cx, p.cy, { player: p, target: hook }));
     };
@@ -892,12 +895,13 @@ registerAbility('stitch', {
     if (save.data.equippedAbility !== 'stitch' || !save.data.abilities?.stitch || p.state !== 'normal' || !level) return;
     const ready = p.cooldownOf('stitch') <= 0 && p.energy >= p.costOf(COST);
     let a = nearestAnchor(level, p);
+    const hookReady = p.energy >= p.costOf(GRAPPLE_COST);
     if (a && !bestPartner(level, a, p)) a = null;
     if (!a) {
       // sem ponte possível: mira do laço (inimigo) ou do gancho (ilhó/teto)
       if (!ready || level._grapple || p.inWater || p.vehicle || p.castT > 0) return;
       const tg = lassoTarget(level, p);
-      const hk = (!tg || input.down('up')) ? grappleTarget(level, p) : null;
+      const hk = hookReady && (!tg || input.down('up')) ? grappleTarget(level, p) : null;
       if (hk) drawReticle(ctx, hk.x, hk.y, 4, p.t, '#fff6a8', 0.55);
       else if (tg) drawReticle(ctx, tg.cx, tg.cy, Math.max(tg.w, tg.h) / 2 + 3, p.t, '#ffb03f', 0.7);
       return;

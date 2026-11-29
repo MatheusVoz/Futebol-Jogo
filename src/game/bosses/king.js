@@ -34,6 +34,7 @@ import { getStats } from '../stats.js';
 import font from '../../engine/font.js';
 import { Enemy, EnemyProjectile } from '../enemies/base.js';
 import { spawnShockwave, spawnFloatingText, drawGlow } from '../art/vfx.js';
+import * as FX from './boss_fx.js';
 
 // ----------------------------------------------------------------- geometria
 const T = TILE;
@@ -209,7 +210,7 @@ class KingGears extends Entity {
   constructor(level, x, y, props = {}) {
     super(level, x, y, props);
     this.x = AX0; this.w = AX1 - AX0; this.y = FLOOR + T + 6; this.h = 10;
-    this.enemy = true; this.contactDamage = 0.5; this.z = 4; this.alwaysUpdate = true; this.alwaysDraw = true;
+    this.enemy = true; this.contactDamage = 1; this.z = 4; this.alwaysUpdate = true; this.alwaysDraw = true;
   }
   update(dt) { this.t += dt; }
   onTouchPlayer(p) { p.vy = -330; }
@@ -267,13 +268,13 @@ registerEntity('king_pendulum', KingPendulum);
 // =============================================================================
 // O CHEFE
 // =============================================================================
-const FIGHT = new Set(['idle', 'walk', 'swingwind', 'swing', 'panting', 'throwwind', 'teach', 'stunned',
+const FIGHT = new Set(['idle', 'walk', 'swingwind', 'swing', 'panting', 'throwwind', 'teach', 'stunned', 'spinwind', 'spin',
   'freezewind', 'frozen', 'selfrewind']);
 const WEAK = { panting: 1, stunned: 1 };
 const PATTERNS = {
   1: ['swing', 'throw', 'swing', 'throw', 'walk'],
   2: ['freeze', 'swing', 'throw', 'swing'],
-  3: ['throw', 'freeze', 'swing', 'throw', 'swing', 'freeze'],
+  3: ['spin', 'throw', 'freeze', 'swing', 'spin', 'throw', 'swing'],
 };
 
 class KingBoss extends Enemy {
@@ -283,7 +284,7 @@ class KingBoss extends Enemy {
     this.bindable = false; this.flying = true; this.alwaysUpdate = true; this.alwaysDraw = true;
     this.z = 30; this.w = KW; this.h = KH;
     this.place(ACX + 120);
-    this.maxHp = this.hp = Math.max(14, Math.round(22 * (getStats().power || 1)));   // −31% (versão casual)
+    this.maxHp = this.hp = Math.max(18, Math.round(28 * (getStats().power || 1)));   // entre a versão difícil (32) e a fácil (22)
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0; this.pending = 0;
     this.facing = -1; this.alpha = 1; this.pendAng = 0.25; this.handA = 0;
@@ -294,8 +295,8 @@ class KingBoss extends Enemy {
   setActive(on) { this.hittable = on; this.contact = on; this.enemy = on; this.stompable = false; }
   get fighting() { return FIGHT.has(this.state); }
   get weak() { return WEAK[this.state] !== undefined; }
-  get spd() { return [1, 1, 1.05, 1.15][this.phase]; }
-  get tele() { return [1, 1, 0.95, 0.9][this.phase]; }
+  get spd() { return [1, 1, 1.1, 1.25][this.phase]; }
+  get tele() { return [1, 1, 0.92, 0.85][this.phase]; }
   place(cx, bottom = FLOOR - HOVER) { this.x = cx - this.w / 2; this.y = bottom - this.h; }
   go(s) {
     this.state = s; this.st = 0; this.fired = 0;
@@ -333,7 +334,7 @@ class KingBoss extends Enemy {
   }
   hurt(amount = 1, src = null, opts = {}) {
     if (!this.fighting || this.invuln > 0 || this.state === 'teach') return false;
-    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.35;
+    const mul = opts.raw ? 1 : this.weak ? WEAK[this.state] : 0.3;
     const floor = this.phase === 1 ? this.maxHp * (2 / 3) : this.phase === 2 ? this.maxHp / 3 : 0;
     this.hp = Math.max(floor, this.hp - amount * mul);
     this.flash = 0.1; this.invuln = 0.08;
@@ -368,6 +369,8 @@ class KingBoss extends Enemy {
   }
   defeat() {
     const L = this.level;
+    FX.finalHit(L, this.cx, this.cy, ['#ffffff', AMBER, GOLD[3]]);
+    FX.tint(L, null, 0); FX.debris(L, 40, [GOLD[1], GOLD[2], GOLD[3]], 1.8);
     this.hp = 0; this.pending = 0; this.loopOpen = false;
     this.unfreeze();
     this.go('defeated');
@@ -387,15 +390,16 @@ class KingBoss extends Enemy {
     if (k === 'swing') { this.go('walk'); this.after = 'swingwind'; }
     else if (k === 'throw') this.go('throwwind');
     else if (k === 'freeze') this.go('freezewind');
+    else if (k === 'spin') { this.go('spinwind'); FX.bark(this.level, 'Rei', 'A HORA FINAL! Ninguém escapa do ponteiro!', 2.2, AMBER); FX.zoomPunch(this.level, 1.1, 0.5); }
     else { this.go('walk'); this.after = null; }
   }
   throwHands() {
-    const L = this.level, t = this.target(), n = 2, sp = 85 * this.spd;
+    const L = this.level, t = this.target(), n = this.phase >= 3 ? 4 : 3, sp = 110 * this.spd;
     const ox = this.cx, oy = this.y + 22;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox + this.facing) - ox);
     for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.5;
-      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.35 }));
+      const a = base + (i - (n - 1) / 2) * 0.33;
+      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.2 }));
     }
     audio.sfx('whoosh'); audio.sfx('clock_tick');
   }
@@ -406,10 +410,10 @@ class KingBoss extends Enemy {
     if (p && p.state !== 'dead') { p.state = 'frozen'; p.vx = 0; }
     // 2 ponteiros cravados dos lados do Tico, na altura dele (disparam bem depois
     // do degelo, um de cada vez: dá para pular os dois)
-    if (p) [-1, 1].forEach((side, i) => {
-      const x = clamp(p.cx + side * 80, AX0 + 8, AX1 - 8), y = p.cy;
-      const sp = 105 * this.spd;
-      L.add(new KingHand(L, x, y, { vx: -side * sp, vy: 0, hold: 0.7 + i * 0.5 }));
+    if (p) [[-1, 0], [1, 0], [0, -1]].forEach(([sx, sy], i) => {
+      const x = clamp(p.cx + sx * 80, AX0 + 8, AX1 - 8), y = clamp(p.cy + sy * 80, ATOP + 8, FLOOR - 6);
+      const sp = 130 * this.spd, d = Math.hypot(p.cx - x, p.cy - y) || 1;
+      L.add(new KingHand(L, x, y, { vx: ((p.cx - x) / d) * sp, vy: ((p.cy - y) / d) * sp, hold: 0.55 + i * 0.35, damage: 1 }));
     });
   }
   unfreeze() {
@@ -467,7 +471,7 @@ class KingBoss extends Enemy {
       }
       case 'panting':
         this.pendAng = damp(this.pendAng, 0.3, 3, dt);
-        if (this.st >= [0, 2.3, 2.1, 1.9][this.phase]) this.go('idle');
+        if (this.st >= (this.longPant ? 2.2 : [0, 1.6, 1.4, 1.2][this.phase])) { this.longPant = false; this.go('idle'); }
         break;
       case 'throwwind':
         faceT();
@@ -475,6 +479,21 @@ class KingBoss extends Enemy {
         if (this.st >= 0.9 * this.tele) { this.throwHands(); this.idleDelay = 1.2; this.go('idle'); }
         break;
       case 'teach': break;
+      // ---- DESESPERO (fase 3): A HORA FINAL — o pêndulo dá 1,5 volta em torno dele
+      case 'spinwind':
+        this.pendAng = damp(this.pendAng, -2.5, 8, dt);
+        if (Math.floor(this.st * 10) !== Math.floor((this.st - dt) * 10)) audio.sfx('king_tick', { pitch: 1.2 + this.st });
+        if (this.st >= 1.0) { audio.sfx('whoosh', { pitch: 0.5 }); audio.sfx('clock_chime', { pitch: 0.7 }); this.go('spin'); }
+        break;
+      case 'spin': {
+        const dur = 1.1;
+        this.pendAng = -2.5 + (this.st / dur) * Math.PI * 3;
+        const b = this.bob(this.pendAng), p = L.player;
+        if (p && p.state !== 'dead' && Math.hypot(clamp(b.x, p.x, p.right) - b.x, clamp(b.y, p.y, p.bottom) - b.y) < 9) p.hurt(1, this);
+        if (Math.random() < 0.6) L.particles.emit('sparkle', b.x, b.y, 1);
+        if (this.st >= dur) { L.shake(0.3); this.longPant = true; this.go('panting'); spawnFloatingText(L, this.cx, this.y - 12, 'Tonto de girar!', '#ffd23f'); }
+        break;
+      }
       case 'freezewind':
         faceT();
         if (Math.floor(this.st * 10) !== Math.floor((this.st - dt) * 10)) audio.sfx('king_tick', { pitch: 1 + this.st });
@@ -502,6 +521,12 @@ class KingBoss extends Enemy {
         break;
       }
       case 'transition':
+        if (!this.fired) {
+          this.fired = 1;
+          const two = this.phase === 2;
+          FX.phaseShift(L, { flash: AMBER, tintColor: two ? '#3a2008' : '#3a0a2a', tint: two ? 0.12 : 0.2,
+            debrisCols: [GOLD[1], GOLD[2], GOLD[3], '#5a4a3a'], name: two ? 'Fase 2' : 'Hora Final', sub: two ? 'O tempo congela' : 'O tempo enlouqueceu!', col: AMBER });
+        }
         this.place(damp(this.cx, ACX, 3, dt));
         if (this.st >= 1.8) { this.idleDelay = 0.6; this.go('idle'); }
         break;
@@ -529,11 +554,11 @@ class KingBoss extends Enemy {
     if (this.phase >= 2 && this.fighting) {
       this.segT -= dt;
       if (this.segT <= 0) {
-        this.segT = this.phase >= 3 ? 3.8 : 4.6;
-        // só 1 segmento por vez, nunca o que está sob o Tico, com 1,2 s de aviso
+        this.segT = this.phase >= 3 ? 3.4 : 3.8;
+        // 1 segmento (2 na fase 3), nunca o que está sob o Tico, com 1 s de aviso piscando
         const segs = (L._kingSegs || []).filter((g) => g.solid && g.warnT <= 0);
         const p = L.player, pool = segs.filter((g) => !(p && p.right > g.x - 8 && p.x < g.x + g.w + 8));
-        if (pool.length) pool[Math.floor(Math.random() * pool.length)].vanish(1.2, 2.0);
+        for (let i = 0; i < (this.phase >= 3 ? 2 : 1) && pool.length; i++) pool.splice(Math.floor(Math.random() * pool.length), 1)[0].vanish(1.0, 2.2);
       }
     }
   }
@@ -593,6 +618,12 @@ class KingBoss extends Enemy {
       const blink = Math.floor(this.st * 12) % 2 === 0;
       ctx.fillStyle = blink ? 'rgba(255,170,120,0.8)' : 'rgba(255,170,120,0.4)';
       for (let a = -2.4; a <= 2.3; a += 0.12) { const b = this.bob(a); if (a > -0.6) ctx.fillRect(Rn(b.x), Rn(b.y), 2, 1); }
+    }
+    if (s === 'spinwind') {   // aviso: elipse pontilhada (o alcance da volta inteira)
+      const pv = this.pivot(), blink = Math.floor(this.st * 12) % 2 === 0;
+      ctx.fillStyle = blink ? 'rgba(255,120,90,0.9)' : 'rgba(255,170,120,0.45)';
+      for (let a = 0; a < Math.PI * 2; a += 0.1) ctx.fillRect(Rn(pv.x + Math.sin(a) * 60), Rn(pv.y + Math.cos(a) * 28), 2, 1);
+      drawGlow(ctx, Rn(pv.x), Rn(pv.y), 20 + Rn(this.st * 20), '#ff8a5a', 0.3);
     }
     if (s === 'freezewind') {
       const k = this.st / (1.0 * this.tele);
@@ -708,7 +739,7 @@ registerCutscene('boss3_intro', {
         { who: 'rei', expr: 'neutral', text: 'Se o tempo não anda, ninguém cresce. E se ninguém cresce... ninguém esquece os brinquedos.' },
         { who: 'tico', expr: 'determined', text: 'Mas ficar parado pra sempre também é se perder. Vou fazer esse relógio andar!' },
       ]);
-    } else yield 0.3;
+    } else yield* cs.title('O Rei do Segundo Perdido', 'Guardião da Cidade dos Relógios', 1.4);
     yield* cs.panTo(p, 0.6);
   },
 });

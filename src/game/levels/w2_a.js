@@ -60,6 +60,9 @@ export function marujo(m, x, y) {
   m.line(43, 46, 16, 'o', 3);
   m.clear(43, 10, 46, 13); m.plat(43, 46, 13);                 // nicho no teto do túnel
   m.put(45, 12, '*');                                           // ★1 escondida no nicho
+  // nicho alto na face direita do penhasco: só com o GANCHO DE FIO (Costura segurando ↑)
+  m.clear(45, 5, 47, 7); m.put(46, 5, '@'); m.put(46, 7, 'c', { contents: 'buttons:10' }); m.put(45, 7, 'h');
+  m.sign(50, 17, 'w2_sign_grapple');
   m.sign(49, 17, 'w2_sign_armor');
   m.put(53, 17, 'd');                                           // polvo blindado
   m.put(57, 17, 'K');
@@ -85,6 +88,7 @@ export function marujo(m, x, y) {
   m.line(91, 93, 24);
   m.put(98, 26, 'X'); m.line(99, 102, 23); m.put(104, 26, 'r'); m.put(105, 22, 'e');
   m.put(89, 21, 'b');                                           // água-viva antes do recife
+
   // --- D: píer, barquinho e o mastro do ★2 -------------------------------------
   for (const x of [111, 116, 121]) m.fill(x, 17, x, 27, '%');
   m.plat(110, 122, 16); m.line(112, 120, 15, 'o', 2);
@@ -96,8 +100,8 @@ export function marujo(m, x, y) {
   m.plat(134, 137, 11); m.put(136, 10, '*');                   // ★2 nos destroços suspensos
   m.put(135, 10, 'o');
   for (const x of [143, 148, 153]) m.fill(x, 17, x, 27, '%');
-  m.plat(142, 154, 16);
-  m.put(146, 15, 'g'); m.put(151, 15, 'K'); m.put(154, 15, 'e');
+  m.plat(142, 154, 16, 'C');                                    // píer podre: DESABA atrás do Tico (momento!)
+  m.sign(140, 13, 'w2_sign_pier'); m.line(144, 152, 14, 'o', 2);
   // --- E: rochedo — túnel submerso com rede costurada --------------------------
   m.fill(158, 14, 174, 27, '#');                                // rochedo apoiado no fundo
   m.fill(160, 22, 172, 27, '~'); m.fill(158, 24, 159, 27, '~');  // gruta submersa (entrada à esquerda)
@@ -106,7 +110,7 @@ export function marujo(m, x, y) {
   m.put(167, 24, 'a');
   m.line(163, 170, 25, 'o', 2);
   m.put(171, 27, 'c', { contents: 'buttons:8' });
-  m.line(160, 172, 13, 'o', 4);
+  m.line(160, 172, 13, 'o', 4); m.put(162, 13, 'K'); m.put(170, 13, 'g'); m.put(166, 13, 'e');
   // --- F: mar aberto, subida para a praia final --------------------------------
   m.put(180, 22, 'b');
   m.line(177, 183, 19, 'o', 3);
@@ -121,10 +125,19 @@ export function marujo(m, x, y) {
   m.fill(217, 20, 218, 22, 'H');
   m.fill(219, 19, 225, 22, '~');
   m.put(220, 22, 'X'); m.line(221, 223, 20); m.put(224, 21, '*');
-  m.put(222, 17, 'g');
-  m.fill(229, 16, 239, 17, '#'); m.fill(233, 14, 239, 15, '#');
-  m.put(228, 17, 'o'); m.put(231, 15, 'o'); m.put(234, 13, 'o');
-  m.put(237, 13, 'E');
+  m.put(214, 17, 'g'); m.put(222, 17, 'd');                     // dupla na praia: caranguejo + polvo de pote
+  // promontório final: subida por prateleiras; dentro, a GRUTA DO DESAFIO (opcional)
+  m.fill(228, 6, 239, 17, '#');
+  m.clear(230, 12, 238, 16); m.clear(228, 14, 229, 16);         // sala + porta
+  m.put(229, 16, 'G', { signal: 'w21_arena', invert: true });
+  m.sign(226, 17, 'w2_sign_arena');
+  m.plat(224, 227, 14); m.plat(224, 227, 10); m.plat(225, 227, 7, '=');
+  m.put(225, 13, 'o'); m.put(226, 9, 'o'); m.line(230, 236, 5, 'o', 2);
+  m.put(238, 5, 'E');
+  m.obj({ type: 'w2_arena', x: 230, y: 12, w: 9, h: 5, lock: 'w21_arena', title: 'Desafio da Gruta: derrote todos!',
+    waves: [[{ type: 'w2_crab', x: 233, y: 16 }, { type: 'w2_crab', x: 237, y: 16 }],
+      [{ type: 'w2_octopus', x: 235, y: 16 }, { type: 'w2_crab', x: 231, y: 16 }, { type: 'w2_crab', x: 237, y: 16 }]],
+    reward: { x: 235, y: 16, contents: 'buttons:15' } });
 
   registerLevel({
     id: 'w2_1', world: 2, index: 1, name: 'Praia das Lágrimas', subtitle: 'Mundo 2-1',
