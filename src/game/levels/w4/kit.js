@@ -160,7 +160,7 @@ export const chaseAt = (m, x, floor, props) => { m.fill(x, floor - 4, x, floor -
  */
 export function vault(m, { x0, x1, top, inTop, floor, ch = '%' }) {
   m.fill(x0, top, x1, floor - 1, ch);
-  m.clear(x0 + 1, inTop, x1 - 1, floor - 1);
+  m.fill(x0 + 1, inTop, x1 - 1, floor - 1, ':');               // parede de fundo (é o interior)
   for (let y = floor - 3; y <= floor - 1; y++) m.put(x0, y, 'S', { permanent: true });
   return m;
 }

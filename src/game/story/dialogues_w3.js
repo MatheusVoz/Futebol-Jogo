@@ -76,6 +76,10 @@ registerDialogues({
     `Volte o tempo logo depois da queda: o relógio volta pro alto e fica ${G('preso')}, virando degrau.`),
   w3_sign_boulder: placa('O portão só abre com peso na placa. Um bom empurrão no novelo resolve.'),
   w3_sign_reflect: placa(`Soldadinhos atiram rolhas. Use o ${B('Remendo')} perto delas e elas voltam pra quem atirou!`),
+  w3_sign_frozen: placa(
+    'Esta rua parou no meio de uma briga de rolhas. Não encoste nelas: paradas ou não, doem!',
+    `Os soldadinhos congelados não reagem... Um ${G('sino')} no fim da rua acorda tudo de novo.`),
+  w3_sign_bells: placa(`Sinos de latão: soque para badalar. No ar, ${G('↓ + soco')} quica em cima deles!`),
   w3_sign_clock: placa('Plataformas-relógio: as douradas e as verdes se revezam. Elas piscam antes de sumir.'),
   w3_sign_rhythm: placa('Ruas Suspensas. Não olhe pra baixo. Siga o tique-taque dos relógios.'),
   w3_sign_hand: placa('Ponteiros gigantes giram sem parar. Ande por cima deles, mas pule antes que fiquem em pé!'),

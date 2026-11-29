@@ -138,9 +138,9 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
 // =============================================================================
 {
   const G = 20;
-  const m = grid(240, 26);
-  m.ground(0, 239, G);
-  m.fill(0, 0, 239, 3, '%');
+  const m = grid(330, 26);
+  m.ground(0, 329, G);
+  m.fill(0, 0, 329, 3, '%');
   // --- A: esconderijo e primeira sombra ----------------------------------------
   m.put(2, 19, 'P');
   m.sign(5, 19, 'w4_sign_hide');
@@ -167,6 +167,7 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.put(92, 19, 'e');
   // --- D: alavanca acende abajures sobre a poça (★1) ----------------------------
   m.sign(97, 19, 'w4_sign_lever');
+  blackout(m, { id: 'w42b', x0: 98, x1: 121 });                 // APAGÃO: só a alavanca devolve a luz
   m.put(100, 19, 'L', { signal: 'w42_l', latch: true });
   m.fill(104, 19, 117, 19, 'p');
   m.put(103, 19, 'm', { signal: 'w42_l', radius: 8 });   // os dois cobrem a poça inteira
@@ -195,13 +196,36 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.put(218, 19, 'g'); m.plat(214, 222, 15); m.line(215, 221, 14, 'o', 3);
   m.put(226, 19, 'h');
   m.put(230, 19, 'o'); m.put(232, 19, 'o');
-  m.put(236, 19, 'E');
+  m.put(236, 19, 'K'); m.put(238, 19, 'h');
+  // --- G: ARENA DO GUARDA-ROUPA (portas abertas = soco; mariposas = ↑ ataque) --
+  arena(m, { id: 'w42a', x0: 241, x1: 258, floor: G, title: 'O guarda-roupa acordou!', reward: { x: 249, y: 19, contents: 'buttons:15' }, waves: [
+    [['w4_wardrobe', 250, 19], ['w4_moth', 245, 14], ['w4_moth', 255, 14]],
+    [['w4_shadowstalker', 245, 15], ['w4_shadowstalker', 255, 15]],
+    [['w4_creepydoll', 244, 19], ['w4_creepydoll', 256, 19], ['w4_moth', 250, 12]],
+  ] });
+  // --- H: PORÃO DO ASSOALHO (desafio opcional: Descosturar o piso costurado) -----
+  m.sign(261, 19, 'w4_sign_cellar');
+  m.fill(263, 21, 287, 24, ':');                                 // porão (rows 21–24)
+  m.fill(288, 21, 288, 24, '#');
+  for (const x of [264, 265]) m.put(x, G, 'S', { permanent: true });          // entrada costurada no piso
+  m.fill(268, 24, 271, 24, '^'); m.fill(276, 24, 279, 24, '^');
+  m.obj({ type: 'w4_moth', x: 270, y: 22 }); m.obj({ type: 'w4_moth', x: 278, y: 22 });
+  m.line(267, 281, 22, 'o', 2);
+  m.put(284, 24, 'u', { height: 9 });                            // caixa-surpresa: volta lá pra cima
+  for (const x of [283, 284, 285]) m.put(x, G, 'S', { permanent: true });     // saída (descosture por baixo)
+  m.put(287, 24, 'c', { contents: 'patch' });
+  // --- I: último corredor que range e saída ----------------------------------------
+  m.put(290, 19, 'K');
+  m.fill(294, 20, 312, 20, 'q');
+  m.put(298, 19, 'd'); m.put(302, 19, 'l'); m.put(307, 19, 'b');
+  m.plat(296, 310, 15); m.line(297, 309, 14, 'o', 3);
+  m.put(318, 19, 'h'); m.put(324, 19, 'E');
 
   m.put(121, 19, 'K'); m.put(123, 19, 'h');  // QA: checkpoint no meio
   registerLevel({
     id: 'w4_2', world: 4, index: 2, name: 'Corredor dos Armários', subtitle: 'Mundo 4-2',
-    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 210,
+    music: 'w4_level', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 270,
     darkness: 0, ambient: 'w4_dust', oxygen: false, luzinha: true,
-    map: m.build(), props: m.props, objects: m.objects,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }

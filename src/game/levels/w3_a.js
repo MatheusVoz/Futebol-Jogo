@@ -61,6 +61,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.fill(33, 20, 41, 20, '%');
   m.put(37, 19, 'Q', { ability: 'rewind' });
   m.line(34, 36, 17); m.line(38, 40, 17);                     // (fachada do templo ao fundo)
+  m.put(37, 12, '3', { r: 4, hh: 3, mm: 15, stopped: true });   // O RELÓGIO PARADO da praça (3h15)
   m.sign(44, 20, 'w3_sign_rewind');
   m.put(45, 19, 'e'); m.put(46, 20, 'K');
   // --- C: vala segura com blocos que desmoronam ------------------------------
@@ -93,6 +94,11 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.fill(137, 12, 149, 12, '%');                              // marquise com morcegos
   m.put(141, 13, 'g'); m.put(147, 13, 'g');
   m.line(138, 148, 19, 'o', 2);
+  // DESAFIO OPCIONAL "Sinos do Abismo": gancho no ilhó → marquise → quique (↓+soco) nos sinos → baú
+  m.put(135, 13, '@');
+  m.line(139, 148, 11, 'o', 3);
+  for (const [bx, by] of [[152, 12], [156, 11], [160, 12], [164, 11], [168, 12]]) m.put(bx, by, 'x');
+  m.fill(174, 11, 178, 11, '%'); m.put(176, 10, 'c', { contents: 'buttons:25' }); m.put(178, 10, 'o');
   m.put(145, 20, 'a');
   // --- G: abismo com pedras que desmoronam -----------------------------------
   pit(m, 152, 173, G);
@@ -100,11 +106,17 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.fill(153, 20, 156, 20, 'C'); m.line(153, 156, 18);
   m.fill(160, 17, 163, 17, 'C'); m.line(160, 163, 15);
   m.fill(167, 16, 169, 16, 'C'); m.fill(171, 17, 172, 17, 'C'); m.line(167, 172, 14);
-  m.put(162, 11, 'f'); m.put(150, 19, 'h'); m.put(151, 20, 'K');
+  m.put(162, 7, 'f'); m.put(150, 19, 'h'); m.put(151, 20, 'K');
   // --- H: rolhas refletidas, checkpoint e plataformas-relógio (★2) -----------
-  m.sign(176, 20, 'w3_sign_reflect');
+  // --- H: A RUA CONGELADA (peça de cena): o tempo parou no meio de um tiroteio de
+  //     rolhas. Tico anda entre as rolhas paradas no ar (encostar dói), pode socar
+  //     os soldadinhos congelados... e o SINO no fim da rua (↑+soco) desperta tudo.
+  m.sign(175, 20, 'w3_sign_frozen');
+  m.put(177, 12, 'y', { w: 14, h: 9, signal: 'w31_thaw',
+    volley: [[2, 8, -120, 0], [5, 6, -120, 0], [4, 3, -110, 0], [9, 2, -120, 0], [11, 1, -120, 0], [13, 8, -125, 0]] });
   m.put(183, 20, 'a');
   m.fill(186, 17, 189, 20, '%'); m.put(188, 16, 'a'); m.put(187, 16, 'h');
+  m.put(191, 17, 'x', { signal: 'w31_thaw' });
   m.put(192, 20, 'K');
   m.sign(194, 20, 'w3_sign_clock');
   pit(m, 196, 210, G);

@@ -817,7 +817,11 @@ class Storm extends Entity {
       if (ph === 'warn') { this.n++; if (!this.props.dir) this.gdir = this.n % 2 ? 1 : -1; audio.sfx('w3e_wind', { vol: 0.5 * this.k }); }
       if (ph === 'gust') audio.sfx('en_wind', { vol: 0.7 * this.k });
     }
-    if (ph === 'gust' && inside && p.state !== 'dead' && !p.inWater) p.addForce(this.gdir * (this.props.force ?? 760), 0);
+    if (ph === 'gust' && inside && p.state !== 'dead' && !p.inWater) {
+      p.addForce(this.gdir * (this.props.force ?? 760), 0);              // no ar: empurra forte
+      if (p.grounded) moveBody(p, this.gdir * 34 * dt, 0, L);             // no chão: arrasta devagar
+      if (Math.random() < dt * 10) L.particles.emit('dust', p.cx - this.gdir * 6, p.bottom - 2, 1);
+    }
     if ((this.bolt -= dt) <= 0) {
       this.bolt = rnd(3.5, 7); this.flashT = 0.25;
       if (inside) { L.flash('#e8f4ff', 0.12); audio.sfx('boom', { vol: 0.35, pitch: 0.55 }); L.shake(0.12); }

@@ -994,7 +994,7 @@ class FreezeZone extends Entity {
   }
   init() {
     for (const [dx, dy, vx, vy] of this.props.volley || []) {
-      const pr = new EnemyProjectile(this.level, this.x + dx * TILE + 8, this.y + dy * TILE + 8, { vx, vy, life: 40, color: '#c8905a', w: 6, h: 6 });
+      const pr = new EnemyProjectile(this.level, this.x + dx * TILE + 8, this.y + dy * TILE + 8, { vx, vy, life: 40, color: '#e0a060', w: 8, h: 8 });
       this.level.add(pr);
     }
   }
@@ -1013,10 +1013,19 @@ class FreezeZone extends Entity {
   onRemove() { const zs = zonesOf(this.level), i = zs.indexOf(this); if (i >= 0) zs.splice(i, 1); }
   draw(ctx) {
     const x = Rn(this.x), y = Rn(this.y), a = Math.max(0, this.fade);
-    ctx.globalAlpha = 0.13 * a; ctx.fillStyle = '#a8d0ff'; ctx.fillRect(x, y, this.w, this.h);
+    ctx.globalAlpha = 0.17 * a; ctx.fillStyle = '#a8d0ff'; ctx.fillRect(x, y, this.w, this.h);
     ctx.globalAlpha = 0.5 * a; ctx.fillStyle = '#e8f4ff';
     for (let i = 0; i < this.w; i += 6) { ctx.fillRect(x + i, y, 3, 1); ctx.fillRect(x + i, y + this.h - 1, 3, 1); }
     for (let i = 0; i < this.h; i += 6) { ctx.fillRect(x, y + i, 1, 3); ctx.fillRect(x + this.w - 1, y + i, 1, 3); }
+    if (!this.done) for (const e of this.level.entities) { // rolhas/inimigos parados: contorno de gelo pulsando
+      if (e.dead || !(e instanceof EnemyProjectile || e.enemy) || !this.has(e.cx, e.cy)) continue;
+      const k = 0.5 + 0.5 * Math.sin(this.t * 5 + e.x * 0.1);
+      ctx.globalAlpha = 0.35 + 0.4 * k; ctx.fillStyle = '#e8f4ff';
+      const ex = Rn(e.x), ey = Rn(e.y);
+      if (e instanceof EnemyProjectile) { ctx.fillRect(ex - 2, ey + 1, 1, e.h - 2); ctx.fillRect(ex + e.w + 1, ey + 1, 1, e.h - 2); ctx.fillRect(ex + 1, ey - 2, e.w - 2, 1); ctx.fillRect(ex + 1, ey + e.h + 1, e.w - 2, 1);
+        ctx.globalAlpha = 0.25 * k; ctx.fillRect(ex - 6, ey + 2, 4, 1); ctx.fillRect(ex - 10, ey + 3, 3, 1); } // rastro parado
+      else { ctx.fillRect(ex, ey - 3, e.w, 1); for (let i = 0; i < e.w; i += 4) ctx.fillRect(ex + i, ey - 2, 2, 2); }
+    }
     for (const m of this.motes) { // poeira parada no ar, cintilando
       ctx.globalAlpha = a * (0.35 + 0.3 * Math.sin(this.t * 1.5 + m.ph));
       ctx.fillRect(Rn(x + m.u * this.w), Rn(y + m.v * this.h), 1, 1);
@@ -1221,7 +1230,17 @@ class BigFace extends Entity {
     this.R = (p.r || 6) * TILE; this.img = bigFace(p.r || 6);
     this.x = x + 8 - this.R - 2; this.y = y + 8 - this.R - 2; this.w = this.h = this.R * 2 + 4; this.z = 0;
   }
-  draw(ctx) { drawImage(ctx, this.img, Rn(this.x), Rn(this.y), { alpha: 0.85 }); }
+  draw(ctx) {
+    drawImage(ctx, this.img, Rn(this.x), Rn(this.y));
+    // ponteiros parados na hora em que alguém foi esquecido (props.hh:props.mm); props.spin = enlouquecido
+    const cx = Rn(this.x + this.w / 2), cy = Rn(this.y + this.h / 2), R = this.R;
+    const mm = this.props.spin ? this.t * 60 * this.props.spin : (this.props.mm ?? 58), hh = this.props.spin ? mm / 12 : (this.props.hh ?? 11) + mm / 60;
+    const am = (mm / 60) * TAU - Math.PI / 2, ah = (hh / 12) * TAU - Math.PI / 2;
+    const tw = this.props.stopped && Math.sin(this.t * 9) > 0.7 ? 0.02 : 0; // tremidinha de relógio emperrado
+    stampLine(ctx, cx, cy, ah, 0, R * 0.5, () => 2, [OUT, '#3a2440', '#5a4060']);
+    stampLine(ctx, cx, cy, am + tw, 0, R * 0.78, () => 1, [OUT, '#3a2440', '#5a4060']);
+    ctx.fillStyle = BRASS.hi; ctx.fillRect(cx - 1, cy - 1, 3, 3);
+  }
 }
 registerEntity('w3_bell', Bell);
 registerEntity('w3_freeze_zone', FreezeZone);
