@@ -394,12 +394,12 @@ class KingBoss extends Enemy {
     else { this.go('walk'); this.after = null; }
   }
   throwHands() {
-    const L = this.level, t = this.target(), n = 3, sp = 98 * this.spd;
+    const L = this.level, t = this.target(), n = 3, sp = 88 * this.spd;
     const ox = this.cx, oy = this.y + 22;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox + this.facing) - ox);
     for (let i = 0; i < n; i++) {
       const a = base + (i - (n - 1) / 2) * 0.33;
-      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.2 }));
+      L.add(new KingHand(L, ox, oy, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, hold: i * 0.3 }));
     }
     audio.sfx('whoosh'); audio.sfx('clock_tick');
   }

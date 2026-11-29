@@ -459,9 +459,14 @@ function skyline() {
   return (SKY = pc.canvas);
 }
 let ROOM = null, QUILT = null;
+/** Peças do quarto da Lia reaproveitadas pelos finais (ending.js): o MESMO quarto, de manhã. */
+export const ROOMK = { RX0, RY0, RW, RH, GX, GY, GW, GH, QX0, QY0, LX, LY, TB, TF, LIA_HEAD };
+export function roomCanvas() { return ROOM || (ROOM = bakeRoom()); }
+export function quiltCanvas() { return QUILT || (QUILT = bakeQuilt()); }
+export { light, lightmap, drawCurtains, seg };
 
 // ---- Lia (sprite procedural: cabeça/ombro atrás do Tico, braço na frente)
-const LC = { H1: '#6b3a1f', H2: '#8c5430', H0: '#4a2412', SK: '#f6caa2', SK2: '#e2a77f', BL: '#f29a8e', EY: '#3a1e12', PJ: '#86b6ea', PJ2: '#5f8fc8', PJL: '#b4d4f6', ST: '#ffe27a', OUT: '#2a1626' };
+const LC = { H1: '#52301f', H2: '#77472f', H0: '#2e1812', SK: '#ffd9c2', SK2: '#eeb09a', BL: '#ff9ab0', EY: '#2e1828', PJ: '#6a88d8', PJ2: '#4a5cb0', PJL: '#98baf6', ST: '#ffe27a', OUT: '#2e1620', RB: '#e85a9a', RB2: '#ff8ac0', RB0: '#a8306a' };
 function drawLia(pc, anim, f) {
   const C = LC;
   if (anim.startsWith('arm')) {
@@ -486,6 +491,9 @@ function drawLia(pc, anim, f) {
   pc.ellipse(15, 23, 12, 11, C.H1);
   pc.ellipse(6, 31, 7, 5, C.H1); pc.ellipse(4, 35, 4, 3, C.H0); pc.ellipse(12, 35, 6, 4, C.H1);
   pc.curve(4, 20, 2, 28, 5, 34, C.H2); pc.curve(9, 14, 6, 22, 7, 30, C.H2);
+  // maria-chiquinha com lacinho rosa (igual aos retratos e memórias)
+  pc.ellipse(7, 15, 4, 3.4, C.H1); pc.ellipse(4, 13, 3, 2.6, C.H0);
+  pc.poly([[12, 13], [8, 10], [8, 16]], C.RB); pc.poly([[12, 13], [16, 10], [16, 16]], C.RB2); pc.px(12, 13, C.RB0); pc.px(9, 11, '#ffc8e4');
   // rosto
   pc.ellipse(27, 25, 8, 8.5, C.SK2);
   pc.ellipse(26.5, 24.5, 7.5, 8, C.SK);

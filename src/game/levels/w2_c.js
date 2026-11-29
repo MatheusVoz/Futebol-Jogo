@@ -63,7 +63,7 @@ import { hideRoom } from './w1_a.js';
   m.put(112, 33, 'l'); m.put(130, 33, 'l'); m.put(148, 33, 'l');
   m.put(110, 25, 'a'); m.put(125, 29, 'a');
   // PERSEGUIÇÃO: o Peixe-Pescador gigante acorda na zona funda (momento!)
-  m.obj({ type: 'w2_chase', x: 106, y: 0, endX: 147, speed: 76 });
+  m.obj({ type: 'w2_chase', x: 106, y: 0, endX: 147, speed: 84 });
   m.put(120, 13, 'b'); m.put(145, 24, 'b');
   m.put(116, 20, 'q', { r: 3, fling: 'r', power: 420 });
   m.fill(118, 33, 124, 33, '^');

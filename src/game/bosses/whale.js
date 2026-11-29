@@ -589,7 +589,7 @@ class WhaleBoss extends Enemy {
     }
     this.slamChain = 0; this.fastRise = false;
     this.go('tired');
-    this.tiredDur = [0, 3.4, 3.0, 2.6][this.phase] + (this.wasChain ? 0.8 : 0);
+    this.tiredDur = [0, 3.2, 2.8, 2.4][this.phase] + (this.wasChain ? 0.8 : 0);
     this.wasChain = false;
     if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 16, 'Cansada! Corte os crochês!', '#ffd23f'); }
   }
