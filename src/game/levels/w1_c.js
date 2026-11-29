@@ -66,7 +66,8 @@ import { grid, hideRoom, spikePit, cave } from './w1_a.js';
   m.line(137, 139, 9); m.put(138, 10, 'O'); m.put(139, 10, '*');  // ★2 (galho do outro lado)
   m.put(131, 7, 'g');
   m.sign(144, 21, 'w1_sign_gate2');
-  m.ground(152, 159, 15); m.ground(151, 160, 16); m.ground(150, 161, 17); // morro (6 de altura)
+  m.ground(152, 159, 15); m.ground(151, 160, 16); m.ground(150, 161, 17); // morro de raízes
+  m.fill(153, 0, 158, 14, '#');                                 // tronco morto gigante até o céu (nada passa por cima)
   m.clear(147, 22, 164, 23);                                    // vala + túnel sob o morro
   m.fill(150, 22, 161, 23, ':');
   m.put(150, 23, 'G', { signal: 'nevoa1' });
@@ -107,7 +108,7 @@ import { grid, hideRoom, spikePit, cave } from './w1_a.js';
     decor: [
       { t: 'tree', x: 32, base: 22, top: 12 }, { t: 'faceless', kind: 'hang', x: 30.6, y: 15.2 },
       { t: 'tree', x: 111, base: 22, top: 11 }, { t: 'faceless', kind: 'dolls', x: 112.5, y: 15.5 },
-      { t: 'faceless', kind: 'crowd', x: 259.5, y: 22, n: 6 }, { t: 'tree', x: 236.5, base: 22, top: 11 },
+      { t: 'faceless', kind: 'crowd', x: 259.5, y: 22, n: 6 }, { t: 'trunkwall', x0: 153, x1: 158, y0: 0, y1: 14, dead: true }, { t: 'tree', x: 236.5, base: 22, top: 11 },
       { t: 'tree', x: 128, base: 22, top: 9 }, { t: 'tree', x: 140.5, base: 22, top: 8 },
       { t: 'tree', x: 207, base: 22, top: 9, dead: true }, { t: 'tree', x: 230.5, base: 22, top: 11, dead: true, canopy: false, w: 22 },
     ],

@@ -776,3 +776,418 @@ registerLevel({
     '56,11': { npc: 'pip', dialog: 'w1_pip_1', flee: true },
   },
 });
+
+// =============================================================================
+// PERSONAGENS DE CUTSCENE (finais, memórias e abertura) — mesmas paletas dos retratos
+// (art/portraits.js) e das memórias (story/memories.js), para a Lia, a Vó e o Fiapo
+// serem sempre "as mesmas pessoas" em todo o jogo. Todos olham para a DIREITA.
+//   cs_lia_sit   Lia sentada na cama (cintura p/ cima; a colcha cobre o resto).
+//                Corpo: sleepy yawn look talk smile surprised hug worry cry
+//                Braços (camada da frente, desenhada POR CIMA do Tico):
+//                arms_hug arms_hold arms_rest arms_reach   (mesmo pivô do corpo)
+//   cs_vo        Vó Celeste na cadeira de balanço costurando o Tico: sew talk smile look
+//   cs_mae       mãe da Lia (adulta, de caneca na mão): idle talk surprised smile walk
+//   cs_fiapo     Fiapo, boneco de pano: sit stand wave happy cry fly
+//   cs_celeste   Celeste menina (1968, capa de chuva): run reach cry stand
+//   retrato 'mae' (48x48) para os diálogos.
+// =============================================================================
+const CSK = ['#c98478', '#eeb09a', '#ffd9c2', '#fff0e2'];
+const CLH = ['#2e1812', '#52301f', '#77472f', '#9e6a48'];
+const CRIB = ['#a8306a', '#e85a9a', '#ff8ac0', '#ffc8e4'];
+const CPJ = ['#4a5cb0', '#6a88d8', '#98baf6', '#cce0ff'];
+const CVH = ['#7a7092', '#ada6c4', '#dcd8ea', '#fbfaff'];
+const CCARD = ['#4e3080', '#7a52b0', '#a878d8', '#cfa8f2'];
+const CTICO = ['#2a9d97', '#3fc7c0', '#7fe6df', '#c4f6f0'];
+const CFI = { cloth: ['#9a7656', '#c8a680', '#e8d2b2', '#fff3de'], yarn: ['#6e2414', '#a43e26', '#d0603a', '#f28c5c'],
+  shirt: ['#34508e', '#5272b6', '#7896dc', '#a8c0f6'], thread: '#7a4a2a', out: '#3a2418',
+  bone: ['#6a5a48', '#bcae96', '#ece2d0', '#fffaf0'], red: ['#5a1020', '#9a2236', '#d03a50', '#ff8094'] };
+const CMH = ['#3a2016', '#5e3826', '#865436', '#ac7a54'];
+const CMC = ['#2e5a44', '#467e5a', '#6aa476', '#9cd0a0'];
+const CJE = ['#24305a', '#35487e', '#4e66a6', '#7890cc'];
+const COAT = ['#a8701a', '#e0a828', '#ffd24a', '#fff0a0'];
+const CCH = ['#4a2414', '#7a3e20', '#a85e34', '#d08a58'];
+
+/** Olhos de criança: kind open|closed|happy|half|wide|sad. dir = desvio do olhar. */
+function kidEyes(pc, x0, x1, y, kind, ec = '#2e1828', dir = 0) {
+  for (const x of [x0, x1]) {
+    if (kind === 'open' || kind === 'sad' || kind === 'wide') {
+      const h = kind === 'wide' ? 4 : 3;
+      pc.rect(x, y - h + 2, 2, h, ec);
+      pc.px(x + (dir > 0 ? 1 : 0), y - h + 2, '#ffffff');
+      if (kind === 'wide') pc.px(x + 1, y + 1, '#ffffff');
+      if (kind === 'sad') pc.px(x + (x === x0 ? -1 : 2), y - 3, ec);
+    } else if (kind === 'half') { pc.hline(x, y, 2, ec); pc.hline(x, y + 1, 2, ec); pc.px(x - 1, y, ec); }
+    else if (kind === 'happy') { pc.px(x - 1, y + 1, ec); pc.hline(x, y, 2, ec); pc.px(x + 2, y + 1, ec); }
+    else { pc.px(x - 1, y, ec); pc.hline(x, y + 1, 2, ec); pc.px(x + 2, y, ec); }
+  }
+}
+function kidMouth(pc, x, y, kind) {
+  const ml = '#9a3a44', mi = '#5a1a2a';
+  if (kind === 'open') { pc.rect(x - 1, y, 3, 2, mi); pc.px(x, y + 1, '#e86a7a'); }
+  else if (kind === 'O') { pc.rect(x - 1, y - 1, 3, 3, mi); pc.px(x, y, '#c8485a'); }
+  else if (kind === 'yawn') { pc.ellipse(x + 0.5, y + 1, 2, 2.6, mi); pc.px(x, y + 2, '#e86a7a'); }
+  else if (kind === 'sad') { pc.px(x - 1, y + 1, ml); pc.px(x, y, ml); pc.px(x + 1, y + 1, ml); }
+  else if (kind === 'wobble') { pc.px(x - 2, y + 1, ml); pc.px(x - 1, y, ml); pc.px(x, y + 1, ml); pc.px(x + 1, y, ml); pc.px(x + 2, y + 1, ml); }
+  else if (kind === 'grin') { pc.hline(x - 2, y, 5, mi); pc.hline(x - 1, y + 1, 3, mi); pc.px(x, y + 1, '#e86a7a'); }
+  else if (kind === 'dot') pc.px(x, y, ml);
+  else { pc.px(x - 1, y, ml); pc.px(x, y + 1, ml); pc.px(x + 1, y, ml); }
+}
+function ribbon(pc, x, y) {
+  pc.poly([[x, y], [x - 3, y - 2], [x - 3, y + 2]], CRIB[1]); pc.poly([[x, y], [x + 3, y - 2], [x + 3, y + 2]], CRIB[2]);
+  pc.px(x - 2, y - 1, CRIB[3]); pc.px(x, y, CRIB[0]);
+}
+/** Cabeça grande da Lia (3/4 para a direita). */
+function liaHeadCS(pc, cx, cy, eyes, mouth, o = {}) {
+  const r = 8.5;
+  // marias-chiquinhas (atrás)
+  ball(pc, cx - r - 1.5, cy + 3 + (o.bob || 0), 3.4, 4.6, CLH); pc.px(R(cx - r - 2), R(cy + 7), CLH[3]);
+  ball(pc, cx + r + 0.5, cy + 3 + (o.bob || 0), 3, 4.2, CLH);
+  pc.ellipse(cx, cy - 0.5, r + 1.2, r + 0.8, CLH[0]);
+  pc.ellipse(cx - 0.4, cy - 0.9, r + 0.6, r + 0.3, CLH[1]);
+  // rosto (luz da esquerda)
+  pc.ellipse(cx + 0.8, cy + 2.6, r * 0.88, r * 0.76, CSK[0]);
+  pc.ellipse(cx + 0.4, cy + 2.3, r * 0.82, r * 0.7, CSK[1]);
+  pc.ellipse(cx - 2.2, cy + 1, r * 0.36, r * 0.3, CSK[2]);
+  // franja
+  for (let i = -2; i <= 2; i++) pc.ellipse(cx + 0.6 + i * 3, cy - 2.6 + Math.abs(i) * 0.5, 2.3, 3, CLH[1]);
+  for (let i = -2; i <= 2; i++) pc.px(R(cx + 0.6 + i * 3), R(cy + 0.2 + Math.abs(i) * 0.5), CLH[0]);
+  pc.ellipse(cx - r * 0.82, cy + 1.6, 1.8, 4.2, CLH[1]);
+  for (let a = -2.7; a < -1.3; a += 0.13) pc.px(R(cx + Math.cos(a) * r * 0.78), R(cy - 1 + Math.sin(a) * r * 0.78), CLH[3]);
+  ribbon(pc, R(cx - r - 1), R(cy - 2)); ribbon(pc, R(cx + r), R(cy - 3));
+  const ey = R(cy + 2.6);
+  kidEyes(pc, R(cx - 2.4), R(cx + 3.2), ey, eyes, '#2e1828', o.dir || 0);
+  if (o.brows === 'worry') { pc.px(R(cx - 3), ey - 4, CLH[0]); pc.px(R(cx - 2), ey - 5, CLH[0]); pc.px(R(cx + 4), ey - 5, CLH[0]); pc.px(R(cx + 5), ey - 4, CLH[0]); }
+  if (o.blush !== false) { pc.px(R(cx - 4.5), ey + 3, '#ff9ab0'); pc.px(R(cx - 3.5), ey + 3, '#ff9ab0'); pc.px(R(cx + 5.5), ey + 3, '#ff9ab0'); pc.px(R(cx + 6.5), ey + 3, '#ff9ab0'); }
+  kidMouth(pc, R(cx + 1), R(cy + 7), mouth);
+  if (o.tears) { pc.px(R(cx - 2.4), ey + 2, '#8ad0ff'); pc.px(R(cx - 2.4), ey + 3, '#5ab0ff'); pc.px(R(cx + 4), ey + 2, '#8ad0ff'); pc.px(R(cx + 4), ey + 4, '#5ab0ff'); }
+}
+function pjTorso(pc, cx, top, bot, w) {
+  pc.poly([[cx - w / 2 + 1, top], [cx + w / 2 - 1, top], [cx + w / 2 + 2, bot], [cx - w / 2 - 2, bot]], CPJ[1]);
+  pc.poly([[cx + w / 2 - 3, top + 2], [cx + w / 2 - 1, top], [cx + w / 2 + 2, bot], [cx + w / 2 - 3, bot]], CPJ[0]);
+  pc.poly([[cx - w / 2 + 1, top], [cx - w / 2 + 4, top], [cx - w / 2 + 2, bot], [cx - w / 2 - 2, bot]], CPJ[2]);
+  pc.poly([[cx - 4, top], [cx + 4, top], [cx, top + 4]], '#ffffff'); pc.px(cx, top + 4, CRIB[1]);
+  for (const [dx, dy] of [[-4, 7], [3, 10], [-2, 14], [4, 17], [-5, 19]]) if (top + dy < bot) { pc.px(cx + dx, top + dy, '#ffe27a'); pc.px(cx + dx + 1, top + dy, '#fff4c0'); }
+}
+function liaArm(pc, sx, sy, ex, ey, hx, hy, back) {
+  const c = back ? CPJ[0] : CPJ[1];
+  pc.thickLine(sx, sy, ex, ey, 2, c); pc.thickLine(ex, ey, hx, hy, 1.7, c);
+  if (!back) { pc.line(sx, sy - 1, ex, ey - 1, CPJ[2]); }
+  pc.ellipse(hx + (hx > ex ? 1 : -1), hy, 2.4, 2.1, back ? CSK[0] : CSK[1]);
+  if (!back) pc.px(R(hx), R(hy) - 1, CSK[2]);
+}
+
+defineSprite('cs_lia_sit', {
+  w: 48, h: 48, ox: 22, oy: 47,
+  anims: {
+    sleepy: { frames: 2, fps: 2 }, yawn: { frames: 2, fps: 2.5 }, look: { frames: 4, fps: 3 }, talk: { frames: 2, fps: 7 },
+    smile: { frames: 4, fps: 3 }, surprised: { frames: 1, fps: 1 }, hug: { frames: 2, fps: 1.2 }, worry: { frames: 2, fps: 2 },
+    cry: { frames: 2, fps: 4 },
+    arms_hug: { frames: 2, fps: 1.2 }, arms_hold: { frames: 1, fps: 1 }, arms_rest: { frames: 1, fps: 1 }, arms_reach: { frames: 2, fps: 3 },
+  },
+  draw(pc, anim, f) {
+    if (anim.startsWith('arms_')) {
+      const sq = anim === 'arms_hug' && f ? 1 : 0;
+      if (anim === 'arms_hug') {
+        liaArm(pc, 13, 27, 18, 36, 30 - sq, 37, true);           // braço de trás: mãozinha aparece do outro lado
+        liaArm(pc, 28, 26, 26, 35, 36 + sq, 33, false);          // braço da frente envolve o Tico
+      } else if (anim === 'arms_hold') {
+        liaArm(pc, 13, 27, 16, 36, 27, 38, true);
+        liaArm(pc, 28, 26, 30, 35, 39, 35, false);
+      } else if (anim === 'arms_reach') {
+        liaArm(pc, 28, 26, 35, 30 + f, 43, 33 + f, false);
+        for (const [dx, dy] of [[2, -1], [3, 0], [3, 2]]) pc.px(44 + dx, 33 + f + dy, CSK[1]);
+      } else {
+        liaArm(pc, 28, 26, 27, 36, 32, 42, false);
+      }
+      pc.outline('#2e1620');
+      return;
+    }
+    let eyes = 'open', mouth = 'smile', bob = 0, tilt = 0, dir = 1, o = {};
+    if (anim === 'sleepy') { eyes = f ? 'closed' : 'half'; mouth = 'dot'; bob = 1; }
+    else if (anim === 'yawn') { eyes = 'closed'; mouth = f ? 'yawn' : 'O'; bob = f ? -1 : 0; }
+    else if (anim === 'look') { eyes = f === 3 ? 'closed' : 'open'; mouth = 'dot'; bob = f === 1 ? 1 : 0; }
+    else if (anim === 'talk') { mouth = f ? 'open' : 'smile'; }
+    else if (anim === 'smile') { eyes = 'happy'; mouth = f === 2 ? 'grin' : 'open'; bob = f & 1; }
+    else if (anim === 'surprised') { eyes = 'wide'; mouth = 'O'; bob = -1; }
+    else if (anim === 'hug') { eyes = 'happy'; mouth = 'grin'; tilt = 2; bob = f; }
+    else if (anim === 'worry') { eyes = f ? 'closed' : 'sad'; mouth = 'sad'; o.brows = 'worry'; }
+    else if (anim === 'cry') { eyes = 'happy'; mouth = 'wobble'; o.tears = true; bob = f; }
+    const hx = 19 + tilt, hy = 14 + bob;
+    // corpo (pijama) — a parte de baixo some sob a colcha
+    pjTorso(pc, 21, 24 + Math.max(0, bob), 48, 15);
+    // braços que fazem parte do corpo
+    if (anim === 'sleepy' && f === 0) liaArm(pc, 27, 27, 30, 22, hx + 2, hy + 3, false);          // esfrega o olho
+    else if (anim === 'yawn') { liaArm(pc, 13, 27, 8, 18, 6, 9 + bob, true); liaArm(pc, 28, 26, 32, 17, 34, 8 + bob, false); } // espreguiça
+    else if (anim === 'cry') liaArm(pc, 28, 26, 30, 30, hx + 6, hy + 6, false);
+    pc.rect(hx - 2, 21 + bob, 5, 4, CSK[0]); pc.px(hx - 2, 21 + bob, CSK[1]);
+    liaHeadCS(pc, hx, hy, eyes, mouth, { bob: bob ? 0.5 : 0, dir, ...o });
+    if (anim === 'sleepy' && f === 0) liaArm(pc, 27, 27, 30, 22, hx + 2, hy + 3, false);
+    pc.outline('#2e1620');
+  },
+});
+
+// ------------------------------------------------------------- Vó Celeste
+function voHeadCS(pc, cx, cy, eyes, mouth, look = 0) {
+  const r = 7.5;
+  pc.line(R(cx + 3), R(cy - r - 6), R(cx - 4), R(cy - r + 1), '#c8ccd8'); pc.px(R(cx + 3), R(cy - r - 6), '#ffffff');   // agulha no coque
+  ball(pc, cx - 1, cy - r - 1, 4.4, 3.8, CVH);
+  for (let a = Math.PI * 0.85; a < Math.PI * 2.15; a += 0.45) ball(pc, cx + Math.cos(a) * r * 0.95, cy - 0.5 + Math.sin(a) * r * 0.9, 2.9, 2.7, CVH);
+  pc.ellipse(cx, cy - 0.5, r * 0.95, r * 0.85, CVH[1]);
+  pc.ellipse(cx + 0.8, cy + 2.6, r * 0.86, r * 0.76, CSK[0]);
+  pc.ellipse(cx + 0.4, cy + 2.3, r * 0.8, r * 0.7, CSK[1]);
+  pc.ellipse(cx - 2, cy + 1, r * 0.34, r * 0.3, CSK[2]);
+  for (let i = -2; i <= 2; i++) pc.ellipse(cx + 0.5 + i * 2.6, cy - 2.6, 2, 1.8, CVH[2]);
+  const ey = R(cy + 2.4), xs = [R(cx - 2.6 + look), R(cx + 2.6 + look)];
+  for (const x of xs) {
+    if (eyes === 'open') { pc.hline(x, ey, 2, '#3a2438'); pc.px(x, ey - 1, '#3a2438'); }
+    else if (eyes === 'happy') { pc.px(x - 1, ey, '#3a2438'); pc.hline(x, ey - 1, 2, '#3a2438'); pc.px(x + 2, ey, '#3a2438'); }
+    else pc.hline(x, ey, 2, '#3a2438');
+  }
+  for (const x of xs) pc.ellipseOutline(x + 1, ey, 2.4, 2.2, '#b8862a');
+  pc.px(xs[0] + 3, ey - 1, '#b8862a'); pc.px(xs[0] - 1, ey - 2, '#fff0b0');
+  pc.px(R(cx - 5), ey + 2, '#f09a9a'); pc.px(R(cx + 5), ey + 2, '#f09a9a');
+  pc.px(R(cx + 1), ey + 2, CSK[0]);
+  if (mouth === 'open') { pc.rect(R(cx), R(cy + 6.4), 3, 2, '#6a2a34'); }
+  else if (mouth === 'smile') { pc.px(R(cx - 1), R(cy + 6), '#8a3a44'); pc.hline(R(cx), R(cy + 7), 2, '#8a3a44'); pc.px(R(cx + 2), R(cy + 6), '#8a3a44'); }
+  else pc.hline(R(cx), R(cy + 6.6), 2, '#8a3a44');
+  pc.px(R(cx - r * 0.85), R(cy + 4.4), '#ffffff');
+}
+/** Mini-Tico de pelúcia no colo (antes de ganhar vida), olhando p/ a direita. */
+function miniTico(pc, x, y, done) {
+  ball(pc, x, y, 7, 4.5, CTICO);                         // corpo
+  pc.thickLine(x + 4, y - 2, x + 7, y - 7, 1.6, CTICO[1]); // pescoço
+  ball(pc, x + 9, y - 9, 4.2, 3.6, CTICO);              // cabeça
+  pc.thickLine(x - 6, y, x - 10, y - 4, 1.4, CTICO[1]);  // cauda
+  for (const [dx, dy] of [[-3, -5], [0, -5], [3, -5], [8, -12], [11, -11]]) pc.px(x + dx, y + dy, '#ffd23f');
+  pc.px(x + 10, y - 10, '#120a18');
+  pc.px(x - 2, y - 1, '#ffd23f'); pc.px(x + 2, y + 1, '#ff8a3c'); pc.px(x - 4, y + 1, '#4a7fe0');
+  if (!done) for (let i = 0; i < 4; i++) pc.px(x - 1 + i * 2, y + 3, i % 2 ? '#ffd23f' : '#fff4b0');   // costura em andamento
+}
+defineSprite('cs_vo', {
+  w: 60, h: 58, ox: 26, oy: 57,
+  anims: { sew: { frames: 4, fps: 3 }, talk: { frames: 2, fps: 6 }, smile: { frames: 4, fps: 2.5 }, look: { frames: 2, fps: 1.5 } },
+  draw(pc, anim, f) {
+    const W = ['#4a2a18', '#7a4a2a', '#a06a3e', '#c88a54'];
+    // cadeira de balanço (encosto, assento, balancim)
+    pc.rect(9, 8, 4, 42, W[1]); pc.vline(9, 8, 42, W[2]); pc.ellipse(11, 8, 3, 2.5, W[2]);
+    for (let y = 14; y < 40; y += 7) pc.hline(12, y, 3, W[0]);
+    pc.rect(10, 40, 32, 4, W[1]); pc.hline(10, 40, 32, W[3]);
+    pc.vline(14, 44, 9, W[1]); pc.vline(38, 44, 9, W[1]);
+    for (let x = 4; x < 48; x++) pc.px(x, R(55 - 3 * Math.cos((x - 26) / 22 * 1.4)), W[0]);
+    for (let x = 6; x < 46; x++) pc.px(x, R(54 - 3 * Math.cos((x - 26) / 22 * 1.4)), W[2]);
+    pc.rect(33, 32, 10, 2, W[2]); pc.vline(42, 34, 6, W[1]);   // braço da cadeira
+    let eyes = 'open', mouth = 'smile', look = 0, hand = [44, 28], b = 0;
+    if (anim === 'sew') { eyes = f === 3 ? 'closed' : 'open'; hand = [[44, 24], [47, 20], [45, 27], [41, 33]][f]; look = 1; }
+    else if (anim === 'talk') { mouth = f ? 'open' : 'smile'; look = 1; b = f; }
+    else if (anim === 'smile') { eyes = 'happy'; mouth = f === 1 ? 'open' : 'smile'; b = f & 1; }
+    else if (anim === 'look') { eyes = f ? 'closed' : 'open'; look = 2; }
+    // saia longa + sapatinhos
+    pc.poly([[16, 36], [38, 36], [44, 52], [18, 52]], '#5a4a6a'); pc.poly([[34, 36], [38, 36], [44, 52], [38, 52]], '#463856');
+    pc.rect(40, 51, 6, 3, '#3a2430'); pc.rect(33, 51, 5, 3, '#4a3040');
+    // cardigã
+    pc.poly([[18, 20 + b], [32, 20 + b], [36, 38], [16, 38]], CCARD[1]);
+    pc.poly([[28, 20 + b], [32, 20 + b], [36, 38], [31, 38]], CCARD[0]);
+    pc.poly([[18, 20 + b], [21, 20 + b], [19, 38], [16, 38]], CCARD[2]);
+    pc.poly([[22, 20 + b], [28, 20 + b], [25, 27 + b]], '#fff3e4');
+    for (const y of [28, 33]) pc.px(26, y, CCARD[3]);
+    pc.rect(21, 20 + b, 2, 9, '#ffd84a'); pc.rect(28, 20 + b, 2, 9, '#ffd84a');                 // fita métrica
+    for (let y = 21; y < 29; y += 2) { pc.px(21, y + b, '#b88a18'); pc.px(28, y + b, '#b88a18'); }
+    // Tico no colo
+    miniTico(pc, 31, 36, false);
+    // braço que segura o Tico
+    pc.thickLine(20, 24 + b, 22, 33, 2, CCARD[1]); pc.thickLine(22, 33, 29, 35, 1.8, CCARD[1]); pc.ellipse(30, 35, 2.2, 1.9, CSK[1]);
+    // braço da agulha + linha dourada até o Tico
+    pc.thickLine(31, 24 + b, 37, 30, 2, CCARD[1]); pc.thickLine(37, 30, hand[0], hand[1], 1.8, CCARD[1]);
+    pc.ellipse(hand[0] + 1, hand[1], 2.2, 1.9, CSK[1]);
+    pc.line(hand[0] + 2, hand[1] - 1, hand[0] + 5, hand[1] - 4, '#e8ecf6');
+    pc.curve(hand[0] + 2, hand[1], hand[0] - 2, hand[1] + 8, 34, 38, '#ffd23f');
+    pc.rect(23, 15 + b, 5, 6, CSK[0]);
+    voHeadCS(pc, 25, 11 + b, eyes, mouth, look);
+    pc.outline('#34203c');
+    pc.px(hand[0] + 5, hand[1] - 4, '#ffffff');
+  },
+});
+
+// ------------------------------------------------------------- Mãe
+defineSprite('cs_mae', {
+  w: 34, h: 74, ox: 16, oy: 73,
+  anims: { idle: { frames: 4, fps: 2 }, talk: { frames: 2, fps: 6 }, surprised: { frames: 1, fps: 1 }, smile: { frames: 4, fps: 2 }, walk: { frames: 4, fps: 6 } },
+  draw(pc, anim, f) {
+    const b = anim === 'idle' || anim === 'smile' ? (f === 1 || f === 2 ? 1 : 0) : anim === 'walk' ? f & 1 : 0;
+    const step = anim === 'walk' ? [[-2, 2], [0, 0], [2, -2], [0, 0]][f] : [0, 0];
+    // pernas (jeans) + pantufas
+    pc.rect(11 + step[0], 50, 5, 21, CJE[1]); pc.vline(11 + step[0], 50, 21, CJE[2]);
+    pc.rect(17 + step[1], 50, 5, 21, CJE[0]);
+    pc.ellipse(13.5 + step[0], 71, 4, 2, '#e88aa8'); pc.ellipse(20 + step[1], 71, 4, 2, '#c86a8a');
+    pc.px(12 + step[0], 70, '#ffc8dc');
+    // cardigã verde por cima da blusa
+    const top = 22 + b;
+    pc.poly([[9, top], [23, top], [25, 52], [7, 52]], CMC[1]);
+    pc.poly([[19, top], [23, top], [25, 52], [20, 52]], CMC[0]);
+    pc.poly([[9, top], [12, top], [10, 52], [7, 52]], CMC[2]);
+    pc.poly([[13, top], [19, top], [17, 44], [15, 44]], '#f6ecd8');
+    for (const y of [32, 38, 44]) pc.px(13, y + b, CMC[3]);
+    pc.rect(7, 48, 18, 4, CMC[0]);
+    // braços: caneca quentinha
+    let mug = [22, 40 + b], hand2 = null;
+    if (anim === 'surprised') { mug = [21, 46]; hand2 = [17, 15]; }
+    if (anim === 'smile' && f >= 2) hand2 = [16, 30 + b];
+    pc.thickLine(10, top + 2, 8, top + 14, 2, CMC[2]);
+    if (hand2) { pc.thickLine(8, top + 14, hand2[0] - 2, hand2[1] + 1, 1.8, CMC[2]); pc.ellipse(hand2[0], hand2[1], 2.2, 2, CSK[1]); }
+    else { pc.thickLine(8, top + 14, 12, top + 22, 1.8, CMC[2]); pc.ellipse(13, top + 22, 2.2, 2, CSK[1]); }
+    pc.thickLine(22, top + 2, 24, top + 12, 2, CMC[1]); pc.thickLine(24, top + 12, mug[0] - 1, mug[1], 1.8, CMC[1]);
+    pc.rect(mug[0], mug[1] - 4, 6, 7, '#f4f0e8'); pc.rect(mug[0], mug[1] - 4, 6, 1, '#ffffff'); pc.vline(mug[0] + 6, mug[1] - 2, 3, '#d8d0c4');
+    pc.rect(mug[0] + 1, mug[1] - 1, 4, 2, '#e85a7a');                       // coração na caneca
+    pc.ellipse(mug[0] - 1, mug[1], 2.2, 2, CSK[1]);
+    // pescoço + cabeça
+    pc.rect(13, 16 + b, 6, 7, CSK[0]); pc.rect(13, 16 + b, 2, 7, CSK[1]);
+    const cx = 16, cy = 10 + b;
+    ball(pc, cx - 1, cy + 4, 8.5, 9, CMH);                              // cabelo (atrás, na altura do ombro)
+    pc.ellipse(cx + 0.6, cy + 1.6, 6, 6.6, CSK[0]); pc.ellipse(cx + 0.2, cy + 1.3, 5.6, 6.1, CSK[1]); pc.ellipse(cx - 1.6, cy, 2.4, 2.6, CSK[2]);
+    pc.poly([[cx - 7, cy - 1], [cx - 3, cy - 7], [cx + 5, cy - 6], [cx + 7, cy - 1], [cx + 2, cy - 3], [cx - 3, cy - 2]], CMH[1]);
+    pc.ellipse(cx - 6, cy + 3, 2, 6, CMH[1]);
+    for (let a = -2.6; a < -1.4; a += 0.15) pc.px(R(cx + Math.cos(a) * 6.5), R(cy - 1 + Math.sin(a) * 6.5), CMH[3]);
+    const ey = cy + 1, ec = '#2e1828';
+    const closed = anim === 'smile' || (anim === 'idle' && f === 3);
+    for (const x of [cx - 2, cx + 3]) {
+      if (anim === 'surprised') { pc.rect(x, ey - 1, 2, 3, ec); pc.px(x, ey - 1, '#ffffff'); }
+      else if (closed) { pc.px(x - 1, ey + 1, ec); pc.hline(x, ey, 2, ec); pc.px(x + 2, ey + 1, ec); }
+      else { pc.rect(x, ey, 2, 2, ec); pc.px(x + 1, ey, '#ffffff'); }
+      pc.px(x - 1, ey - 2, CMH[0]); pc.px(x, ey - 2, CMH[0]);
+    }
+    pc.px(cx - 4, ey + 3, '#f09a9a'); pc.px(cx + 5, ey + 3, '#f09a9a');
+    if (anim === 'talk' && f) pc.rect(cx, cy + 5, 3, 2, '#6a2a34');
+    else if (anim === 'surprised') pc.rect(cx, cy + 5, 2, 2, '#6a2a34');
+    else { pc.px(cx - 1, cy + 5, '#9a3a44'); pc.hline(cx, cy + 6, 2, '#9a3a44'); pc.px(cx + 2, cy + 5, '#9a3a44'); }
+    pc.outline('#2a1620');
+    if (anim === 'smile' && f >= 2) { pc.px(cx + 4, ey + 2, '#bfe8ff'); pc.px(cx + 4, ey + 3, '#8ad0ff'); }    // lágrima de alegria
+  },
+});
+
+// ------------------------------------------------------------- Fiapo (boneco de pano)
+function fiapoHead(pc, cx, cy, eyes, mouth) {
+  for (let a = Math.PI * 1.05; a <= Math.PI * 1.95; a += 0.32) ball(pc, cx + Math.cos(a) * 6, cy - 0.5 + Math.sin(a) * 6, 2.3, 2.3, CFI.yarn);
+  ball(pc, cx, cy, 6.2, 5.8, CFI.cloth);
+  for (let a = Math.PI * 1.1; a <= Math.PI * 1.9; a += 0.4) ball(pc, cx + Math.cos(a) * 5.4, cy - 1 + Math.sin(a) * 5, 1.8, 1.6, CFI.yarn);
+  for (let y = 1; y < 4; y++) for (let x = 3; x < 6; x++) pc.px(cx + x - 1, cy + y, (x + y) & 1 ? '#8ab0e8' : '#c8dcff');   // remendo xadrez
+  if (eyes === 'closed') { pc.hline(cx - 4, cy, 3, CFI.out); pc.hline(cx + 2, cy, 2, CFI.out); }
+  else if (eyes === 'happy') { pc.px(cx - 4, cy + 1, CFI.out); pc.hline(cx - 3, cy, 2, CFI.out); pc.px(cx - 1, cy + 1, CFI.out); pc.px(cx + 2, cy + 1, CFI.out); pc.px(cx + 3, cy, CFI.out); pc.px(cx + 4, cy + 1, CFI.out); }
+  else {
+    pc.circle(cx - 2.6, cy, 2, CFI.bone[2]); pc.px(R(cx - 3), cy - 1, CFI.bone[3]); pc.px(R(cx - 3), cy, CFI.thread); pc.px(R(cx - 2), cy, CFI.thread);
+    pc.circle(cx + 2.8, cy + 0.2, 1.4, CFI.red[2]); pc.px(R(cx + 2), cy - 1, CFI.red[3]);
+  }
+  if (mouth === 'smile') { pc.px(cx - 2, cy + 3, CFI.thread); pc.hline(cx - 1, cy + 4, 3, CFI.thread); pc.px(cx + 2, cy + 3, CFI.thread); }
+  else if (mouth === 'open') { pc.rect(cx - 1, cy + 3, 3, 2, '#4a2010'); }
+  else if (mouth === 'sad') { pc.px(cx - 2, cy + 4, CFI.thread); pc.hline(cx - 1, cy + 3, 3, CFI.thread); pc.px(cx + 2, cy + 4, CFI.thread); }
+  else pc.hline(cx - 1, cy + 3, 3, CFI.thread);
+  pc.px(cx - 5, cy + 2, '#ff9a9a'); pc.px(cx + 5, cy + 2, '#ff9a9a');
+}
+defineSprite('cs_fiapo', {
+  w: 22, h: 28, ox: 11, oy: 27,
+  anims: { sit: { frames: 4, fps: 1.5 }, stand: { frames: 2, fps: 2 }, wave: { frames: 2, fps: 4 }, happy: { frames: 2, fps: 3 }, cry: { frames: 2, fps: 4 }, fly: { frames: 2, fps: 6 } },
+  draw(pc, anim, f) {
+    const sit = anim === 'sit';
+    let eyes = 'open', mouth = 'smile', b = 0;
+    if (sit) { eyes = f === 3 ? 'closed' : 'open'; mouth = 'flat'; }
+    else if (anim === 'stand') b = f;
+    else if (anim === 'happy') { eyes = 'happy'; mouth = 'open'; b = f; }
+    else if (anim === 'cry') { eyes = 'closed'; mouth = 'sad'; b = f; }
+    else if (anim === 'fly') { mouth = 'open'; }
+    const by = sit ? 20 : 18;
+    // pernas de pano
+    if (sit) { pc.thickLine(8, 24, 15, 25, 1.6, CFI.cloth[1]); pc.thickLine(10, 25, 17, 26, 1.6, CFI.cloth[0]); pc.ellipse(17, 25, 2, 1.8, CFI.shirt[0]); }
+    else if (anim === 'fly') { pc.thickLine(9, 23, 6, 27, 1.5, CFI.cloth[1]); pc.thickLine(13, 23, 17, 26, 1.5, CFI.cloth[0]); }
+    else { pc.rect(8, 23, 3, 4, CFI.cloth[1]); pc.rect(12, 23, 3, 4, CFI.cloth[0]); pc.hline(8, 26, 3, CFI.shirt[0]); pc.hline(12, 26, 3, CFI.shirt[0]); }
+    // corpo: camisa azul com botão dourado
+    ball(pc, 11, by + b * 0.5, 5, 4.6, CFI.shirt);
+    pc.px(11, by - 1 + b * 0.5, '#e8c84a'); pc.px(11, by + 2 + b * 0.5, '#e8c84a');
+    for (let x = 7; x < 15; x += 2) pc.px(x, R(by + 4 + b * 0.5), CFI.shirt[3]);
+    // braços moles
+    let la = [4, by + 3], ra = [18, by + 3];
+    if (anim === 'wave') ra = [19, f ? by - 7 : by - 4];
+    if (anim === 'fly') { la = [2, by - 6]; ra = [20, by - 6 + f]; }
+    if (anim === 'happy') { la = [3, by - 4 + f]; ra = [19, by - 4 + f]; }
+    if (anim === 'cry') { la = [8, by - 5]; ra = [14, by - 5]; }
+    pc.thickLine(7, by - 1, la[0], la[1], 1.4, CFI.cloth[1]); pc.thickLine(15, by - 1, ra[0], ra[1], 1.4, CFI.cloth[1]);
+    pc.px(la[0], la[1], CFI.cloth[2]); pc.px(ra[0], ra[1], CFI.cloth[2]);
+    fiapoHead(pc, 11, 9 + b * 0.5 + (sit ? 1 : 0), eyes, mouth);
+    if (anim === 'cry') { pc.thickLine(8, by - 1, la[0], la[1], 1.4, CFI.cloth[1]); pc.thickLine(14, by - 1, ra[0], ra[1], 1.4, CFI.cloth[1]); }
+    pc.outline(CFI.out);
+    if (anim === 'cry') { pc.px(6, 12 + f, '#ffd23f'); pc.px(6, 14 + f, '#ffe890'); pc.px(16, 13 - f, '#ffd23f'); pc.px(16, 15 - f, '#ffe890'); }   // lágrimas de fio dourado
+  },
+});
+
+// ------------------------------------------------------------- Celeste menina (1968)
+defineSprite('cs_celeste', {
+  w: 26, h: 36, ox: 12, oy: 35,
+  anims: { run: { frames: 4, fps: 9 }, reach: { frames: 2, fps: 5 }, cry: { frames: 2, fps: 4 }, stand: { frames: 2, fps: 2 } },
+  draw(pc, anim, f) {
+    const run = anim === 'run';
+    const b = run ? (f & 1 ? -1 : 0) : anim === 'stand' ? f : 0;
+    // pernas + galochas vermelhas
+    const L = run ? [[-3, 0], [2, -2], [3, 0], [-1, -2]][f] : [0, 0];
+    pc.rect(9 + L[0], 26, 3, 6, CSK[1]); pc.rect(14 + L[1], 26, 3, 6, CSK[0]);
+    pc.rect(8 + L[0], 31, 5, 4, '#c8303a'); pc.px(8 + L[0], 31, '#ff6a6a');
+    pc.rect(13 + L[1], 31 + (L[1] < 0 ? -1 : 0), 5, 4, '#a01e2a');
+    // capa de chuva amarela
+    const top = 15 + b;
+    pc.poly([[8, top], [17, top], [21, 28], [5, 28]], COAT[1]);
+    pc.poly([[14, top], [17, top], [21, 28], [16, 28]], COAT[0]);
+    pc.poly([[8, top], [10, top], [8, 28], [5, 28]], COAT[2]);
+    pc.vline(12, top + 2, 12, COAT[0]); for (const y of [19, 23]) pc.px(13, y + b, '#ffffff');
+    // braços
+    if (anim === 'reach') { pc.thickLine(15, top + 2, 22, top + (f ? 0 : 1), 1.6, COAT[1]); pc.ellipse(23, top + (f ? 0 : 1), 1.8, 1.6, CSK[1]); pc.thickLine(9, top + 2, 6, top + 8, 1.5, COAT[0]); }
+    else if (anim === 'cry') { pc.thickLine(9, top + 2, 10, top - 3, 1.5, COAT[2]); pc.thickLine(16, top + 2, 15, top - 3, 1.5, COAT[1]); }
+    else if (run) { const s = f & 1 ? 3 : -3; pc.thickLine(15, top + 2, 16 + s, top + 8, 1.5, COAT[1]); pc.thickLine(9, top + 2, 8 - s, top + 8, 1.5, COAT[0]); }
+    else { pc.thickLine(15, top + 2, 17, top + 9, 1.5, COAT[1]); pc.thickLine(9, top + 2, 7, top + 9, 1.5, COAT[0]); }
+    // cabeça com tranças
+    const cx = 12, cy = 8 + b;
+    pc.thickLine(cx - 6, cy + 2, cx - 8 - (run ? f % 2 : 0), cy + 10, 1.4, CCH[1]); pc.px(cx - 8, cy + 11, '#e85a9a');
+    pc.thickLine(cx + 5, cy + 2, cx + 6 + (run ? f % 2 : 0), cy + 10, 1.4, CCH[0]); pc.px(cx + 6, cy + 11, '#e85a9a');
+    pc.ellipse(cx, cy - 0.5, 6.6, 6.2, CCH[1]);
+    pc.ellipse(cx + 0.6, cy + 1.8, 5, 4.6, CSK[1]); pc.ellipse(cx - 1.2, cy + 0.8, 2, 1.8, CSK[2]);
+    pc.poly([[cx - 6, cy], [cx - 3, cy - 5], [cx + 5, cy - 5], [cx + 6, cy], [cx + 2, cy - 2], [cx - 2, cy - 1]], CCH[2]);
+    const ey = cy + 2;
+    if (anim === 'cry') kidEyes(pc, cx - 2, cx + 2, ey, 'closed');
+    else kidEyes(pc, cx - 2, cx + 2, ey, anim === 'reach' ? 'sad' : 'open', '#2e1828', 1);
+    kidMouth(pc, cx + 1, cy + 5, anim === 'reach' ? (f ? 'open' : 'O') : anim === 'cry' ? 'wobble' : 'smile');
+    pc.outline('#3a2010');
+    if (anim === 'cry' || anim === 'reach') { pc.px(cx - 2, ey + 2 + f, '#8ad0ff'); pc.px(cx + 3, ey + 3 - f, '#8ad0ff'); }
+  },
+});
+
+// ------------------------------------------------------------- retrato da Mãe
+REG.portraits.has('mae') || (function () {
+  const tones = ['#c8e0c0', '#b4d2ae', '#a0c498'];
+  REG.portraits.set('mae', {
+    id: 'mae', name: 'Mãe', color: '#9cd0a0', exprs: ['neutral', 'happy', 'sad', 'surprised'],
+    draw(pc, expr, frame) {
+      const mouthOpen = (frame & 1) === 1, blink = (frame & 2) === 2;
+      // retalho de fundo com costura
+      pc.rect(2, 2, 44, 44, tones[0]);
+      for (let y = 2; y < 46; y++) for (let x = 2; x < 46; x++) if (((x >> 2) + (y >> 2)) % 2 === 0) pc.px(x, y, tones[1]);
+      pc.rect(2, 40, 44, 6, tones[2]);
+      pc.strokeRect(1, 1, 46, 46, '#1e3a24');
+      for (let i = 4; i < 44; i += 4) { pc.px(i, 3, '#ffffff'); pc.px(i, 44, '#ffffff'); pc.px(3, i, '#ffffff'); pc.px(44, i, '#ffffff'); }
+      // busto
+      ball(pc, 24, 52, 17, 13, CMC); pc.poly([[18, 40], [30, 40], [24, 48]], '#f6ecd8');
+      pc.rect(20, 32, 8, 8, CSK[1]); pc.rect(20, 32, 3, 8, CSK[2]);
+      ball(pc, 23, 22, 14, 15, CMH);
+      ball(pc, 25, 24, 10.5, 11, CSK, [0.16, 0.38, 0.9]);
+      pc.poly([[12, 18], [18, 9], [32, 9], [36, 17], [28, 13], [20, 15]], CMH[1]);
+      for (let a = -2.6; a < -1.3; a += 0.12) pc.px(R(24 + Math.cos(a) * 11), R(18 + Math.sin(a) * 11), CMH[3]);
+      const ey = 25, ec = '#2e1828';
+      for (const x of [19, 28]) {
+        if (blink || expr === 'happy') { pc.px(x - 1, ey + 1, ec); pc.hline(x, ey, 3, ec); pc.px(x + 3, ey + 1, ec); }
+        else { pc.rect(x, ey - 1, 3, 3, ec); pc.px(x, ey - 1, '#ffffff'); if (expr === 'surprised') pc.rect(x, ey - 2, 3, 4, ec); }
+        pc.hline(x - 1, ey - 4 - (expr === 'surprised' ? 1 : 0) + (expr === 'sad' && x > 24 ? 1 : 0), 4, CMH[0]);
+      }
+      pc.hline(16, 30, 3, '#f0a0a0'); pc.hline(31, 30, 3, '#f0a0a0');
+      if (mouthOpen || expr === 'surprised') { pc.rect(23, 32, 4, 3, '#6a2a34'); pc.hline(24, 34, 2, '#e86a7a'); }
+      else if (expr === 'sad') { pc.px(22, 34, '#9a3a44'); pc.hline(23, 33, 4, '#9a3a44'); pc.px(27, 34, '#9a3a44'); }
+      else { pc.px(22, 32, '#9a3a44'); pc.hline(23, 33, 4, '#9a3a44'); pc.px(27, 32, '#9a3a44'); }
+      if (expr === 'sad' || expr === 'happy') { pc.px(31, 28, '#bfe8ff'); pc.px(31, 29, '#8ad0ff'); }
+      pc.outline('#2a1620');
+    },
+  });
+})();

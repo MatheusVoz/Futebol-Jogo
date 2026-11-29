@@ -143,3 +143,25 @@ export function hooks(m, extra = {}) {
     },
   };
 }
+
+// ----------------------------------------------------------------- peças de percurso
+/** Buraco de x0 a x1 (até o fundo do mapa). */
+export const hole = (m, x0, x1, floor) => m.clear(x0, floor, x1, m.H - 1);
+/** Vão de 3 tiles com arco de botões por cima. */
+export const gap3 = (m, x, floor) => { hole(m, x, x + 2, floor); m.arc(x, floor - 3, 3, 1); return m; };
+/** Mureta de 2 tiles de altura. */
+export const low2 = (m, x, floor) => m.fill(x, floor - 2, x + 1, floor - 1, '%');
+/** Gatilho de perseguição (coluna de 4 células 's' — só nas fases do W4). */
+export const chaseAt = (m, x, floor, props) => { m.fill(x, floor - 4, x, floor - 1, 's'); m.props[`${x},${floor - 4}`] = props; return m; };
+/**
+ * Sala-desafio dentro de um móvel/rochedo maciço: bloco sólido x0..x1 × top..floor-1
+ * com interior oco (inTop..floor-1) e entrada por PAREDE COSTURADA ('S', Descosturar)
+ * na coluna x0, permanente depois de aberta. Devolve m (o miolo é montado pela fase).
+ */
+export function vault(m, { x0, x1, top, inTop, floor, ch = '%' }) {
+  m.fill(x0, top, x1, floor - 1, ch);
+  m.clear(x0 + 1, inTop, x1 - 1, floor - 1);
+  m.fill(x0, floor - 3, x0, floor - 1, 'S');
+  m.props[`${x0},${floor - 3}`] = { permanent: true };
+  return m;
+}

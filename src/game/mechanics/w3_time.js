@@ -898,9 +898,343 @@ registerEntity('w3_fast_zone', class extends TimeZone { constructor(l, x, y, p =
 registerEntity('w3_time_gate', TimeGate);
 registerEntity('w3_falling_clock', FallingClock);
 registerEntity('w3_conveyor', Conveyor);
+
+// ============================================================ PEÇAS DE CENA (fases mais memoráveis)
+//  x  w3_bell        SINO de latão. Soco (de lado, ↑ ou ↓ no ar) faz badalar: emite
+//                    level.signal(props.signal, true) (props.pulse = s até voltar a false).
+//                    Sem sinal = boia de quique: ↓+ataque no ar quica nele (pogo).
+//                    Pendurado por corrente até o teto (ou até lá em cima).
+//  y  w3_freeze_zone RUA CONGELADA: retângulo props.w × props.h tiles (canto sup. esq. =
+//                    célula) onde o tempo do mundo quase para (×0.02): inimigos, rolhas
+//                    no ar, pêndulos e relógios ficam parados — o Tico não. props.volley =
+//                    [[dx,dy,vx,vy],...] rolhas congeladas no ar (tiles/px·s). Some com
+//                    props.signal (ex.: um sino no fim da rua) e tudo volta a andar.
+//  z  w3_bell_race   CORRIDA DAS BADALADAS: ao receber props.start (sino), liga props.out
+//                    (portões com esse sinal abrem) por props.chimes badaladas de props.beat s;
+//                    na última, desliga (fecham). Chegar a props.finish (tile x) = vitória
+//                    (ficam abertos). Mostra o mostrador no alto da tela.
+//  1  w3_collapse    DESABAMENTO: quando o Tico cruza a célula (sentido props.dir 1/-1), uma
+//                    frente de desabamento corre até props.x1 (tile) a props.speed px/s:
+//                    blocos 'C' atrás dela despencam, caem destroços (sombra de aviso
+//                    antes dos que caem à frente), a tela treme. Rearma se o Tico voltar.
+//  2  w3_arena       ARENA: retângulo props.w × props.h; ao entrar, props.signal = true
+//                    (portões com invert fecham) e vêm as ondas props.waves =
+//                    [[[tipo,dx,dy],...],...]; venceu = sinal false (abrem) + props.clear.
+//  3  w3_bigface     MOSTRADOR GIGANTE de fundo (raio props.r tiles) centrado na célula —
+//                    cenário para o ponteiro gigante.
+// =============================================================================
+const BELLC = { hi: '#fff4b8', lt: '#f0c860', md: '#c8943a', dk: '#7a4a1e' };
+defineImage('w3_bell', 16, 16, (pc) => {
+  pc.rect(6, 0, 4, 2, IRON.md); pc.px(6, 0, IRON.hi);
+  pc.ellipse(8, 7, 5, 5, BELLC.md); pc.rect(3, 7, 11, 5, BELLC.md); pc.rect(1, 11, 15, 2, BELLC.md);
+  pc.vline(4, 5, 7, BELLC.lt); pc.vline(5, 3, 3, BELLC.hi); pc.px(4, 4, BELLC.hi);
+  pc.vline(12, 6, 6, BELLC.dk); pc.hline(2, 12, 13, BELLC.dk); pc.hline(3, 9, 10, BELLC.lt);
+  pc.rect(7, 13, 2, 2, IRON.dk); pc.px(7, 13, IRON.hi);
+  pc.outline(OUT);
+});
+class Bell extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = 16; this.h = 16; this.hittable = true; this.z = 10; this.drawMargin = 200;
+    this.sw = 0; this.swv = 0; this.cd = 0; this.glow = 0; this.ring = 0;
+    const tx = Math.floor((x + 8) / TILE), ty = Math.floor(y / TILE);
+    let k = ty - 1; while (k > 0 && !l.map.isSolid(tx, k - 1) && ty - k < 12) k--;
+    this.chainTop = l.map.isSolid(tx, k - 1) ? k * TILE : k * TILE - 96;
+  }
+  onHit(dmg, src, opts = {}) {
+    if (this.cd > 0) return opts.kind === 'down';   // ainda quica, mas não badala de novo
+    this.cd = 0.35; this.glow = 1; this.ring++;
+    this.swv += (src && src.cx < this.cx ? 1 : -1) * 6;
+    audio.sfx('clock_chime', { vol: 0.7, pitch: 1 + (this.props.pitch || 0) });
+    this.level.particles.emit('sparkle', this.cx, this.cy + 4, 6);
+    const s = this.props.signal;
+    if (s) {
+      this.level.signal(s, this.props.toggle ? !this.level.signals[s] : true);
+      if (this.props.pulse) this.pulseT = this.props.pulse;
+    }
+    return true;
+  }
+  update(dt) {
+    this.tickTimers(dt);
+    if (this.cd > 0) this.cd -= dt;
+    if (this.glow > 0) this.glow -= dt * 1.5;
+    this.swv += -this.sw * 40 * dt; this.swv *= Math.exp(-2.5 * dt); this.sw += this.swv * dt;
+    if (this.pulseT > 0 && (this.pulseT -= dt) <= 0) this.level.signal(this.props.signal, false);
+  }
+  draw(ctx) {
+    const x = Rn(this.x), y = Rn(this.y), cx = x + 8;
+    for (let yy = this.chainTop; yy < y; yy += 4) {
+      ctx.fillStyle = OUT; ctx.fillRect(cx - 2, yy, 4, 4);
+      ctx.fillStyle = (yy >> 2) % 2 ? IRON.hi : IRON.md; ctx.fillRect(cx - 1, yy + 1, 2, 2);
+    }
+    ctx.save();
+    ctx.translate(cx, y + 1); ctx.rotate(this.sw * 0.5); ctx.translate(-cx, -(y + 1));
+    drawImage(ctx, 'w3_bell', x, y);
+    if (this.glow > 0) { ctx.globalAlpha = this.glow * 0.6; ctx.fillStyle = '#fff6c8'; ctx.fillRect(x + 2, y + 3, 12, 10); ctx.globalAlpha = 1; }
+    ctx.restore();
+    if (!this.props.signal) { // boia de quique: setinha ↓ pulsando
+      const a = 0.4 + 0.3 * Math.sin(this.t * 4);
+      ctx.globalAlpha = a; ctx.fillStyle = '#fff4b8';
+      ctx.fillRect(cx - 2, y - 7, 5, 1); ctx.fillRect(cx - 1, y - 6, 3, 1); ctx.fillRect(cx, y - 5, 1, 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+class FreezeZone extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = (p.w || 10) * TILE; this.h = (p.h || 6) * TILE;
+    this.env = p.scale ?? 0.02; this.ply = 1; this.z = 45; this.drawMargin = 0; this.fade = 1;
+    this.alwaysUpdate = true; this.done = false;
+    zonesOf(l).push(this); ensureField(l);
+    this.motes = [];
+    for (let i = 0; i < Math.round(this.w * this.h / 900); i++) this.motes.push({ u: (i * 0.618) % 1, v: (i * 0.377 + 0.13) % 1, ph: i * 1.7 });
+    if (p.signal) l.onSignal(p.signal, (v) => { if (v) this.thaw(); });
+  }
+  init() {
+    for (const [dx, dy, vx, vy] of this.props.volley || []) {
+      const pr = new EnemyProjectile(this.level, this.x + dx * TILE + 8, this.y + dy * TILE + 8, { vx, vy, life: 40, color: '#c8905a', w: 6, h: 6 });
+      this.level.add(pr);
+    }
+  }
+  has(x, y) { return !this.done && x >= this.x && x < this.x + this.w && y >= this.y && y < this.y + this.h; }
+  thaw() {
+    if (this.done) return;
+    this.done = true;
+    audio.sfx('w3_fast', { vol: 0.7 }); audio.sfx('clock_chime', { vol: 0.6, pitch: 0.8 });
+    this.level.shake(0.3); this.level.flash('#e8f4ff', 0.25);
+    for (let i = 0; i < 16; i++) this.level.particles.emit('sparkle', this.x + Math.random() * this.w, this.y + Math.random() * this.h, 1, { colors: SLOWC });
+  }
+  update(dt) {
+    this.tickTimers(dt);
+    if (this.done) { this.fade -= dt * 2; if (this.fade <= 0) { this.onRemove(); this.remove(); } }
+  }
+  onRemove() { const zs = zonesOf(this.level), i = zs.indexOf(this); if (i >= 0) zs.splice(i, 1); }
+  draw(ctx) {
+    const x = Rn(this.x), y = Rn(this.y), a = Math.max(0, this.fade);
+    ctx.globalAlpha = 0.13 * a; ctx.fillStyle = '#a8d0ff'; ctx.fillRect(x, y, this.w, this.h);
+    ctx.globalAlpha = 0.5 * a; ctx.fillStyle = '#e8f4ff';
+    for (let i = 0; i < this.w; i += 6) { ctx.fillRect(x + i, y, 3, 1); ctx.fillRect(x + i, y + this.h - 1, 3, 1); }
+    for (let i = 0; i < this.h; i += 6) { ctx.fillRect(x, y + i, 1, 3); ctx.fillRect(x + this.w - 1, y + i, 1, 3); }
+    for (const m of this.motes) { // poeira parada no ar, cintilando
+      ctx.globalAlpha = a * (0.35 + 0.3 * Math.sin(this.t * 1.5 + m.ph));
+      ctx.fillRect(Rn(x + m.u * this.w), Rn(y + m.v * this.h), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+class BellRace extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = 1; this.h = 1; this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 90;
+    this.n = p.chimes || 12; this.beat = p.beat || 1.2; this.st = 'idle'; this.k = 0; this.bt = 0;
+    l.onSignal(p.start, (v) => { if (v && this.st !== 'run') this.begin(); });
+  }
+  begin() {
+    if (this.st === 'won') return;
+    this.st = 'run'; this.k = 0; this.bt = this.beat;
+    this.level.signal(this.props.out, true);
+    this.level.toast('Corra antes da última badalada!', 'icon_star');
+  }
+  update(dt) {
+    if (this.st !== 'run') return;
+    const p = this.level.player;
+    if (p && this.props.finish != null && p.cx > this.props.finish * TILE) {
+      this.st = 'won'; audio.sfx('secret_soft', { vol: 0.6 }); this.level.particles.emit('sparkle', p.cx, p.cy, 14);
+      this.level.signal(this.props.start, false);
+      return;
+    }
+    this.bt -= dt;
+    if (this.bt <= 0) {
+      this.k++; this.bt += this.beat;
+      audio.sfx('clock_chime', { vol: 0.55, pitch: this.k >= this.n - 2 ? 0.7 : 0.9 });
+      if (this.k >= this.n - 3) this.level.shake(0.08);
+      if (this.k >= this.n) {
+        this.st = 'idle';
+        this.level.signal(this.props.out, false); this.level.signal(this.props.start, false);
+      }
+    }
+  }
+  draw(ctx) {
+    if (this.st !== 'run') return;
+    const cam = this.level.camera, cx = Rn(cam.x + cam.viewW / 2), cy = Rn(cam.y + 30);
+    const left = this.n - this.k, frac = (this.k + (1 - this.bt / this.beat)) / this.n;
+    ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, TAU); ctx.fill();
+    ctx.fillStyle = CREAM.md; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, TAU); ctx.fill();
+    ctx.fillStyle = left <= 3 ? '#e04848' : '#c8943a';
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 11, -Math.PI / 2, -Math.PI / 2 + frac * TAU); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < this.n; i++) {
+      const a = (i / this.n) * TAU - Math.PI / 2;
+      ctx.fillStyle = i < this.k ? '#5a3048' : '#fff4b8';
+      ctx.fillRect(Rn(cx + Math.cos(a) * 16) - 1, Rn(cy + Math.sin(a) * 16) - 1, 3, 3);
+    }
+    ctx.fillStyle = OUT; ctx.fillRect(cx - 1, cy - 1, 3, 3);
+  }
+}
+
+class Debris extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = 12; this.h = 12; this.vy = p.vy || 40; this.z = 42; this.alwaysUpdate = true;
+    this.warn = p.warn || 0; this.kind = p.kind ?? Math.floor(Math.random() * 3); this.rot = Math.random() * 6;
+    this.gy = this.groundY();
+  }
+  groundY() {
+    const tx = Math.floor((this.x + 6) / TILE);
+    for (let ty = Math.max(0, Math.floor(this.y / TILE)); ty < this.level.map.rows; ty++) if (this.level.map.isSolid(tx, ty)) return ty * TILE;
+    return null;
+  }
+  update(dt) {
+    this.t += dt;
+    if (this.warn > 0) { this.warn -= dt; return; }
+    this.vy = Math.min(420, this.vy + 900 * dt); this.y += this.vy * dt; this.rot += dt * 8;
+    const p = this.level.player;
+    if (p && p.state !== 'dead' && rectsOverlap(p, this)) { p.hurt(1, this); this.pop(); return; }
+    if (this.level.map.rectSolid(this.x + 2, this.y + 4, this.w - 4, this.h - 4) || this.y > this.level.map.height + 32) this.pop();
+  }
+  pop() {
+    this.level.particles.emit('dust', this.cx, this.cy, 4);
+    this.level.particles.emit('hit', this.cx, this.cy, 2, { colors: [BRASS.lt, '#c86a4a'] });
+    this.remove();
+  }
+  draw(ctx) {
+    if (this.warn > 0 && this.gy != null) { // sombra de aviso no chão
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(this.t * 20); ctx.fillStyle = '#ff5a5a';
+      ctx.fillRect(Rn(this.x) - 2, this.gy - 2, 16, 2); ctx.globalAlpha = 1;
+      return;
+    }
+    const x = Rn(this.x), y = Rn(this.y);
+    const C = this.kind === 0 ? [BRASS.md, BRASS.lt] : this.kind === 1 ? ['#9a5444', '#b4664c'] : [CREAM.dk, CREAM.md];
+    ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, 14, 14);
+    ctx.fillStyle = C[0]; ctx.fillRect(x, y, 12, 12);
+    ctx.fillStyle = C[1]; ctx.fillRect(x + 1, y + 1, 5, 4);
+    if (this.kind === 0) { ctx.fillStyle = CREAM.md; ctx.fillRect(x + 3, y + 3, 6, 6); ctx.fillStyle = OUT; ctx.fillRect(x + 6, y + 4, 1, 3); }
+  }
+}
+
+class Collapse extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = 1; this.h = 1; this.alwaysUpdate = true;
+    this.dir = p.dir || 1; this.x0 = x + 8; this.x1 = (p.x1 ?? Math.floor(x / TILE) + this.dir * 30) * TILE + 8;
+    this.speed = p.speed || 105; this.st = 'idle'; this.front = this.x0; this.sp = 0; this.wp = 0; this.y0 = y;
+  }
+  update(dt) {
+    const L = this.level, p = L.player;
+    if (!p) return;
+    const rel = (p.cx - this.x0) * this.dir;
+    if (this.st === 'idle') {
+      if (rel > 0 && Math.abs(p.cy - this.y0) < 12 * TILE) {
+        this.st = 'run'; this.front = this.x0 - this.dir * 2 * TILE;
+        L.shake(0.5); audio.sfx('break_block', { pitch: 0.5, vol: 0.8 }); audio.sfx('clock_chime', { pitch: 0.5, vol: 0.6 });
+        L.toast('A torre está desabando! Corra!', 'icon_star');
+      }
+      return;
+    }
+    if (rel < -4 * TILE) { this.st = 'idle'; return; }      // voltou: rearma
+    if (this.st !== 'run') return;
+    this.front += this.dir * this.speed * dt;
+    if ((this.front - this.x1) * this.dir >= 0) { this.st = 'done'; L.shake(0.4); return; }
+    if (Math.random() < dt * 6) L.shake(0.12);
+    for (const e of L.entities) {
+      if (e.dead || e.constructor.type !== 'crumble' || e.st !== 'idle') continue;
+      if ((this.front - e.cx) * this.dir > 0 && Math.abs(e.cy - this.y0) < 14 * TILE) { e.crumble(); e.timer = 40; }
+    }
+    const cam = L.camera, top = cam.y - 16;
+    this.sp -= dt; this.wp -= dt;
+    if (this.sp <= 0) { this.sp = 0.1; L.add(new Debris(L, this.front - this.dir * (8 + Math.random() * 56), top, {})); }
+    if (this.wp <= 0) { this.wp = 0.75; L.add(new Debris(L, this.front + this.dir * (24 + Math.random() * 72), top, { warn: 0.8 })); }
+  }
+}
+
+class Arena extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.w = (p.w || 12) * TILE; this.h = (p.h || 6) * TILE; this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 90;
+    this.st = 'idle'; this.wave = 0; this.live = []; this.wt = 0;
+  }
+  inside(b) { return b.x >= this.x && b.x + b.w <= this.x + this.w && b.y >= this.y && b.y + b.h <= this.y + this.h; }
+  spawnWave() {
+    const L = this.level;
+    this.live = [];
+    for (const [type, dx, dy, pr] of this.props.waves[this.wave] || []) {
+      const ex = this.x + dx * TILE, ey = this.y + dy * TILE;
+      L.particles.emit('sparkle', ex + 8, ey + 8, 10, { colors: ['#ffd23f', '#ffffff', '#c8943a'] });
+      const e = L.spawn(type, ex, ey, { ...(pr || {}), pid: `arena:${this.props.pid}:${this.wave}:${dx},${dy}` });
+      if (e) { e.alwaysUpdate = true; this.live.push(e); }
+    }
+    audio.sfx('clock_chime', { vol: 0.6, pitch: 0.8 + this.wave * 0.1 });
+  }
+  update(dt) {
+    const L = this.level, p = L.player;
+    if (!p || this.st === 'won') return;
+    if (this.st === 'idle') {
+      if (p.state !== 'dead' && this.inside(p)) {
+        this.st = 'run'; this.wave = 0; L.signal(this.props.signal, true); L.shake(0.3);
+        audio.sfx('gate_open', { pitch: 0.7 }); L.toast(this.props.title || 'Arena! Derrote todos.', 'icon_star');
+        this.wt = 0.6;
+      }
+      return;
+    }
+    if (this.wt > 0) { if ((this.wt -= dt) <= 0) this.spawnWave(); return; }
+    if (this.live.every((e) => e.dead)) {
+      this.wave++;
+      if (this.wave >= (this.props.waves || []).length) {
+        this.st = 'won'; L.signal(this.props.signal, false); L.shake(0.2);
+        audio.sfx('secret_soft', { vol: 0.7 }); L.toast(this.props.clear || 'Arena vencida!', 'icon_check');
+        if (this.props.clearSignal) L.signal(this.props.clearSignal, true);
+      } else this.wt = 0.9;
+    }
+  }
+  draw(ctx) {
+    if (this.st !== 'run') return;
+    const cam = this.level.camera, cx = Rn(cam.x + cam.viewW / 2), y = Rn(cam.y + 22);
+    const n = (this.props.waves || []).length;
+    for (let i = 0; i < n; i++) {
+      const x = cx - n * 6 + i * 12;
+      ctx.fillStyle = OUT; ctx.fillRect(x, y, 9, 9);
+      ctx.fillStyle = i < this.wave ? '#6ad88a' : i === this.wave ? '#ffd23f' : '#5a3048'; ctx.fillRect(x + 1, y + 1, 7, 7);
+    }
+  }
+}
+
+function bigFace(r) {
+  const name = 'w3_bigface_' + r;
+  if (hasImage(name)) return name;
+  const R = r * TILE, S = R * 2 + 4, c = S / 2;
+  defineImage(name, S, S, (pc) => {
+    pc.circle(c, c, R + 1, OUT); pc.circle(c, c, R, BRASS.dk); pc.circle(c, c, R - 3, BRASS.md); pc.circle(c, c, R - 5, CREAM.dk); pc.circle(c - 1, c - 1, R - 6, CREAM.md);
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * TAU, big = i % 5 === 0, r0 = R - 8, r1 = big ? R - 16 : R - 11;
+      for (let s = r1; s <= r0; s++) { pc.px(Rn(c + Math.cos(a) * s), Rn(c + Math.sin(a) * s), big ? OUT : CREAM.dk); if (big) pc.px(Rn(c + Math.cos(a) * s) + 1, Rn(c + Math.sin(a) * s), OUT); }
+    }
+    pc.line(c - R * 0.5, c - R * 0.2, c + R * 0.1, c + R * 0.35, '#8a7a6a'); pc.line(c + R * 0.1, c + R * 0.35, c + R * 0.05, c + R * 0.7, '#8a7a6a');
+    pc.circle(c, c, 9, BRASS.dk); pc.circle(c, c, 7, BRASS.lt); pc.circle(c - 1, c - 1, 3, BRASS.hi);
+  });
+  return name;
+}
+class BigFace extends Entity {
+  constructor(l, x, y, p = {}) {
+    super(l, x, y, p);
+    this.R = (p.r || 6) * TILE; this.img = bigFace(p.r || 6);
+    this.x = x + 8 - this.R - 2; this.y = y + 8 - this.R - 2; this.w = this.h = this.R * 2 + 4; this.z = 0;
+  }
+  draw(ctx) { drawImage(ctx, this.img, Rn(this.x), Rn(this.y), { alpha: 0.85 }); }
+}
+registerEntity('w3_bell', Bell);
+registerEntity('w3_freeze_zone', FreezeZone);
+registerEntity('w3_bell_race', BellRace);
+registerEntity('w3_debris', Debris);
+registerEntity('w3_collapse', Collapse);
+registerEntity('w3_arena', Arena);
+registerEntity('w3_bigface', BigFace);
+
 const W3_LEGEND = {
   j: 'w3_clock_platform', l: 'w3_clock_hand', m: 'w3_gear', p: 'w3_pendulum', q: 'w3_slow_zone',
   s: 'w3_fast_zone', u: 'w3_time_gate', v: 'w3_falling_clock', w: 'w3_conveyor',
+  x: 'w3_bell', y: 'w3_freeze_zone', z: 'w3_bell_race', 1: 'w3_collapse', 2: 'w3_arena', 3: 'w3_bigface',
 };
 registerLegend(3, W3_LEGEND);
 

@@ -831,6 +831,50 @@ function paintFaceless(pc, x, y, kind, tod, hangLen = 0, flip = false) {
     pc.px(x + 2 * s, y + 3, '#d4b27a'); pc.px(x + 2 * s, y + 4, '#d4b27a');                           // costura solta
   }
 }
+
+/** Tronco GIGANTE que sobe do morro até fora da tela (paredes que tocam o topo do mapa
+ *  continuam para cima no motor). Pintado na camada da frente, mas SÓ dentro das
+ *  células sólidas (o Tico nunca está ali), cobrindo a textura de terra com casca. */
+function trunkWallDecor(d, map, tod) {
+  const X0 = d.x0 * 16, X1 = (d.x1 + 1) * 16, Y0 = d.y0 * 16, Y1 = (d.y1 + 1) * 16;
+  const bark = d.dead
+    ? (tod === 'night' ? ['#141018', '#1e1822', '#2a2230', '#0c080e'] : ['#2e2428', '#3e3236', '#54464a', '#1c1418'])
+    : (tod === 'night' ? ['#1e1620', '#2c2230', '#3a2e3e', '#120c14'] : tod === 'dusk' ? ['#3a2a30', '#4e3a3e', '#6a5050', '#22161c'] : ['#5a3e2a', '#74523a', '#946c4a', '#3a2618']);
+  const W = X1 - X0;
+  const front = { x: X0, y: Y0, w: W, h: Y1 - Y0 + 18, layer: 'front', paint(pc) {
+    for (let y = Y0; y < Y1 + 16; y++) {
+      // a casca desce até a primeira linha do morro e se abre em raízes
+      const flare = y >= Y1 ? Math.min(6, (y - Y1) >> 1) : 0;
+      for (let x = X0 - flare; x < X1 + flare; x++) {
+        const tx = Math.floor(x / 16), ty = Math.floor(y / 16);
+        if (map.get(tx, ty) !== T.SOLID) continue;
+        if (y >= Y1 && h2(x, y >> 2, 71) < (y - Y1) / 16) continue;   // raízes somem no morro
+        const u = (x - X0) / W;
+        const groove = Math.floor((x - X0 + Math.sin(y * 0.05 + x * 0.3) * 1.5) / 5);
+        let c = (x - X0) < 3 ? bark[2] : (X1 - x) <= 4 ? bark[0] : (groove & 1 ? bark[1] : bark[0]);
+        if (h2(groove, y >> 3, 72) < 0.08) c = bark[3];
+        if (u > 0.47 && u < 0.53 && (y & 3) < 2) c = THREAD[d.dead ? 2 : 1];   // costura central
+        pc.px(x, y, c);
+      }
+    }
+    // borda escura e remendo costurado
+    for (let y = Y0; y < Y1; y++) { pc.px(X0, y, OUT); pc.px(X1 - 1, y, OUT); }
+    const py = Math.round(Y0 + (Y1 - Y0) * 0.6), px0 = X0 + 4;
+    pc.rect(px0, py, 9, 10, d.dead ? '#4a3e4c' : '#6a3a52');
+    for (let i = 0; i < 9; i += 2) { pc.px(px0 + i, py, THREAD[0]); pc.px(px0 + i, py + 9, THREAD[0]); }
+    pc.ellipse(X1 - 12, Math.round(Y0 + (Y1 - Y0) * 0.35), 3, 4, bark[3]); pc.ellipse(X1 - 12, Math.round(Y0 + (Y1 - Y0) * 0.35) + 1, 2, 2.6, '#0a0608');
+  } };
+  // galhos/folhas saindo dos lados lá no alto (fundo, atrás dos tiles)
+  const leaf = d.dead ? null : (tod === 'night' ? ['#0c1a1c', '#1a3a38'] : tod === 'dusk' ? ['#2a2440', '#55456a'] : ['#1f4a2a', '#46903f']);
+  const back = { x: X0 - 60, y: Y0, w: W + 120, h: 90, layer: 'back', paint(pc) {
+    for (const [sx, dir, yy] of [[X0, -1, Y0 + 26], [X1, 1, Y0 + 52], [X0, -1, Y0 + 70]]) {
+      pc.thickLine(sx, yy + 8, sx + dir * 34, yy - 6, 2.4, bark[3]); pc.thickLine(sx, yy + 7, sx + dir * 34, yy - 7, 1.4, bark[1]);
+      if (leaf) { pc.circle(sx + dir * 38, yy - 10, 12, leaf[0]); pc.circle(sx + dir * 36, yy - 13, 8, leaf[1]); }
+      else { pc.line(sx + dir * 24, yy - 2, sx + dir * 30, yy - 16, bark[1]); }
+    }
+  } };
+  return [back, front];
+}
 /** Árvore grande da fase (dados `decor` da fase): tronco de feltro, copa de pompom e
  *  galhos que seguram as tábuas próximas. Pintada no fundo (atrás dos tiles). */
 function treePainter(d, runs, tod) {
@@ -970,6 +1014,10 @@ function decorate(map, rng, data) {
   }
   const trees = (data?.decor || []).filter((d) => d.t === 'tree');
   const treeDecor = trees.map((d) => treePainter(d, runs, tod));
+  for (const d of (data?.decor || []).filter((q) => q.t === 'trunkwall')) {
+    const [b, f] = trunkWallDecor(d, map, tod);
+    treeDecor.push(b); out.push(f);
+  }
   // brinquedos sem rosto citados pelas placas (fundo, sem colisão)
   for (const d of (data?.decor || []).filter((q) => q.t === 'faceless')) {
     const fx = Math.round(d.x * 16), fy = Math.round(d.y * 16);

@@ -277,7 +277,8 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.fill(131, 16, 135, 16, '^');
   m.put(130, 16, '@', { group: 'p1' });
   m.put(136, 16, '@', { group: 'p1', signal: 'portao1', latch: true });
-  m.ground(142, 150, 11); m.ground(141, 151, 12); m.ground(140, 152, 13); // morro (6 de altura: não dá p/ pular)
+  m.ground(142, 150, 11); m.ground(141, 151, 12); m.ground(140, 152, 13); // morro de raízes
+  m.fill(143, 0, 149, 10, '#');                               // tronco da Árvore-Mãe até o céu (nada passa por cima)
   m.clear(138, 17, 154, 18);                                  // vala + túnel por baixo do morro
   m.fill(140, 17, 152, 18, ':');
   m.put(140, 18, 'G', { signal: 'portao1' });                 // portão do teto do túnel ao chão
@@ -311,7 +312,7 @@ export function creek(m, x0, x1, top, depth = 3) {
     id: 'w1_2', world: 1, index: 2, name: 'Altar da Primeira Costura', subtitle: 'Mundo 1-2',
     music: 'w1_level', tileset: 'w1', background: 'w1', timeOfDay: 'day', parTime: 190,
     darkness: 0, ambient: 'w1_fireflies', oxygen: false,
-    decor: [{ t: 'tree', x: 163, base: 17, top: 8 }, { t: 'tree', x: 80.5, base: 17, top: 6 }],
+    decor: [{ t: 'tree', x: 163, base: 17, top: 8 }, { t: 'tree', x: 80.5, base: 17, top: 6 }, { t: 'trunkwall', x0: 143, x1: 149, y0: 0, y1: 10 }],
     map: m.build(), props: m.props, objects: m.objects,
   });
 }
