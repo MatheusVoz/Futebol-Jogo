@@ -143,9 +143,11 @@ function drawKneeling(ctx, C, t) {
     ctx.fillStyle = '#0c0816'; ctx.fillRect(RN(x0) - 1, RN(fy - h) - 1, RN(7 * s) + 2, RN(h) + 1);
     ctx.fillStyle = i % 3 === 0 ? P2 : i % 3 === 1 ? P1 : P0; ctx.fillRect(RN(x0), RN(fy - h), RN(7 * s), RN(h));
   }
-  ctx.fillStyle = '#0c0816'; ctx.fillRect(RN(fx - 18 * s), RN(C.y - 2), RN(36 * s), RN(fy - C.y));
-  ctx.fillStyle = P1; ctx.fillRect(RN(fx - 17 * s), RN(C.y - 1), RN(34 * s), RN(fy - C.y - 2));
-  ctx.fillStyle = '#8a78b0'; for (let x = -14; x < 14; x += 3) ctx.fillRect(RN(fx + x * s), RN(fy - 6 * s), 1, 1);
+  const my = (C.y + fy) / 2 + 1, ry = Math.max(3, (fy - C.y) / 2 + 2);
+  ctx.fillStyle = '#0c0816'; ctx.beginPath(); ctx.ellipse(fx + 2 * s, my, 21 * s, ry + 1, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = P1; ctx.beginPath(); ctx.ellipse(fx + 2 * s, my, 20 * s, ry, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = P2; ctx.beginPath(); ctx.ellipse(fx - 6 * s, my - ry * 0.3, 9 * s, ry * 0.5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#8a78b0'; for (let x = -14; x < 18; x += 3) ctx.fillRect(RN(fx + x * s), RN(my + ry * 0.4), 1, 1);
   const D = { ...C, leak: C.leak ?? 1 };
   drawCostureiro(ctx, D, t);
   C.eyes = D.eyes; C.face = D.face; C.hand = D.hand;
@@ -238,7 +240,7 @@ function drawSeam(ctx, S, t) {
   // a costura entre os mundos, no alto: um rasgo comprido costurado com fio dourado
   const k = S.seam ?? 1, open = S.seamOpen ?? 0.4;
   if (k <= 0.01) return;
-  const y0 = -150, x0 = -260, x1 = 300;
+  const y0 = -105, x0 = -260, x1 = 300;
   ctx.save(); ctx.globalAlpha *= k;
   for (let x = x0; x <= x1; x += 2) {
     const u = (x - x0) / (x1 - x0), hw = Math.sin(u * Math.PI) * 9 * open, y = y0 + Math.sin(u * 5 + t * 0.6) * 3;
@@ -246,7 +248,7 @@ function drawSeam(ctx, S, t) {
     ctx.fillStyle = '#ffd23f';
     if ((x >> 1) % 5 === 0) { ctx.fillRect(x, RN(y - hw - 3), 1, 3); ctx.fillRect(x, RN(y + hw), 1, 3); }
   }
-  drawGlow(ctx, 20, y0, 80 * open + 20, S.seamColor || '#ffe9a0', 0.25 * k);
+  drawGlow(ctx, 20, y0, Math.min(160, 80 * open + 20), S.seamColor || '#ffe9a0', 0.25 * k);
   ctx.restore();
 }
 registerStage('coracao', (ctx, cs) => {
@@ -435,7 +437,7 @@ function drawMemory(ctx, cs) {
   ctx.globalAlpha = k * 0.35;
   for (let i = 0; i < 6; i++) { ctx.fillRect(0, 0, 6 - i, ph); ctx.fillRect(pw - 6 + i, 0, 6 - i, ph); ctx.fillRect(0, 0, pw, 4 - (i >> 1)); ctx.fillRect(0, ph - 4 + (i >> 1), pw, 4 - (i >> 1)); }
   ctx.restore();
-  if (M.label) font.draw(ctx, M.label, RN(W / 2), y0 - 4 - 10, { align: 'center', color: warm ? '#ffe0a0' : '#d8d0ff', shadow: '#05030a' });
+  if (M.label) font.draw(ctx, M.label, x0 + 6, y0 + 5, { color: warm ? '#ffe0a0' : '#e8e0ff', outline: '#05030a' });
 }
 function* showMem(cs, id, label) {
   const S = cs.S;
@@ -460,7 +462,7 @@ registerCutscene('ending_choice', {
     cs.sfx('boss_roar', { pitch: 0.45, vol: 0.4 });
     yield* cs.parallel(tws(cs, C, { vis: 1 }, 0.35), b ? tws(cs, b, { alpha: 0 }, 0.35) : null);
     if (b) b.alpha = 0;
-    yield* tws(cs, C, { y: fy - 20, lean: 0.32 * -side, head: 0.45 * -side, arm: 1.5, eye: 0.35 }, 0.7, 'inQuad');
+    yield* tws(cs, C, { y: fy - 12, lean: 0.32 * side, head: 0.35 * side, arm: side < 0 ? 2.1 : 1.0, eye: 0.35 }, 0.7, 'inQuad');
     cs.sfx('land'); cs.shake(0.35); cs.particles('dust', bx, fy, 14); cs.particles('thread', bx, fy - 40, 10, { colors: [THREAD, '#e0a0ff'] });
     yield 0.8;
     // o Tico se aproxima, devagar
@@ -503,7 +505,7 @@ registerCutscene('ending_heart', {
   run: function* (cs) {
     const S = cs.S = { heart: 1, hx: 40, seam: 1, seamOpen: 0.5, mem: null, memDark: 0, white: 1, ending: 'mend', voAnim: 'sew' };
     Object.assign(cs.cam, { x: 6, y: -12, zoom: 1.6 });
-    const C = { x: 52, y: 18, floor: 40, lean: 0.28, head: 0.5, arm: 1.55, bend: 0.25, spread: 0.12, eye: 0.35, mouth: 0, vis: 1, scale: 1, leak: 1, dissolve: 0, tears: 0, stitched: 0 };
+    const C = { x: 52, y: 27, floor: 40, lean: -0.3, head: -0.3, arm: 2.1, bend: 0.25, spread: 0.12, eye: 0.35, mouth: 0, vis: 1, scale: 1, leak: 1, dissolve: 0, tears: 0, stitched: 0 };
     costActor(cs, C, 6);
     const tico = toyTico(cs, { anim: 'idle', x: -30, y: 40, z: 8 });
     const fiapo = cs.actor({ sprite: 'cs_fiapo', anim: 'sit', x: 52, y: 40, z: 7, alpha: 0, scale: 1 });
@@ -577,7 +579,7 @@ registerCutscene('ending_heart', {
       cs.flash('#fff6d8', 0.5); S.heartColor = GOLD; cs.music('ending', { fade: 2 });
       yield* tws(cs, F, { a: 0 }, 0.5);
       tico.anim = 'idle';
-      yield* cs.parallel(cs.pan(10, -14, 1), cs.zoom(2, 1), tws(cs, C, { eye: 0.9, lean: 0.12, head: 0.2 }, 1));
+      yield* cs.parallel(cs.pan(10, -14, 1), cs.zoom(2, 1), tws(cs, C, { eye: 0.9, lean: -0.12, head: -0.15 }, 1));
       yield* cs.say([
         { who: 'tico', expr: 'happy', text: 'Ela nunca te esqueceu, Fiapo. Eu sei porque eu vi. Olha.', at: tico },
       ]);
@@ -597,7 +599,7 @@ registerCutscene('ending_heart', {
       // ele encolhe e vira o bonequinho
       cs.sfx('magic_hum'); cs.sfx('heal');
       yield* cs.parallel(cs.pan(30, 6, 1.6), cs.zoom(2.4, 1.6),
-        tws(cs, C, { scale: 0.25, y: 34, vis: 0, eye: 0 }, 2.2, 'inQuad'),
+        tws(cs, C, { scale: 0.25, y: 37, vis: 0, eye: 0 }, 2.2, 'inQuad'),
         (function* () { for (let i = 0; i < 14; i++) { cs.particles('sparkle', 52 + (Math.random() - 0.5) * 30, 10 - Math.random() * 50, 3); yield 0.15; } })(),
         (function* () { yield 1.4; cs.flash('#fff6d8', 0.5); cs.particles('stars_burst', 52, 26, 22, { colors: [GOLD, '#ffffff', '#ff9ad8'] }); yield* tws(cs, fiapo, { alpha: 1 }, 0.6); })());
       fiapo.setAnim('sit');
@@ -623,7 +625,7 @@ registerCutscene('ending_heart', {
       yield 0.3;
       cs.sfx('thread_snap'); cs.shake(0.5); cs.flash('#ffffff', 0.25);
       F.a = 0; C.leak = 0; S.heart = 0.2; cs.music(null, { fade: 1 });
-      yield* cs.parallel(cs.pan(44, -20, 0.8), cs.zoom(2.4, 0.8), tws(cs, C, { lean: 0.5, head: 0.7, eye: 0.15 }, 0.8));
+      yield* cs.parallel(cs.pan(44, -20, 0.8), cs.zoom(2.4, 0.8), tws(cs, C, { lean: -0.5, head: -0.6, eye: 0.15 }, 0.8));
       C.mouth = 1;
       yield* cs.say([{ who: 'costureiro', expr: 'sad', text: '...Celeste...', wait: 1.8 }]);
       C.mouth = 0;

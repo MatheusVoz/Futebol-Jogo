@@ -624,9 +624,9 @@ class TailorBoss extends Enemy {
   throwClock() {
     const L = this.level, t = this.target(), ox = this.cx, oy = this.y + 20;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox) - ox);
-    for (let i = 0; i < 3; i++) {
-      const a = base + (i - 1) * 0.35;
-      L.add(new TailorNeedle(L, ox, oy, { vx: Math.cos(a) * 115, vy: Math.sin(a) * 115, warn: 0.2 + i * 0.22, clock: true }));
+    for (let i = 0; i < 2; i++) {
+      const a = base + (i - 0.5) * 0.5;
+      L.add(new TailorNeedle(L, ox, oy, { vx: Math.cos(a) * 105, vy: Math.sin(a) * 105, warn: 0.3 + i * 0.3, clock: true }));
     }
     audio.sfx('clock_tick'); audio.sfx('whoosh');
   }
@@ -731,7 +731,7 @@ class TailorBoss extends Enemy {
           // 2 agulhas dos lados, na altura do Tico, uma de cada vez (pule as duas)
           if (p) [-1, 1].forEach((sx, i) => {
             const x = clamp(p.cx + sx * 84, AX0 + 8, AX1 - 8);
-            L.add(new TailorNeedle(L, x, p.cy, { vx: -sx * 135, vy: 0, warn: 1.1 + i * 0.45, damage: 1 }));
+            L.add(new TailorNeedle(L, x, p.cy, { vx: -sx * 130, vy: 0, warn: 1.1 + i * 0.65, damage: 1 }));
           });
           spawnFloatingText(L, this.cx, this.y - 14, 'PARE!', GOLD);
           this.go('frozen');

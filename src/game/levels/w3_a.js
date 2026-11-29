@@ -91,14 +91,14 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.line(119, 123, 17);
   m.clear(124, G, 126, G); m.put(125, G, 'D', { signal: 'w31_gate' });
   m.fill(130, 0, 132, 16, '%'); m.put(131, 20, 'G', { signal: 'w31_gate' });   // torre da guarita até o céu
-  m.fill(137, 12, 149, 12, '%');                              // marquise com morcegos
-  m.put(141, 13, 'g'); m.put(147, 13, 'g');
+  m.fill(137, 14, 149, 14, '%');                              // marquise com morcegos
+  m.put(141, 15, 'g'); m.put(147, 15, 'g');
   m.line(138, 148, 19, 'o', 2);
   // DESAFIO OPCIONAL "Sinos do Abismo": gancho no ilhó → marquise → quique (↓+soco) nos sinos → baú
   m.put(135, 13, '@'); m.sign(136, 20, 'w3_sign_bells');
-  m.line(139, 148, 11, 'o', 3);
-  for (const [bx, by] of [[152, 12], [156, 11], [160, 12], [164, 11], [168, 12]]) m.put(bx, by, 'x');
-  m.fill(174, 11, 178, 11, '%'); m.put(176, 10, 'c', { contents: 'buttons:25' }); m.put(178, 10, 'o');
+  m.line(139, 148, 13, 'o', 3);
+  for (const [bx, by] of [[152, 15], [155, 15], [158, 14], [161, 15], [164, 14], [167, 15], [170, 15]]) m.put(bx, by, 'x');
+  m.fill(173, 15, 177, 15, '%'); m.put(175, 14, 'c', { contents: 'buttons:25' }); m.put(177, 14, 'o');
   m.put(145, 20, 'a');
   // --- G: abismo com pedras que desmoronam -----------------------------------
   pit(m, 152, 173, G);
@@ -140,7 +140,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.put(247, 16, 'E');
   // fachadas ao fundo
   back(m, 8, 11, 14, 20); back(m, 19, 14, 25, 20); back(m, 32, 11, 42, 19); back(m, 55, 15, 59, 20);
-  back(m, 86, 10, 94, 20); back(m, 102, 5, 105, 20); back(m, 110, 12, 128, 20); back(m, 137, 13, 149, 20);
+  back(m, 86, 10, 94, 20); back(m, 102, 5, 105, 20); back(m, 110, 12, 128, 20); back(m, 137, 15, 149, 20);
   back(m, 174, 12, 185, 20); back(m, 233, 10, 240, 20);
 
   registerLevel({
