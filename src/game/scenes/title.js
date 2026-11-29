@@ -461,7 +461,7 @@ registerScene('settings', SettingsScene);
 
 // ================================================================== CREDITS
 const ROLES = [
-  'Direção e Programação do Motor', 'Arte do Tico', 'Retratos', 'Mundos 1-5', 'Música', 'Efeitos Sonoros',
+  'Programação do Motor', 'Arte do Tico', 'Retratos', 'Mundos 1-5', 'Música', 'Efeitos Sonoros',
   'Habilidades', 'Inimigos e Chefes', 'Fases', 'História e Diálogos', 'Cutscenes', 'Interface',
 ];
 const curtainCache = new Map();
@@ -502,7 +502,9 @@ class CreditsScene extends Scene {
     const lines = [
       { k: 'logo', hgt: 92 },
       { k: 'big', s: 'STITCHED WORLDS', hgt: 12 }, { k: 'sub', s: 'O Último Brinquedo', hgt: 22 },
-      { k: 'text', s: 'Um jogo feito por uma equipe de agentes Claude', hgt: 30 },
+      { k: 'role', s: 'Diretor Principal', hgt: 11, icon: 'icon_star' },
+      { k: 'name', s: 'Bernardo Fulem Rilko Jacinto', hgt: 30 },
+      { k: 'text', s: 'Desenvolvido com uma equipe de agentes Claude', hgt: 30 },
     ];
     ROLES.forEach((r, i) => {
       lines.push({ k: 'role', s: r, hgt: 11, icon: ['icon_thread', 'icon_star', 'icon_button', 'icon_patch'][i % 4] });
