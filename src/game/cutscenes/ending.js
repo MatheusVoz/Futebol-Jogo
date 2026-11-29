@@ -830,7 +830,7 @@ registerCutscene('ending_mend', {
     Object.assign(cs.cam, { x: -186, y: -76, zoom: 1.8 });
     Object.assign(tico, { anim: 'lying', frame: 0, rot: 0, x: TB.x, y: TB.y, z: 6, eyeX: -21, eyeY: -11, flip: false });
     const armL = cs.actor({ sprite: 'cs_lia', anim: 'arm_hug', x: LX, y: LY, z: 7 });
-    fiapo.setAnim('sit'); Object.assign(fiapo, { x: 180, y: 14, z: 5, flip: true });
+    fiapo.setAnim('sit'); Object.assign(fiapo, { x: 180, y: 18, z: 5, flip: true });
     cs.sfx('page_turn');
     yield* tws(cs, S, { white: 0 }, 2.2, 'linear');
     yield* cs.parallel(cs.pan(-120, -70, 4), (function* () { yield 0.5; yield* cs.caption('A tempestade passou.', 2.6); })());
@@ -901,7 +901,7 @@ registerCutscene('ending_mend', {
     S.sit = 'cry';
     yield* cs.say([{ who: 'lia', expr: 'happy', text: 'Então agora ele tá em casa. E ninguém aqui fica sozinho. Né, Tico?' }]);
     S.sit = 'hug'; arms.setAnim('arms_hug');
-    fiapo.x = 86; fiapo.y = 1; tico.x = 64;
+    fiapo.x = 88; fiapo.y = 1; tico.x = 66;
     cs.sfx('heal', { vol: 0.5 });
     cs.particles('stars_burst', 64, -26, 10, { colors: [GOLD, '#ffffff', '#ff9ad8'] });
     yield 1;

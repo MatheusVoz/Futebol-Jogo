@@ -98,7 +98,7 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, h
 // w5_bonus — O Último Fio.
 // =============================================================================
 {
-  const m = grid(220, 24);
+  const m = grid(300, 24);
   const B = (x0, x1, top) => isle(m, x0, x1, top, 24 - top, '#');
   B(0, 12, 18); m.put(2, 17, 'P'); m.sign(5, 17, 'w5_sign_bonus');
   m.put(14, 14, 'q', { dx: 6, dy: 2 });
@@ -121,11 +121,30 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, h
   B(173, 184, 17); m.put(178, 16, 'b'); m.line(174, 183, 14, 'o', 3);
   B(191, 219, 15); m.put(194, 14, 'h');
   m.put(204, 14, 'M', { memory: 'mem_10' }); m.put(208, 14, 'T'); m.line(198, 202, 12);
-  m.put(215, 14, 'E');
+  m.put(213, 14, 'K');
+  // --- o último corredor: passarelas que viram sozinhas + ponte que desaba -------------
+  B(224, 229, 13);
+  rect(m, 231, 12, 233, 12, 'm'); rect(m, 235, 11, 237, 11, 'p'); rect(m, 239, 12, 241, 12, 'm');
+  for (const x of [232, 236, 240]) m.put(x, 9, 'o');
+  phaseFlip(m, { id: 'wbf', x0: 230, x1: 243, period: 2.2 });
+  B(244, 250, 13); m.put(247, 8, 'g');
+  m.fill(251, 13, 258, 13, 'u'); m.put(255, 13, '#');
+  // --- ilha final: arena do Último Fio + pilha oca secreta ---------------------------------
+  B(260, 299, 14); m.put(261, 13, 'K');
+  arena(m, { id: 'wba', x0: 264, x1: 280, floor: 14, title: 'O Último Fio resiste!', reward: { x: 272, y: 13, contents: 'buttons:30' }, waves: [
+    [['w5_needlebat', 268, 7], ['w5_needlebat', 276, 7], ['w5_echo', 272, 13]],
+    [['w5_patchgolem', 268, 13], ['w5_riftweaver', 276, 13]],
+    [['w5_sentinel', 268, 6], ['w5_sentinel', 276, 6], ['w5_patchgolem', 272, 13], ['w5_needlebat', 272, 6]],
+  ] });
+  m.fill(284, 10, 294, 13, '#'); m.clear(284, 11, 293, 13);
+  m.put(286, 13, 'X'); m.line(288, 291, 12); m.put(292, 13, 'r'); m.put(290, 13, 'h');
+  hide(m, 284, 11, 293, 13);
+  m.line(285, 293, 9, 'o', 2);
+  m.put(297, 13, 'E');
 
   registerLevel({
     ...W5, id: 'w5_bonus', index: 7, name: 'O Último Fio', subtitle: 'Mundo 5 - Bônus',
-    music: 'w5_calm', timeOfDay: 'dusk', parTime: 130, darkness: 0, bonus: true,
-    map: m.build(), props: m.props, objects: m.objects,
+    music: 'w5_calm', timeOfDay: 'dusk', parTime: 200, darkness: 0, bonus: true,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }

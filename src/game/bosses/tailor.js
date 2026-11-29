@@ -506,7 +506,7 @@ class TailorBoss extends Enemy {
     let mul;
     if (this.stunned) mul = 1;
     else if (f === 'ocean' && this.armored) { audio.sfx('armor_clink', { cooldown: 0.1 }); this.hint('Coral duro! Espere ele cansar (ou descosture).'); return false; }
-    else mul = 0.33;
+    else mul = 0.35;
     return this.hurtRaw(amount * mul);
   }
   hurtRaw(n) {
@@ -674,7 +674,7 @@ class TailorBoss extends Enemy {
       case 'lash':
         if (this.lash && p && p.state !== 'dead' && segDist(p.cx, p.cy, this.lash.x0, this.lash.y0, this.lash.x1, this.lash.y1) < 10) p.hurt(1, this);
         if (this.st >= 0.3) {
-          this.clearLash(); this.go('tired'); this.stunDur = 1.6;   // depois da chicotada: CANSADO = janela de soco
+          this.clearLash(); this.go('tired'); this.stunDur = 1.7;   // depois da chicotada: CANSADO = janela de soco
           if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 14, 'Cansado! Soque agora!', GOLD); }
         }
         break;

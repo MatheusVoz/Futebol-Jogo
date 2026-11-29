@@ -95,7 +95,7 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   m.put(141, 13, 'g'); m.put(147, 13, 'g');
   m.line(138, 148, 19, 'o', 2);
   // DESAFIO OPCIONAL "Sinos do Abismo": gancho no ilhó → marquise → quique (↓+soco) nos sinos → baú
-  m.put(135, 13, '@');
+  m.put(135, 13, '@'); m.sign(136, 20, 'w3_sign_bells');
   m.line(139, 148, 11, 'o', 3);
   for (const [bx, by] of [[152, 12], [156, 11], [160, 12], [164, 11], [168, 12]]) m.put(bx, by, 'x');
   m.fill(174, 11, 178, 11, '%'); m.put(176, 10, 'c', { contents: 'buttons:25' }); m.put(178, 10, 'o');
