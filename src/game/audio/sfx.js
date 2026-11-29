@@ -405,6 +405,22 @@ def('text_blip_low', (k) => { // vozes graves (chefes, rei, baleia)
   k.tone({ w: 'square', f: 240, f2: 210, pt: 0.04, a: 0.003, d: 0.035, v: 0.04, lp: 1000 });
 });
 
+// ---- vozes estilo "Undertale": um bip por letra, timbre próprio por personagem
+const voice = (w, f, opts = {}) => (k) => {
+  k.tone({ w, f, f2: f * (opts.drop ?? 0.9), pt: opts.pt ?? 0.03, a: 0.002, d: opts.d ?? 0.04, v: opts.v ?? 0.2, lp: opts.lp ?? 3600 });
+  if (opts.sub) k.tone({ w: 'square', f: f / 2, f2: f / 2 * (opts.drop ?? 0.9), pt: 0.03, a: 0.002, d: (opts.d ?? 0.04) * 0.8, v: opts.sub, lp: 1400 });
+};
+def('voice_tico', voice('square', 620, { v: 0.11, d: 0.035, lp: 2600, drop: 0.92 }));      // dinossaurinho: agudo e fofo
+def('voice_lia', voice('sine', 880, { v: 0.22, d: 0.05, drop: 1.04 }));                    // criança: doce, sobe no fim
+def('voice_vo', voice('triangle', 420, { v: 0.22, d: 0.06, drop: 0.95 }));                 // avó: suave e calma
+def('voice_bolha', voice('sawtooth', 520, { v: 0.09, d: 0.05, drop: 0.6, pt: 0.04, lp: 2200 })); // pata: grasnado
+def('voice_luzinha', voice('sine', 1240, { v: 0.16, d: 0.03, drop: 1.12 }));               // vaga-lume: tilintar
+def('voice_tique', voice('square', 760, { v: 0.08, d: 0.02, drop: 1, lp: 4200 }));          // relógio: tique seco
+def('voice_soft', voice('triangle', 560, { v: 0.2, d: 0.045 }));                            // NPCs em geral
+def('voice_deep', voice('sawtooth', 150, { v: 0.1, d: 0.07, drop: 0.85, lp: 900, sub: 0.08 })); // chefes: grave
+def('voice_villain', voice('square', 200, { v: 0.09, d: 0.06, drop: 0.8, lp: 1200, sub: 0.07 })); // Costureiro
+def('voice_narr', voice('sine', 330, { v: 0.12, d: 0.05, drop: 1 }));                        // narrador: discreto
+
 def('page_turn', (k) => { // folha virando + leve batida ao assentar
   k.noise({ c: 'pink', fl: { type: 'bandpass', f: 1600, f2: 4200, t: 0.14, q: 0.9 }, a: 0.07, h: 0.03, d: 0.12, v: 0.3, tr: { r: 38, d: 0.55 } });
   k.noise({ c: 'crackle', hp: 2000, a: 0.02, h: 0.05, d: 0.1, v: 0.12 });

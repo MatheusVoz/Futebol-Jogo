@@ -33,6 +33,12 @@ const BASE_CPS = 42;               // letras por segundo (x textSpeed x line.spe
 const OUTLINE = '#1b1030';
 const CREAM = '#fff8e8';
 const LOW_VOICES = new Set(['coelho', 'rei', 'baleia', 'mae_sombras', 'costureiro']);
+/** Voz (bip por letra, estilo Undertale) de cada personagem — sfx em audio/sfx.js. */
+const VOICES = {
+  tico: 'voice_tico', lia: 'voice_lia', vo_celeste: 'voice_vo', capita_bolha: 'voice_bolha', luzinha: 'voice_luzinha',
+  tique_taque: 'voice_tique', costureiro: 'voice_villain', coelho: 'voice_deep', rei: 'voice_deep', baleia: 'voice_deep',
+  mae_sombras: 'voice_deep', narrador: 'voice_narr',
+};
 const ADVANCE = ['jump', 'confirm', 'attack'];
 
 // ----------------------------------------------------------------- helpers
@@ -397,7 +403,8 @@ export class DialogueBox {
     const base = 0.85 + (hashString(who || 'x') % 40) / 100;
     const code = ch.charCodeAt(0);
     const pitch = base * (1 + (((code * 7) % 7) - 3) * 0.035);
-    audio.sfx(LOW_VOICES.has(who) ? 'text_blip_low' : 'text_blip', { pitch, cooldown: 0.03, vol: line.kind === 'narrator' ? 0.45 : 0.8 });
+    const v = VOICES[who] || (LOW_VOICES.has(who) ? 'voice_deep' : who === 'narrador' || line.kind === 'narrator' ? 'voice_narr' : 'voice_soft');
+    audio.sfx(v, { pitch, cooldown: 0.045, vol: 1 });
   }
 
   // ---------------------------------------------------------------- draw
