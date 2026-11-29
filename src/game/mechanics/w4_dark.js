@@ -387,6 +387,8 @@ class Chaser extends Entity {
   constructor(l, x, y, p = {}) {
     super(l, x, y, p);
     this.dir = p.dir || 1; this.front = x; this.speed = p.speed ?? 112;
+    // skin 'void' (Mundo 5): a dimensão se DESFAZENDO — tecido carmim com fios dourados
+    this.pal = p.skin === 'void' ? { body: '#1e0418', hand: '#ffd23f', eye: '#ff4f8a', pupil: '#ffffff', part: 'thread' } : { body: '#05030a', hand: '#4a2a7a', eye: EYE, pupil: '#ff5a3c', part: 'shadow' };
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 60; this.dying = 0; this.beat = 0;
   }
   update(dt) {
@@ -406,7 +408,7 @@ class Chaser extends Entity {
     if (dist < 140 && (this.beat -= dt) <= 0) { this.beat = 0.6; audio.sfx('heartbeat', { vol: 0.5 }); }
     this.x = this.dir > 0 ? this.front - 400 : this.front; this.w = 400;
     this.y = cam.y - 20; this.h = (cam.viewH || 260) + 40;
-    if (Math.random() < dt * 25) L.particles.emit('shadow', this.front + rand(-6, 6), this.y + rand(20, this.h - 20), 1);
+    if (Math.random() < dt * 25) L.particles.emit(this.pal.part, this.front + rand(-6, 6), this.y + rand(20, this.h - 20), 1);
   }
   dissolve() {
     if (this.dying) return;
@@ -419,16 +421,16 @@ class Chaser extends Entity {
     for (let i = 0; i < 3; i++) out.push({ x: this.front - this.dir * (18 + i * 22), y: this.y + this.h * (0.3 + i * 0.22) + Math.sin(this.t * 1.3 + i) * 6, open: Math.floor(this.t * 0.9 + i * 1.7) % 4 !== 0 });
     return out;
   }
-  drawLight(lt) { if (!this.dying) for (const e of this.eyes()) if (e.open) lt.add(e.x, e.y, 18, EYE, 0.9); }
+  drawLight(lt) { if (!this.dying) for (const e of this.eyes()) if (e.open) lt.add(e.x, e.y, 18, this.pal.eye, 0.9); }
   draw(ctx) {
     const a = this.dying ? Math.max(0, 1 - this.dying / 1.2) : 1, d = this.dir, t = this.t;
-    ctx.globalAlpha = 0.93 * a; ctx.fillStyle = '#05030a';
+    ctx.globalAlpha = 0.93 * a; ctx.fillStyle = this.pal.body;
     for (let yy = this.y; yy < this.y + this.h; yy += 4) {
       const o = Math.sin(yy * 0.06 + t * 5) * 7 + Math.sin(yy * 0.17 - t * 3) * 3;
       const edge = this.front + d * o;
       if (d > 0) ctx.fillRect(Rn(edge - 420), Rn(yy), 420, 4); else ctx.fillRect(Rn(edge), Rn(yy), 420, 4);
     }
-    ctx.fillStyle = '#4a2a7a';
+    ctx.fillStyle = this.pal.hand;
     for (let i = 0; i < 4; i++) {          // mãos que se esticam
       const hy = this.y + this.h * (0.2 + i * 0.2), reach = 10 + Math.max(0, Math.sin(t * 2.2 + i * 1.9)) * 18;
       for (let s = 0; s < reach; s += 2) ctx.fillRect(Rn(this.front + d * s), Rn(hy + Math.sin(s * 0.3 + t * 4) * 2), 2, 2);
@@ -436,8 +438,8 @@ class Chaser extends Entity {
     }
     for (const e of this.eyes()) {
       if (!e.open) continue;
-      ctx.fillStyle = EYE; ctx.fillRect(Rn(e.x) - 4, Rn(e.y), 3, 2); ctx.fillRect(Rn(e.x) + 2, Rn(e.y), 3, 2);
-      ctx.fillStyle = '#ff5a3c'; ctx.fillRect(Rn(e.x) - 3, Rn(e.y), 1, 1); ctx.fillRect(Rn(e.x) + 3, Rn(e.y), 1, 1);
+      ctx.fillStyle = this.pal.eye; ctx.fillRect(Rn(e.x) - 4, Rn(e.y), 3, 2); ctx.fillRect(Rn(e.x) + 2, Rn(e.y), 3, 2);
+      ctx.fillStyle = this.pal.pupil; ctx.fillRect(Rn(e.x) - 3, Rn(e.y), 1, 1); ctx.fillRect(Rn(e.x) + 3, Rn(e.y), 1, 1);
     }
     ctx.globalAlpha = 1;
   }
@@ -462,11 +464,12 @@ class ChaseTrigger extends Entity {
   start() {
     const L = this.level, cam = L.camera;
     this.started = true;
-    audio.playMusic('w4_chase', { fade: 0.3 });
+    audio.playMusic(this.props.music || 'w4_chase', { fade: 0.3 });
     audio.sfx('shadow_whisper', { vol: 0.8 });
     L.shake(0.3);
     const fx = this.dir > 0 ? cam.x - 30 : cam.x + (cam.viewW || 400) + 30;
-    this.chaser = L.add(new Chaser(L, fx, 0, { dir: this.dir, speed: this.props.speed }));
+    this.chaser = L.add(new Chaser(L, fx, 0, { dir: this.dir, speed: this.props.speed, skin: this.props.skin }));
+    if (this.props.toast) L.toast?.(this.props.toast);
   }
   finish() {
     const L = this.level;

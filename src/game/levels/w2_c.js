@@ -48,13 +48,22 @@ import { hideRoom } from './w1_a.js';
   m.plat(84, 86, 12); m.put(85, 11, '*');                      // ★1 sobre a lagoa
   m.put(79, 14, 'o'); m.put(91, 14, 'o');
   m.put(78, 23, 'f'); m.put(88, 23, 'f');
-  m.fill(93, 18, 100, 21, '#'); m.put(96, 17, 'e'); m.put(98, 17, 'o');
+  m.fill(93, 18, 100, 21, '#'); m.put(96, 17, 'e'); m.put(98, 17, 'o'); m.sign(99, 17, 'w2_sign_chase');
+  // ARENA escondida na parede da caverna 1 (porta ao lado da plataforma baixa)
+  m.clear(44, 14, 58, 19); m.clear(59, 17, 60, 19);
+  m.put(60, 19, 'G', { signal: 'w25_arena', invert: true }); m.sign(62, 19, 'w2_sign_arena');
+  m.obj({ type: 'w2_arena', x: 44, y: 14, w: 15, h: 6, lock: 'w25_arena', title: 'Toca dos polvos: derrote todos!',
+    waves: [[{ type: 'w2_octopus', x: 48, y: 19 }, { type: 'w2_octopus', x: 55, y: 19 }],
+      [{ type: 'w2_crab', x: 46, y: 19 }, { type: 'w2_octopus', x: 51, y: 19 }, { type: 'w2_crab', x: 56, y: 19 }]],
+    reward: { x: 51, y: 19, contents: 'buttons:15' } });
   m.line(75, 99, 31, 'o', 6);
   m.fill(101, 0, 103, 26, '#');
   // --- D: zona funda — redemoinhos, marujo, sala secreta (mem_3) ----------------
   m.fill(104, 0, 150, 9, '#');
   m.put(112, 33, 'l'); m.put(130, 33, 'l'); m.put(148, 33, 'l');
-  m.put(110, 25, 'a'); m.put(125, 29, 'a'); m.put(140, 14, 'a');
+  m.put(110, 25, 'a'); m.put(125, 29, 'a');
+  // PERSEGUIÇÃO: o Peixe-Pescador gigante acorda na zona funda (momento!)
+  m.obj({ type: 'w2_chase', x: 106, y: 0, endX: 151, speed: 76 });
   m.put(120, 13, 'b'); m.put(145, 24, 'b');
   m.put(116, 20, 'q', { r: 3, fling: 'r', power: 420 });
   m.fill(118, 33, 124, 33, '^');

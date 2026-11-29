@@ -689,7 +689,8 @@ class Arena extends Entity {
       return;
     }
     // luta
-    if (!this.inside(p) && p.state !== 'dead') { this.reset(); return; }
+    // só reinicia se o Tico saiu de verdade (respawn/porta aberta), não por um empurrão
+    if (p.state !== 'dead' && (p.cx < this.x - 20 || p.cx > this.x + this.w + 20 || p.cy < this.y - 40 || p.cy > this.y + this.h + 40)) { this.reset(); return; }
     this.foes = this.foes.filter((e) => !e.dead && !e.dying);
     if (this.foes.length) return;
     if ((this.delay -= dt) > 0) return;
@@ -885,10 +886,10 @@ class Angler extends Entity {
       return;
     }
     const dist = p.x - this.front;
-    let v = this.speed + Math.max(0, dist - 150) * 1.4;
+    let v = this.speed + Math.max(0, dist - 120) * 1.4;
     if (p.state === 'dead') v = -40;
     this.front += v * dt;
-    if (dist > 190) this.front = p.x - 190;
+    if (dist > 150) this.front = p.x - 150;
     this.fy = approach(this.fy, p.cy, 50 * dt);
     if (dist < 4 && p.state !== 'dead') {
       p.hurt(1, { cx: this.front - 30, x: this.front - 30, y: p.y });

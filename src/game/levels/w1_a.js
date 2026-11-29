@@ -170,8 +170,8 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.sign(126, 18, 'w1_sign_downstrike');
   // toca-desafio sob o chão (vista em corte): piso quebrável → saltinhos sobre sarças → baú
   cave(m, 126, 20, 142, 22);
-  m.put(128, 19, 'B'); m.put(129, 19, 'B');                   // piso quebrável
-  m.fill(128, 22, 129, 22, '%');                              // bloco-degrau sob o buraco (saída)
+  m.line(127, 130, 19, 'B');                                  // piso quebrável (4: fácil de sair)
+  m.fill(128, 21, 129, 22, '%');                              // pilha de blocos sob o buraco (saída)
   m.put(127, 22, 'e'); m.line(130, 131, 22);
   m.fill(132, 22, 133, 22, '^'); m.line(132, 133, 20);
   m.put(135, 22, 'r');
@@ -246,7 +246,7 @@ export function creek(m, x0, x1, top, depth = 3) {
   m.sign(62, 16, 'w1_sign_enemies');
   // Toca dos Botões (desafio opcional, vista em corte): piso quebrável → sarças → baú
   cave(m, 60, 18, 78, 22);
-  m.put(66, 17, 'B'); m.put(67, 17, 'B');                     // piso quebrável (golpe p/ baixo)
+  m.line(65, 68, 17, 'B');                                    // piso quebrável (golpe p/ baixo)
   m.plat(65, 68, 20);                                         // degrau de saída
   m.put(62, 22, 'a'); m.line(61, 64, 21, 'o', 3);
   m.fill(70, 22, 74, 22, '^'); m.plat(71, 73, 20); m.line(71, 73, 19);

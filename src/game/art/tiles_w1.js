@@ -1001,7 +1001,7 @@ function decorate(map, rng, data) {
     for (const px of cols) {
       const tx = Math.floor(px / 16);
       let gy = -1, kind = 0;
-      for (let yy = ty + 1; yy < Math.min(map.rows, ty + 16); yy++) {
+      for (let yy = ty + 1; yy < Math.min(map.rows, ty + 20); yy++) {
         const t = map.get(tx, yy);
         if (t === T.EMPTY || t === T.BG) continue;
         if (t === T.WATER) continue; // estaca entra na água até o fundo

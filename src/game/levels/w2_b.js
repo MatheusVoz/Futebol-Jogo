@@ -64,7 +64,8 @@ import { hideRoom } from './w1_a.js';
   m.plat(96, 98, 10); m.fill(96, 11, 98, 11, ':');             // escotilha H2 (convés)
   // --- D: convés, mastros e o cesto da gávea (★2) ------------------------------
   m.line(40, 56, 9, 'o', 4); m.put(62, 9, 'g'); m.put(34, 9, 'e');
-  m.put(101, 9, 'K');
+  m.put(101, 9, 'K'); m.sign(103, 9, 'w2_sign_storm');
+  m.obj({ type: 'w2_storm', x: 28, y: 0, w: 123, h: 10, force: 700 });          // tempestade no convés (momento!)
   m.fill(112, 4, 112, 9, '%'); m.plat(108, 116, 7); m.plat(109, 115, 4);
   m.put(114, 3, '*'); m.put(110, 3, 'o'); m.put(111, 3, 'o');
   m.put(109, 6, 'o'); m.put(115, 6, 'o');
@@ -72,6 +73,13 @@ import { hideRoom } from './w1_a.js';
   m.fill(134, 5, 134, 9, '%'); m.plat(130, 138, 7);
   for (const x of [131, 133, 135, 137]) m.put(x, 6, 'o');
   m.put(142, 9, 'd');
+  // ARSENAL do castelo de popa: sala do desafio (opcional), porta no fim do convés
+  m.clear(153, 4, 170, 9); m.clear(151, 7, 152, 9);
+  m.put(152, 9, 'G', { signal: 'w23_arena', invert: true }); m.sign(149, 9, 'w2_sign_arena');
+  m.obj({ type: 'w2_arena', x: 153, y: 4, w: 18, h: 6, lock: 'w23_arena', title: 'Arsenal pirata: derrote todos!',
+    waves: [[{ type: 'w2_octopus', x: 158, y: 9 }, { type: 'w2_crab', x: 166, y: 9 }],
+      [{ type: 'w2_crab', x: 155, y: 9 }, { type: 'w2_octopus', x: 162, y: 9 }, { type: 'w2_crab', x: 169, y: 9 }]],
+    reward: { x: 168, y: 9, contents: 'buttons:15' } });
   m.fill(146, 10, 148, 11, ':');                                // escotilha H3 (desce)
   m.sign(144, 9, 'w2_sign_deck');
   // --- E: cozinha (U3) e despensa costurada ------------------------------------
@@ -169,7 +177,8 @@ import { hideRoom } from './w1_a.js';
   m.put(151, 23, 'g');
   wblock(m, 153, 20, 3, 3, { dy: -10, speed: 22, pause: 1.2 });
   m.ground(157, 170, 8);
-  m.put(164, 7, 'K'); m.line(160, 168, 6, 'o', 4);
+  m.put(164, 7, 'K'); m.line(160, 168, 6, 'o', 4); m.sign(168, 7, 'w2_sign_storm');
+  m.obj({ type: 'w2_storm', x: 170, y: 0, w: 54, h: 22, force: 620 });          // ventania nas alturas (momento!)
   // --- F: rota alta — blocos e bolsões; pilar com sala escondida ----------------
   wblock(m, 172, 6, 4, 4, { dx: 9, speed: 24 });
   m.fill(178, 14, 181, 17, '~'); m.put(179, 16, 'o'); m.put(180, 15, 'o');
@@ -178,6 +187,13 @@ import { hideRoom } from './w1_a.js';
   m.line(189, 196, 9, 'o', 2);
   hideRoom(m, 192, 13, 198, 16);                                  // segredo (sala escondida na torre)
   m.put(196, 16, 'X'); m.put(193, 16, 'r'); m.line(193, 195, 14); m.put(194, 16, 'h');
+  // sala do desafio dentro da torre (porta no degrau da linha 24)
+  m.clear(189, 19, 197, 23); m.clear(188, 21, 188, 23);
+  m.put(188, 23, 'G', { signal: 'w24_arena', invert: true });
+  m.obj({ type: 'w2_arena', x: 189, y: 19, w: 9, h: 5, lock: 'w24_arena', title: 'Desafio da torre: derrote todos!',
+    waves: [[{ type: 'w2_crab', x: 191, y: 23 }, { type: 'w2_crab', x: 196, y: 23 }],
+      [{ type: 'w2_mechfish', x: 190, y: 22 }, { type: 'w2_octopus', x: 193, y: 23 }, { type: 'w2_mechfish', x: 196, y: 22 }]],
+    reward: { x: 193, y: 23, contents: 'buttons:15' } });
   m.fill(200, 12, 204, 16, '~'); m.put(202, 14, 'a');
   m.ground(208, 214, 12);
   m.put(211, 11, 'o');

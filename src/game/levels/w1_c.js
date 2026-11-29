@@ -46,10 +46,10 @@ import { grid, hideRoom, spikePit, cave } from './w1_a.js';
   m.put(92, 21, 'K');
   // segredo 1: toca sob o chão (piso oco, golpe p/ baixo)
   m.sign(97, 21, 'w1_sign_burrow');
-  m.put(100, 22, 'B'); m.put(101, 22, 'B');
+  m.line(99, 102, 22, 'B');
   cave(m, 96, 23, 112, 27);                                     // toca-desafio vista em corte
   m.plat(99, 102, 25);                                          // degrau de saída sob o buraco
-  m.put(97, 27, 'h'); m.put(102, 27, 'a');
+  m.put(97, 27, 'h'); m.put(112, 27, 'a');
   m.fill(104, 27, 108, 27, '^'); m.plat(105, 107, 25); m.line(105, 107, 24);
   m.put(110, 27, 'X'); m.put(111, 27, 'c', { contents: 'buttons:15' });
   m.sign(103, 21, 'w1_sign_faceless2');
@@ -161,7 +161,8 @@ import { grid, hideRoom, spikePit, cave } from './w1_a.js';
   m.fill(149, 7, 151, 7, '^');
   m.put(146, 7, '@', { group: 'i' });
   m.plat(152, 157, 3); m.put(153, 2, '@', { group: 'i' }); m.line(154, 155, 2); m.put(157, 2, '*'); // ★3 (tábua alta)
-  m.line(160, 166, 6);
+  m.line(160, 161, 6);
+  m.plat(163, 167, 3); m.put(164, 2, '@', { group: 'gancho6' }); m.put(166, 2, 'O');   // tábua alta (gancho ou pulo da ★3)
   m.fill(169, 7, 171, 7, '%');
   m.put(170, 6, 'T');
   m.put(176, 7, 'E');

@@ -100,7 +100,7 @@ export function marujo(m, x, y) {
   m.plat(134, 137, 11); m.put(136, 10, '*');                   // ★2 nos destroços suspensos
   m.put(135, 10, 'o');
   for (const x of [143, 148, 153]) m.fill(x, 17, x, 27, '%');
-  m.plat(142, 154, 16, 'C');                                    // píer podre: DESABA atrás do Tico (momento!)
+  m.plat(142, 144, 16); m.plat(145, 154, 16, 'C');              // píer podre: DESABA atrás do Tico (momento!)
   m.sign(140, 13, 'w2_sign_pier'); m.line(144, 152, 14, 'o', 2);
   // --- E: rochedo — túnel submerso com rede costurada --------------------------
   m.fill(158, 14, 174, 27, '#');                                // rochedo apoiado no fundo
@@ -128,16 +128,16 @@ export function marujo(m, x, y) {
   m.put(214, 17, 'g'); m.put(222, 17, 'd');                     // dupla na praia: caranguejo + polvo de pote
   // promontório final: subida por prateleiras; dentro, a GRUTA DO DESAFIO (opcional)
   m.fill(228, 6, 239, 17, '#');
-  m.clear(230, 12, 238, 16); m.clear(228, 14, 229, 16);         // sala + porta
-  m.put(229, 16, 'G', { signal: 'w21_arena', invert: true });
+  m.clear(230, 12, 238, 17); m.clear(228, 14, 229, 17);         // sala + porta
+  m.put(229, 17, 'G', { signal: 'w21_arena', invert: true });
   m.sign(226, 17, 'w2_sign_arena');
   m.plat(224, 227, 14); m.plat(224, 227, 10); m.plat(225, 227, 7, '=');
   m.put(225, 13, 'o'); m.put(226, 9, 'o'); m.line(230, 236, 5, 'o', 2);
   m.put(238, 5, 'E');
-  m.obj({ type: 'w2_arena', x: 230, y: 12, w: 9, h: 5, lock: 'w21_arena', title: 'Desafio da Gruta: derrote todos!',
-    waves: [[{ type: 'w2_crab', x: 233, y: 16 }, { type: 'w2_crab', x: 237, y: 16 }],
-      [{ type: 'w2_octopus', x: 235, y: 16 }, { type: 'w2_crab', x: 231, y: 16 }, { type: 'w2_crab', x: 237, y: 16 }]],
-    reward: { x: 235, y: 16, contents: 'buttons:15' } });
+  m.obj({ type: 'w2_arena', x: 230, y: 12, w: 9, h: 6, lock: 'w21_arena', title: 'Desafio da Gruta: derrote todos!',
+    waves: [[{ type: 'w2_crab', x: 233, y: 17 }, { type: 'w2_crab', x: 237, y: 17 }],
+      [{ type: 'w2_octopus', x: 235, y: 17 }, { type: 'w2_crab', x: 231, y: 17 }, { type: 'w2_crab', x: 237, y: 17 }]],
+    reward: { x: 235, y: 17, contents: 'buttons:15' } });
 
   registerLevel({
     id: 'w2_1', world: 2, index: 1, name: 'Praia das Lágrimas', subtitle: 'Mundo 2-1',
@@ -182,6 +182,15 @@ export function marujo(m, x, y) {
   m.fill(83, 29, 85, 29, '^'); m.fill(96, 29, 98, 29, '^');
   m.put(91, 29, '*');                                           // ★1 no fundo da bacia
   m.line(86, 89, 28); m.put(93, 29, 'l');
+  // GRUTA DO DESAFIO submersa (opcional): porta na parede esquerda da bacia
+  m.fill(58, 27, 74, 32, '~'); m.fill(75, 27, 76, 29, '~');
+  m.put(75, 29, 'G', { signal: 'w22_arena', invert: true });
+  m.put(60, 32, 'l', { rate: 1.2 }); m.put(73, 32, 'l', { rate: 1.2, delay: 0.8 });
+  m.sign(79, 29, 'w2_sign_arena');
+  m.obj({ type: 'w2_arena', x: 58, y: 27, w: 17, h: 6, lock: 'w22_arena', title: 'Desafio submerso: derrote todos!',
+    waves: [[{ type: 'w2_mechfish', x: 63, y: 29 }, { type: 'w2_mechfish', x: 70, y: 31 }],
+      [{ type: 'w2_jelly', x: 62, y: 28 }, { type: 'w2_jelly', x: 70, y: 28 }, { type: 'w2_mechfish', x: 66, y: 31 }]],
+    reward: { x: 66, y: 32, contents: 'buttons:15' } });
   current(m, 106, 11, 3, 18, 'u', 380);
   m.line(107, 107, 14); m.put(107, 18, 'o'); m.put(107, 22, 'o'); m.put(107, 26, 'o');
   m.fill(110, 8, 114, 21, '#');                                 // saliência do paredão
@@ -203,6 +212,8 @@ export function marujo(m, x, y) {
   m.plat(145, 150, 8); m.put(148, 7, '*');                     // ★2 no bolsão de cima
   m.put(147, 7, 'o'); m.put(149, 7, 'o');
   m.put(147, 19, 'b'); m.put(150, 26, 'l');
+  // a alavanca racha o recife: o teto DESABA no túnel 2 e na câmara 2 (momento!)
+  m.obj({ type: 'w2_quake', x: 0, y: 0, x0: 135, x1: 160, signal: 'w22_lever', kind: 'rock', rate: 0.6, text: 'O recife está desabando! Nade!' });
   // --- E: labirinto de corais + gruta secreta ---------------------------------
   m.ground(153, 200, 28);
   m.fill(158, 21, 163, 27, '#'); m.fill(158, 20, 163, 20, '^');

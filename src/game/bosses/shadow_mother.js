@@ -182,7 +182,7 @@ class ShadowMother extends Entity {
     super(level, x, y, props);
     this.w = EYE.w; this.h = EYE.h; this.x = ACX - EYE.w / 2; this.y = EYE.cy - EYE.h / 2;
     this.boss = true; this.bossName = 'A Mãe das Sombras';
-    this.hp = this.maxHp = 21;
+    this.hp = this.maxHp = 23;
     this.hittable = true; this.enemy = false; this.stompable = false; this.bindable = false;
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 5;
     this.fighting = false; this.state = 'dormant'; this.st = 0; this.phase = 1;
@@ -191,7 +191,7 @@ class ShadowMother extends Entity {
   }
   go(s) { this.state = s; this.st = 0; this.fired = 0; }
   get vulnerable() { return this.fighting && (this.state === 'tired' || (this.state === 'droop' && this.st > 0.7)); }
-  get tiredDur() { return [0, 3.2, 2.8, 2.4][this.phase]; }
+  get tiredDur() { return [0, 3.0, 2.6, 2.2][this.phase]; }
   beginFight() {
     const L = this.level;
     this.fighting = true; this.alpha = 1; L.boss = this; this.go('idle');
@@ -214,7 +214,7 @@ class ShadowMother extends Entity {
     audio.sfx('boss_hit', { pitch: 0.6, randomPitch: 0.08 }); L.hitstop(0.05); L.shake(0.12);
     L.particles.emit('shadow', this.cx, this.cy, 8);
     if (this.hp <= 0) { this.defeat(); return true; }
-    if (this.phase === 1 && this.hp <= 14) this.toPhase(2);
+    if (this.phase === 1 && this.hp <= 15) this.toPhase(2);
     else if (this.phase === 2 && this.hp <= 7) this.toPhase(3);
     return true;
   }

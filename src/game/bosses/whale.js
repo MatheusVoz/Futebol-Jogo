@@ -209,7 +209,7 @@ function jag(ctx, x0, y0, x1, y1, color, seed) {
 /** Anel de energia (refletível com o Remendo Temporal). */
 class WhaleRing extends EnemyProjectile {
   constructor(level, x, y, props = {}) {
-    super(level, x, y, { w: 12, h: 12, life: 6, color: CYAN, reflectable: true, damage: 0.5, ...props });
+    super(level, x, y, { w: 12, h: 12, life: 6, color: CYAN, reflectable: true, damage: 1, ...props });
     this.light = { r: 20, color: CYAN, i: 0.7 };
   }
   draw(ctx) {
@@ -375,7 +375,7 @@ class WhaleBoss extends Enemy {
     this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 30;
     this.w = HW * 2; this.h = HH * 2;
     this.place(ACX + 60, ACY);
-    this.patchHp = 2.5 * Math.max(1, getStats().power || 1);   // 2–3 socos por crochê
+    this.patchHp = 3 * Math.max(1, getStats().power || 1);   // 3 socos por crochê
     this.maxHp = this.hp = TOTAL_SPOTS * this.patchHp;
     this.drops = { buttons: 0 };
     this.phase = 1; this.state = 'dormant'; this.st = 0; this.qi = 0;
@@ -551,7 +551,7 @@ class WhaleBoss extends Enemy {
   mouth() { return this.world(60, 6); }
   fireRings() {
     const L = this.level, t = this.target(), m = this.mouth();
-    const n = this.phase >= 3 ? 4 : 3, spread = 0.45, sp = 74 * this.spd;
+    const n = this.phase >= 3 ? 5 : this.phase >= 2 ? 4 : 3, spread = 0.42, sp = 78 * this.spd;
     // com o Tico de carona, ela atira para a frente (nunca nele, que está nas costas)
     const aim = !this.rider && t;
     const base = aim ? Math.atan2(t.cy - m.y, t.cx - m.x) : (this.facing > 0 ? 0 : Math.PI);
@@ -589,7 +589,7 @@ class WhaleBoss extends Enemy {
     }
     this.slamChain = 0; this.fastRise = false;
     this.go('tired');
-    this.tiredDur = [0, 3.8, 3.3, 2.9][this.phase] + (this.wasChain ? 0.8 : 0);
+    this.tiredDur = [0, 3.4, 3.0, 2.6][this.phase] + (this.wasChain ? 0.8 : 0);
     this.wasChain = false;
     if (!this.taught.tired) { this.taught.tired = true; spawnFloatingText(L, this.cx, this.y - 16, 'Cansada! Corte os crochês!', '#ffd23f'); }
   }
@@ -752,7 +752,7 @@ class WhaleBoss extends Enemy {
         this.nextShard -= dt;
         if (this.nextShard <= 0 && st < dur - 0.8) {
           this.fired++;
-          this.nextShard = this.phase >= 3 ? 0.5 : 0.65;
+          this.nextShard = this.phase >= 3 ? 0.45 : 0.55;
           this.spawnShard(this.fired % 3 === 0 && p ? p.cx : rand(AX0 + 16, AX1 - 16));
         }
         if (st >= dur) this.go('idle');

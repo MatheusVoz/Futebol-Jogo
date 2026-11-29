@@ -394,7 +394,7 @@ class KingBoss extends Enemy {
     else { this.go('walk'); this.after = null; }
   }
   throwHands() {
-    const L = this.level, t = this.target(), n = this.phase >= 3 ? 4 : 3, sp = 110 * this.spd;
+    const L = this.level, t = this.target(), n = 3, sp = 98 * this.spd;
     const ox = this.cx, oy = this.y + 22;
     const base = Math.atan2((t?.cy ?? oy) - oy, (t?.cx ?? ox + this.facing) - ox);
     for (let i = 0; i < n; i++) {
