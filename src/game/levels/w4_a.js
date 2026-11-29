@@ -13,6 +13,7 @@
 // =============================================================================
 import { registerLevel } from '../registry.js';
 import { grid } from './w1_a.js';
+import { arena, blackout, hooks, vault, gap3, low2, chaseAt } from './w4/kit.js';
 
 export { grid };
 
@@ -38,8 +39,8 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
 // =============================================================================
 {
   const G = 22;
-  const m = grid(230, 28);
-  m.ground(0, 229, G);
+  const m = grid(330, 28);
+  m.ground(0, 329, G);
   m.fill(0, 0, 122, 2, '%');                                    // estrado da cama
   // --- A: Luzinha ---------------------------------------------------------------
   m.put(3, 21, 'P');
@@ -98,15 +99,37 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.put(199, 21, 'd');
   pit(m, 205, 208, G); m.arc(205, 19, 4, 2);
   m.put(212, 21, 'a');
-  m.fill(218, 20, 229, 21, '%'); m.fill(222, 19, 229, 19, '%');
-  m.put(217, 21, 'o'); m.put(220, 19, 'o');
-  m.put(226, 18, 'E');
+  m.put(215, 21, 'K'); m.put(217, 21, 'h');
+  // --- G: ARENA DOS PESADELOS (bonecas → mariposas no alto + sombra → guarda-roupa) ---
+  m.sign(213, 21, 'w4_sign_arena');
+  arena(m, { id: 'w41a', x0: 219, x1: 235, floor: G, title: 'Os pesadelos cercam você!', reward: { x: 227, y: 21, contents: 'buttons:15' }, waves: [
+    [['w4_creepydoll', 224, 21], ['w4_creepydoll', 231, 21]],
+    [['w4_moth', 223, 16], ['w4_moth', 231, 15], ['w4_shadowstalker', 227, 17]],
+    [['w4_wardrobe', 228, 21], ['w4_creepydoll', 222, 21]],
+  ] });
+  // --- H: BAÚ COSTURADO (desafio opcional: Descosturar + gancho no teto) ---------
+  m.sign(237, 21, 'w4_sign_vault');
+  m.plat(236, 238, 18);                                         // degrau para o tampo do baú
+  vault(m, { x0: 239, x1: 258, top: 15, inTop: 17, floor: G });
+  m.fill(243, 21, 255, 21, '^');                                // espinhos: só passa de gancho
+  m.obj({ type: 'w4_moth', x: 250, y: 18 });
+  m.arc(243, 19, 12, 1); m.put(257, 21, 'c', { contents: 'patch' });
+  m.line(240, 257, 14, 'o', 3);                                 // botões no tampo (rota de cima)
+  // --- I: A COISA DEBAIXO DA CAMA ACORDA — perseguição até a saída ----------------
+  m.sign(260, 21, 'w4_sign_chase1');
+  chaseAt(m, 263, G, { from: 'left', endX: 318, speed: 92 });
+  gap3(m, 268, G); low2(m, 274, G); m.put(274, 19, 'o');
+  gap3(m, 280, G); m.put(286, 21, 'l');
+  low2(m, 291, G); gap3(m, 297, G); m.line(301, 305, 20, 'o', 2);
+  low2(m, 307, G); gap3(m, 312, G); m.line(315, 318, 21);
+  m.fill(320, 20, 329, 21, '%'); m.fill(323, 19, 329, 19, '%');
+  m.put(326, 18, 'E');
 
   registerLevel({
     id: 'w4_1', world: 4, index: 1, name: 'Debaixo da Cama', subtitle: 'Mundo 4-1',
-    music: 'w4_calm', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 190,
+    music: 'w4_calm', tileset: 'w4', background: 'w4', timeOfDay: 'dusk', parTime: 260,
     darkness: 0, ambient: 'w4_dust', oxygen: false, luzinha: true,
-    map: m.build(), props: m.props, objects: m.objects,
+    map: m.build(), props: m.props, objects: m.objects, ...hooks(m),
   });
 }
 

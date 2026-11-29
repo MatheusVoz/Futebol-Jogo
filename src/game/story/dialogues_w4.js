@@ -91,5 +91,8 @@ registerDialogues({
   w4_sign_lamps: placa('Corredor das sombras. Acenda cada abajur e avance de luz em luz.'),
   w4_sign_escape: placa('Silêncio... silêncio demais. Compre o que precisar. Algo grande está acordando.'),
   w4_sign_run: placa('Daqui em diante: CORRA! Esconder-se num armário faz a sombra parar.'),
+  w4_sign_arena: placa('Arena dos pesadelos! Os portões só abrem quando todos caírem. Mariposas no alto? Soco pra cima (↑ + ataque).'),
+  w4_sign_vault: placa('Baú costurado: Descosturar abre. Lá dentro só espinhos... lance o gancho no teto (↑ + Costura) e voe!'),
+  w4_sign_chase1: placa('O chão está tremendo. Tem ALGO grande debaixo da cama... Se ouvir o coração bater: CORRA!'),
   w4_sign_bonus: placa('Pesadelo Sem Fim: tudo o que dá medo, de uma vez só. O fio antigo espera no fim.'),
 });
