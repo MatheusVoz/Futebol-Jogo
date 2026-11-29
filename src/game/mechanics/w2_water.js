@@ -863,7 +863,7 @@ class Storm extends Entity {
 class Angler extends Entity {
   constructor(l, x, y, p = {}) {
     super(l, x, y, p);
-    this.startX = (p.x ?? 0) * TILE; this.endX = (p.endX ?? 0) * TILE; this.speed = p.speed ?? 66;
+    this.startX = x; this.endX = (p.endX ?? 0) * TILE; this.speed = p.speed ?? 66;
     this.st = 'wait'; this.front = 0; this.alwaysUpdate = true; this.alwaysDraw = true; this.z = 58; this.chomp = 0; this.fy = 0; this.leave = 0;
     this.w = 1; this.h = 1;
   }
