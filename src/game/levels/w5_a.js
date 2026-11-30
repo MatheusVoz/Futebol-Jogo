@@ -122,10 +122,9 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
   m.sign(271, 20, 'w5_sign_vault');
   m.plat(270, 272, 18);
   vault(m, { x0: 273, x1: 294, top: 13, inTop: 15, floor: G, ch: '#' });
-  m.put(275, 19, 'v'); m.put(277, 18, 'v');
+  m.put(275, 20, 'v'); m.put(277, 20, 'v');
   m.fill(279, 15, 279, 20, 'Y');
-  m.fill(281, 20, 291, 20, '^');
-  m.line(281, 291, 17, 'o', 2);
+  m.line(282, 288, 18, 'o', 2);                                   // (sem agulhas: o desafio é encher a carga e passar a tempo) m.obj({ type: 'w5_needlebat', x: 289, y: 16 });
   m.put(293, 20, 'c', { contents: 'patch' });
   m.line(274, 293, 12, 'o', 3);
   // --- K: saída ------------------------------------------------------------------------
@@ -187,13 +186,15 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
   I(242, 259, 16, 6, 3); m.put(246, 15, 'a'); m.put(250, 11, 'g'); m.put(244, 15, 'K');
   // --- A PONTE DESABA: a dimensão se desfaz atrás do Tico — corra pelas ruínas! ------
   m.sign(256, 15, 'w5_sign_collapse');
-  m.obj({ type: 'w4_chase_trigger', x: 259, y: 0, from: 'left', endX: 328, speed: 108, skin: 'void', toast: 'A ponte está se desfazendo!' });
+  m.obj({ type: 'w4_chase_trigger', x: 259, y: 0, from: 'left', endX: 328, speed: 98, skin: 'void', toast: 'A ponte está se desfazendo!' });
   m.fill(260, 16, 284, 16, 'u'); m.line(262, 283, 14, 'o', 3);
   for (const x of [266, 273, 280]) m.fill(x, 16, x, 16, '#');           // nós de tecido que seguram a ponte (respiro)
+  for (let x = 260; x <= 284; x++) if (m.get(x, 16) === 'u') m.props[`${x},16`] = { shake: 1.0 };   // folga p/ quem hesita
   I(286, 292, 15); m.put(289, 10, 'g');
   m.put(293, 12, 'q', { dx: 20, dy: 1 }); m.line(295, 307, 10, 'o', 3);          // tirolesa longa: solta em cima da próxima ilha
   isle5(m, 297, 298, 18, 1); isle5(m, 305, 306, 20, 1);
   I(311, 318, 15); m.fill(319, 15, 326, 15, 'u'); m.put(322, 15, '#');
+  for (let x = 319; x <= 326; x++) if (m.get(x, 15) === 'u') m.props[`${x},15`] = { shake: 1.0 };
   // --- ilha final: os guardiões da ponte (arena) e a saída -------------------------------
   I(327, 351, 15, 7, 3); m.put(329, 14, 'K');
   arena(m, { id: 'w52a', x0: 332, x1: 346, floor: 15, title: 'Guardiões da ponte!', reward: { x: 339, y: 14, contents: 'buttons:20' }, waves: [

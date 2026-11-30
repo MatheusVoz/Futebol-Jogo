@@ -35,8 +35,8 @@ export function arena(m, { id, x0, x1, floor, waves, reward, top = 0, title = 'A
 }
 /** Apagão: zona [x0,x1] (colunas). Os abajures ('m') da zona precisam estar acesos. */
 export function blackout(m, { id, x0, x1, dark = 0.86 }) { pieces(m).push({ kind: 'blackout', id, x0, x1, dark }); return m; }
-/** A sala vira: zona [x0,x1]; troca a fase a cada `period` s (aviso 0.7 s antes). */
-export function phaseFlip(m, { id, x0, x1, period = 2.6 }) { pieces(m).push({ kind: 'flip', id, x0, x1, period }); return m; }
+/** A sala vira: zona [x0,x1]; troca a fase a cada `period` s (aviso 1 s antes). */
+export function phaseFlip(m, { id, x0, x1, period = 3 }) { pieces(m).push({ kind: 'flip', id, x0, x1, period }); return m; }
 
 // ----------------------------------------------------------------- lógica
 function aliveOf(list) { return list.filter((e) => !e.dead && !e.dying && e.hp > 0); }
@@ -105,7 +105,7 @@ function flipUpdate(L, f, st, dt) {
   const ptx = p.cx / TILE, inside = ptx >= f.x0 && ptx <= f.x1;
   if (!inside) { st.t = 0; st.warn = false; return; }
   st.t = (st.t || 0) + dt;
-  if (!st.warn && st.t > f.period - 0.7) { st.warn = true; audio.sfx('clock_tick', { vol: 0.6, pitch: 1.6 }); }
+  if (!st.warn && st.t > f.period - 1.0) { st.warn = true; audio.sfx('clock_tick', { vol: 0.6, pitch: 1.6 }); }
   if (st.t >= f.period) {
     st.t = 0; st.warn = false;
     L.signal('phase', (L.signals.phase || L.data.phase || 'A') === 'A' ? 'B' : 'A');

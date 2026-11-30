@@ -64,13 +64,15 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, h
   I(265, 279, 14, 5); m.put(270, 13, 'd'); m.put(274, 13, 'K'); m.line(266, 269, 11);
   // --- FINAL: O CÉU SE DESCOSTURA — perseguição pelo vazio até a última ilha ------------
   m.sign(277, 13, 'w5_sign_collapse');
-  m.obj({ type: 'w4_chase_trigger', x: 279, y: 0, from: 'left', endX: 348, speed: 104, skin: 'void', toast: 'O céu está se descosturando!' });
-  m.fill(281, 14, 292, 14, 'u'); m.put(286, 14, '#'); m.line(282, 291, 12, 'o', 3);
+  m.obj({ type: 'w4_chase_trigger', x: 279, y: 0, from: 'left', endX: 348, speed: 96, skin: 'void', toast: 'O céu está se descosturando!' });
+  m.fill(280, 14, 292, 14, 'u'); m.put(286, 14, '#');
+  for (let x = 280; x <= 292; x++) if (m.get(x, 14) === 'u') m.props[`${x},14`] = { shake: 1.0 }; m.line(282, 291, 12, 'o', 3);
   I(294, 299, 13); m.put(297, 8, 'g');
-  m.put(300, 10, 'q', { dx: 12, dy: 4 }); isle5(m, 305, 306, 16, 1); m.line(302, 310, 9, 'o', 4);
-  I(313, 318, 15); m.put(321, 13, 's', { w: 3, ay: 1.2, period: 2.6 });
+  m.put(300, 11, 'q', { dx: 15, dy: 2 }); isle5(m, 305, 306, 17, 1); m.line(302, 312, 9, 'o', 4);
+  I(313, 318, 15); isle5(m, 321, 322, 14, 1);                  // retalho fixo (perseguição: sem timing de ilha móvel)
   I(325, 330, 12); m.put(328, 7, 'b');
   m.fill(331, 12, 340, 12, 'u'); m.put(335, 12, '#');
+  for (let x = 331; x <= 340; x++) if (m.get(x, 12) === 'u') m.props[`${x},12`] = { shake: 1.0 };
   I(342, 347, 13);
   // --- a última ilha: o GUARDIÃO DO CÉU (arena) e o cofre do fim -------------------------
   I(349, 391, 14, 8, 3); m.put(350, 13, 'K'); m.put(351, 13, 'h');
@@ -80,10 +82,10 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, h
     [['w5_sentinel', 356, 6], ['w5_sentinel', 364, 6], ['w5_echo', 360, 13], ['w5_riftweaver', 360, 13]],
   ] });
   m.plat(369, 371, 11);
-  vault(m, { x0: 372, x1: 386, top: 7, inTop: 9, floor: 14, ch: '#' });
-  m.put(374, 12, 'v'); m.put(376, 11, 'v'); m.fill(378, 9, 378, 13, 'Y');
-  m.fill(380, 13, 384, 13, '^');
-  m.put(385, 13, 'c', { contents: 'patch' }); m.line(373, 385, 6, 'o', 3);
+  vault(m, { x0: 372, x1: 386, top: 6, inTop: 8, floor: 14, ch: '#' });
+  m.put(374, 13, 'v'); m.put(376, 13, 'v'); m.fill(378, 8, 378, 13, 'Y');
+  m.obj({ type: 'w5_needlebat', x: 382, y: 10 });                    // guardião do baú (soco ↑)
+  m.put(385, 13, 'c', { contents: 'patch' }); m.line(373, 385, 5, 'o', 3);
   m.put(389, 13, 'E');
   rect(m, 261, 4, 262, 12, 'w'); m.put(263, 3, '*');         // ★3 (corrente sobre o vão)
 
@@ -126,7 +128,7 @@ import { grid, hide, isle, isle5, npc, W5, rect, threadDoor, arena, phaseFlip, h
   B(224, 229, 13);
   rect(m, 231, 12, 233, 12, 'm'); rect(m, 235, 11, 237, 11, 'p'); rect(m, 239, 12, 241, 12, 'm');
   for (const x of [232, 236, 240]) m.put(x, 9, 'o');
-  phaseFlip(m, { id: 'wbf', x0: 230, x1: 243, period: 2.2 });
+  phaseFlip(m, { id: 'wbf', x0: 226, x1: 243, period: 2.8 });
   B(244, 250, 13); m.put(247, 8, 'g');
   m.fill(251, 13, 258, 13, 'u'); m.put(255, 13, '#');
   // --- ilha final: arena do Último Fio + pilha oca secreta ---------------------------------

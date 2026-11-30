@@ -163,7 +163,7 @@ const chase = (m, x, G, props) => { m.fill(x, G - 4, x, G - 1, 's'); m.props[`${
   vault(m, { x0: 224, x1: 248, top: 13, inTop: 15, floor: G });
   // dois ganchos seguidos: ilhó → ilhota de respiro → ilhó → baú
   m.fill(229, 21, 233, 22, ':'); m.fill(229, 23, 233, 23, '^'); m.put(231, 16, '@', { group: 'w4bv1' });
-  m.fill(239, 21, 243, 22, ':'); m.fill(239, 23, 243, 23, '^'); m.put(241, 16, '@', { group: 'w4bv2' });
+  m.fill(240, 21, 243, 22, ':'); m.fill(240, 23, 243, 23, '^'); m.put(242, 16, '@', { group: 'w4bv2' });
   m.obj({ type: 'w4_moth', x: 236, y: 18 });
   m.put(247, 21, 'c', { contents: 'heart' });
   m.line(225, 247, 12, 'o', 3);

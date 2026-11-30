@@ -68,7 +68,7 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   const flips = [[264, 19, 'm'], [269, 18, 'p'], [274, 17, 'm'], [279, 16, 'p'], [289, 16, 'p'], [294, 17, 'm'], [298, 18, 'p']];
   for (const [x, y, ch] of flips) { rect(m, x, y, x + 2, y, ch); m.put(x + 1, y - 2, 'o'); }
   isle5(m, 283, 286, 17, 2, '#', 1); m.put(284, 16, 'h');           // ilhota de respiro no meio
-  phaseFlip(m, { id: 'w53f', x0: 262, x1: 301, period: 2.6 });
+  phaseFlip(m, { id: 'w53f', x0: 257, x1: 301, period: 3 });
   // --- H: ARENA DAS RUÍNAS (inimigos de todos os mundos costurados juntos) ------------
   m.put(303, 20, 'K');
   arena(m, { id: 'w53a', x0: 306, x1: 322, floor: G, title: 'Ecos de todos os mundos!', reward: { x: 314, y: 20, contents: 'buttons:20' }, waves: [
@@ -82,7 +82,8 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   vault(m, { x0: 326, x1: 348, top: 13, inTop: 15, floor: G, ch: '#' });
   m.fill(329, 20, 342, 20, '^');
   m.fill(329, 18, 341, 18, 'u');
-  m.put(332, 16, 'v'); m.put(338, 16, 'v');
+  for (let x = 329; x <= 341; x++) m.props[`${x},18`] = { shake: 0.8 };
+  m.put(332, 17, 'v'); m.put(338, 17, 'v');
   m.fill(344, 15, 344, 20, 'Y');
   m.put(347, 20, 'c', { contents: 'patch' });
   m.line(327, 347, 12, 'o', 3);
@@ -139,7 +140,7 @@ import { grid, pit, back, hide, isle, isle5, hangWall, npc, W5, rect, threadDoor
   m.put(170, 15, 'g'); m.put(160, 16, 'b'); m.line(150, 175, 19, 'o', 5);
   m.put(124, 21, 'K'); m.put(117, 20, 'v'); m.put(115, 20, 'v'); rect(m, 110, 14, 110, 21, 'Y');
   m.put(100, 21, 'd');
-  phaseFlip(m, { id: 'w54f', x0: 78, x1: 94, period: 2.4 });     // as passarelas de fase viram sozinhas
+  phaseFlip(m, { id: 'w54f', x0: 78, x1: 94, period: 3 });     // as passarelas de fase viram sozinhas
   m.fill(80, 21, 85, 21, '^'); m.fill(86, 20, 86, 21, '%'); m.fill(87, 21, 92, 21, '^');
   rect(m, 81, 19, 84, 19, 'm'); rect(m, 88, 19, 91, 19, 'p'); m.put(86, 19, 'l');
   m.line(81, 91, 17, 'o', 2);

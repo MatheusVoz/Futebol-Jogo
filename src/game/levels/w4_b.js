@@ -189,12 +189,12 @@ import { arena, blackout, hooks, vault, gap3, low2 } from './w4/kit.js';
   m.sign(258, 25, 'w4_sign_tower');
   vault(m, { x0: 260, x1: 274, top: 7, inTop: 9, floor: G });
   m.clear(274, 23, 274, 25);                                     // saída do outro lado (caminho principal)
-  m.put(262, 24, '@', { group: 'w44t' });                        // ilhó do chão → ledge da direita
-  m.fill(268, 18, 272, 18, '%'); m.put(270, 17, '@', { group: 'w44t' });
-  m.fill(261, 11, 265, 11, '%'); m.put(262, 10, '@', { group: 'w44t' });
-  m.put(264, 10, 'c', { contents: 'buttons:20' });
-  m.obj({ type: 'w4_moth', x: 267, y: 14 });
-  m.line(266, 271, 17, 'o', 5);
+  // subida de gancho: ilhó alto demais para o pulo duplo → prateleira → ilhó → baú no alto
+  m.put(264, 16, '@', { group: 'w44t1' }); m.fill(265, 18, 270, 18, '%');   // gancho, segure → para cair na prateleira
+  m.put(264, 10, '@', { group: 'w44t2' }); m.fill(261, 11, 263, 11, '%');   // gancho, segure ← para o baú
+  m.put(261, 10, 'c', { contents: 'buttons:20' });
+  m.obj({ type: 'w4_moth', x: 269, y: 13 });
+  m.line(266, 270, 17, 'o', 2);
   // --- I: saída ----------------------------------------------------------------------
   m.fill(280, 26, 292, 26, 'q'); m.put(286, 25, 'd');
   m.put(296, 25, 'h'); m.put(303, 25, 'E');

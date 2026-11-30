@@ -374,6 +374,7 @@ class Ruin extends Entity {
     this.rewindable = true; this.sealed = !!p.sealed;
     this.st = 'idle'; this.timer = 0; this.bt = 0; this.popT = 0;
     this.respawnT = p.respawn ?? 6;
+    this.shakeT = p.shake ?? RU_SHAKE;     // props.shake: tempo tremendo antes de cair (pontes de perseguição: mais folga)
     this.pieces = [];
     for (let i = 0; i < 6; i++) this.pieces.push({ sx: (i % 3) * 5 + 1, sy: Math.floor(i / 3) * 7 + 1, vx: ((i * 37) % 21) - 10, vy: -12 - ((i * 53) % 18), s: 5 });
   }
@@ -397,7 +398,7 @@ class Ruin extends Entity {
     if (this.rewinding) return;
     const L = this.level;
     if (this.st === 'idle') {
-      if (standsOn(L.player, this) || standsOn(L.decoy, this)) { this.st = 'shake'; this.timer = RU_SHAKE; audio.sfx('crumble', { pitch: 1.3, vol: 0.45, cooldown: 0.08 }); }
+      if (standsOn(L.player, this) || standsOn(L.decoy, this)) { this.st = 'shake'; this.timer = this.shakeT; audio.sfx('crumble', { pitch: 1.3, vol: 0.45, cooldown: 0.08 }); }
     } else if (this.st === 'shake') {
       this.timer -= dt;
       if (Math.random() < dt * 14) L.particles.emit('portal', this.x + Math.random() * 16, this.y + 14, 1);
@@ -418,9 +419,9 @@ class Ruin extends Entity {
   draw(ctx) {
     const x = Rn(this.x), y = Rn(this.y);
     if (this.st !== 'broken') {
-      const sh = this.st === 'shake' ? Rn(Math.sin(this.t * 70) * (1.3 - this.timer / RU_SHAKE)) : 0;
+      const sh = this.st === 'shake' ? Rn(Math.sin(this.t * 70) * (1.3 - this.timer / this.shakeT)) : 0;
       drawImage(ctx, 'w5_ruin', x + sh, y);
-      if (this.st === 'shake') drawImage(ctx, 'w5_ruin_crack', x + sh, y, { alpha: Math.min(1, 1.2 - this.timer / RU_SHAKE) });
+      if (this.st === 'shake') drawImage(ctx, 'w5_ruin_crack', x + sh, y, { alpha: Math.min(1, 1.2 - this.timer / this.shakeT) });
       if (this.popT > 0) { ctx.globalAlpha = this.popT * 2.5; ctx.fillStyle = REW; ctx.fillRect(x, y, 16, 16); ctx.globalAlpha = 1; }
       return;
     }
