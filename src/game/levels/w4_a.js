@@ -212,6 +212,7 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.fill(268, 24, 271, 24, '^'); m.fill(276, 24, 279, 24, '^');
   m.obj({ type: 'w4_moth', x: 270, y: 22 }); m.obj({ type: 'w4_moth', x: 278, y: 22 });
   m.line(267, 281, 22, 'o', 2);
+  m.fill(282, 24, 283, 24, '%');                                 // degrau: desça dele direto na caixa
   m.put(284, 24, 'u', { height: 9 });                            // caixa-surpresa: volta lá pra cima
   for (const x of [283, 284, 285]) m.put(x, G, 'S', { permanent: true });     // saída (descosture por baixo)
   m.put(287, 24, 'c', { contents: 'patch' });
