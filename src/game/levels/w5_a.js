@@ -191,8 +191,8 @@ export function isle5(m, x0, x1, top, d = 4, ch = '#', full = 2) {
   m.fill(260, 16, 284, 16, 'u'); m.line(262, 283, 14, 'o', 3);
   for (const x of [266, 273, 280]) m.fill(x, 16, x, 16, '#');           // nós de tecido que seguram a ponte (respiro)
   I(286, 292, 15); m.put(289, 10, 'g');
-  m.put(293, 13, 'q', { dx: 10, dy: 4 }); m.line(295, 301, 12, 'o', 3);
-  isle5(m, 297, 298, 18, 1); isle5(m, 302, 304, 18, 1, '#', 1); m.put(306, 17, 's', { w: 3, ay: 1, period: 3 });
+  m.put(293, 12, 'q', { dx: 20, dy: 1 }); m.line(295, 307, 10, 'o', 3);          // tirolesa longa: solta em cima da próxima ilha
+  isle5(m, 297, 298, 18, 1); isle5(m, 305, 306, 20, 1);
   I(311, 318, 15); m.fill(319, 15, 326, 15, 'u'); m.put(322, 15, '#');
   // --- ilha final: os guardiões da ponte (arena) e a saída -------------------------------
   I(327, 351, 15, 7, 3); m.put(329, 14, 'K');
