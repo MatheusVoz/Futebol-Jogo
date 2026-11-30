@@ -399,11 +399,12 @@ class Chaser extends Entity {
     const dist = this.dir > 0 ? p.x - this.front : this.front - (p.x + p.w);
     let v = this.speed + Math.max(0, dist - 170) * 1.6;
     if (p.state === 'dead' || (p.hidden && dist < 60)) v = 0;
+    if (this.rest > 0) { this.rest -= dt; v = 0; }      // depois de pegar o Tico, dá uma folga (jogador casual se recupera)
     this.front += this.dir * v * dt;
     if (dist > 200 && !p.hidden) this.front = this.dir > 0 ? Math.max(this.front, p.x - 200) : Math.min(this.front, p.x + p.w + 200);   // sempre à vista
     if (dist < -2 && p.state !== 'dead' && !p.hidden) {
-      p.hurt(1, { cx: this.front - this.dir * 30, x: this.front });
-      this.front -= this.dir * 90;
+      p.hurt(1, { cx: this.front - this.dir * 30, x: this.front }, { noKnock: true });
+      this.front -= this.dir * 170; this.rest = 1.2;
     }
     if (dist < 140 && (this.beat -= dt) <= 0) { this.beat = 0.6; audio.sfx('heartbeat', { vol: 0.5 }); }
     this.x = this.dir > 0 ? this.front - 400 : this.front; this.w = 400;

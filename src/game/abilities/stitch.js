@@ -16,9 +16,9 @@
 // Fase de teste: 'test_ab_stitch' (?level=test_ab_stitch&unlock=all).
 // Eventos: level.events 'stitch:connect' (bridge) / 'stitch:snap' (bridge).
 //
-//   thread_grapple     GANCHO DE FIO: a agulha crava num ilhó (qualquer um, ≤ 8 tiles),
+//   thread_grapple     GANCHO DE FIO: a agulha crava num ilhó (qualquer um, ≤ 10 tiles; mira só checa TILES),
 //                      numa entidade com grappleHook=true, ou em QUALQUER teto/parede sólida
-//                      à frente-acima (≤ 8 tiles) e puxa o Tico até lá; ao chegar ele dá um
+//                      à frente-acima (≤ 10 tiles) e puxa o Tico ATÉ o ilhó (contornando objetos pequenos); ao chegar dá um
 //                      pulinho e recupera pulo duplo + dash no ar. Pular durante o puxão solta.
 //
 // Uso (um único toque no botão de habilidade — mira automática):
@@ -54,7 +54,7 @@ const BLINK = 1.5;              // pisca nos últimos N s
 const BIND_TIME = 3;            // s × duração
 const MAX_BRIDGES = 2;
 const SEW_SPEED = 760;          // px/s da agulha costurando
-const GRAPPLE = 8 * TILE;       // alcance do gancho de fio
+const GRAPPLE = 10 * TILE;      // alcance do gancho de fio (≥ 8 tiles medidos do peito do Tico)
 const GRAPPLE_MIN = 26;         // alvo perto demais não conta
 const PULL_SPEED = 430;         // velocidade máx. do puxão (px/s)
 const YANK_DMG = 1.5;           // dano do laço-puxão (× poder)
@@ -160,7 +160,9 @@ function grappleTarget(level, p) {
     if (d < GRAPPLE_MIN || d > GRAPPLE) return;
     if (dx * f < -12 && !(dy < -20 && Math.abs(dx) < 28)) return;   // só à frente (ou bem em cima)
     if (dy > 40) return;                                            // nada muito abaixo
-    if (!clearLine(level, ox, oy, x, y, e.attachTo || e)) return;
+    // visão só contra TILES: objetos (relógios pendurados, blocos...) não roubam a mira;
+    // no puxão o corpo contorna obstáculos pequenos e para em portões/paredes de verdade
+    if (!level.map.los(ox, oy, x, y)) return;
     const s = d + (dy > 0 ? dy : dy * 0.4) - (up ? -dy * 0.3 : 0);
     if (s < bs) { bs = s; best = { kind: 'anchor', e, x, y }; }
   };
@@ -657,7 +659,30 @@ class ThreadGrapple extends Entity {
   dest() {
     const g = this.hookPt(), p = this.owner;
     if (g.kind === 'tile') return { x: g.x - g.ux * (p.w / 2 + 3), y: g.y - g.uy * (p.h / 2 + 3) };
-    return { x: g.x, y: g.y + 3 };
+    return { x: g.x, y: g.y - 4 };   // chega no ilhó (um pouco acima) e dá o pulinho
+  }
+  /** Corpo do Tico caberia em (x,y)? (tiles + entidades sólidas) */
+  freeAt(x, y) {
+    const p = this.owner, L = this.level;
+    if (L.map.rectSolid(x, y, p.w, p.h)) return false;
+    for (const s of L.solids) {
+      if (s.dead || !s.solid || s === p) continue;
+      if (x < s.x + s.w && x + p.w > s.x && y < s.y + s.h && y + p.h > s.y) return false;
+    }
+    return true;
+  }
+  /** Travou num obstáculo pequeno? Desliza na perpendicular (até 20 px) para contorná-lo. */
+  slideAround(ux, uy, st) {
+    const p = this.owner, nx = -uy, ny = ux;
+    const side = Math.sign(nx * (this.dest().x - p.cx) + ny * (this.dest().y - p.cy)) || 1;
+    for (const k of [4, 8, 12, 16, 20]) for (const sg of [side, -side]) {
+      const ox = p.x + nx * k * sg, oy = p.y + ny * k * sg;
+      if (this.freeAt(ox, oy) && this.freeAt(ox + ux * Math.max(4, st), oy + uy * Math.max(4, st))) {
+        p.x = ox; p.y = oy;
+        return true;
+      }
+    }
+    return false;
   }
   update(dt) {
     this.t += dt;
@@ -674,7 +699,7 @@ class ThreadGrapple extends Entity {
     } else if (this.phase === 'back') {
       const paw = pawOf(p);
       const dx = paw.x - tip.x, dy = paw.y - tip.y, d = Math.hypot(dx, dy), st = 1000 * dt;
-      if (d <= st) { tip.x = paw.x; tip.y = paw.y; this.home = true; if (!(this.fling?.t > 0)) this.remove(); }
+      if (d <= st) { tip.x = paw.x; tip.y = paw.y; this.home = true; if (!(this.fling?.t > 0) && !(this.lift > 0)) this.remove(); }
       else { tip.x += dx / d * st; tip.y += dy / d * st; }
     }
     this.x = tip.x - 2; this.y = tip.y - 2;
@@ -693,6 +718,12 @@ class ThreadGrapple extends Entity {
     const p = this.owner, L = this.level;
     // embalo depois de soltar: segura a velocidade horizontal por um instante
     // (o controle aéreo normal do Tico frearia o arremesso na hora)
+    // pulinho de chegada: segura a gravidade "de pulo curto" por um instante (≈3 tiles de subida)
+    if (this.lift > 0 && this.phase === 'back') {
+      this.lift -= dt;
+      if (p.vy < 0 && p.state === 'normal') p.vy -= 1500 * dt;
+      if (this.lift <= 0 && this.home && !(this.fling?.t > 0)) this.remove();
+    }
     const fl = this.fling;
     if (fl && fl.t > 0 && this.phase === 'back') {
       fl.t -= dt;
@@ -702,7 +733,7 @@ class ThreadGrapple extends Entity {
         const want = Math.abs(fl.vx) * Math.min(1, 0.45 + fl.t / 0.5);
         if (Math.abs(p.vx) < want || Math.sign(p.vx) !== sg) p.vx = sg * want;
       }
-      if (fl.t <= 0 && this.home) this.remove();
+      if (fl.t <= 0 && this.home && !(this.lift > 0)) this.remove();
     }
     if (this.phase !== 'pull') return;
     if (p.dead || p.state !== 'normal' || L.inputLocked || L._worldRewinding || p.vehicle || p.inWater) { this.release(false); return; }
@@ -738,7 +769,7 @@ class ThreadGrapple extends Entity {
     p.vx = 0; p.vy = 0; p.jumping = false;
     if (Math.abs(dx) > 4) p.facing = Math.sign(dx);
     p.castT = Math.max(p.castT || 0, 0.06);
-    if (moved < st * 0.3) this.stuck++; else this.stuck = 0;
+    if (moved < st * 0.3 && !this.slideAround(ux, uy, st)) this.stuck++; else this.stuck = 0;
     if (Math.random() < 0.6) emit(L, 'thread', p.cx - ux * 6, p.cy - uy * 6, 1, { colors: [GOLD, '#ffffff'], speed: [10, 30] });
     if (d - st < 4 || this.stuck > 4 || this.pullT > 1.1) this.release(true);
   }
@@ -785,8 +816,9 @@ class ThreadGrapple extends Entity {
     if (this.phase === 'pull' && arrived && !jumped) {
       const d = this.dir || { x: 0, y: -1 };
       p.vx = d.x * 175;
-      p.vy = d.y < 0.35 ? -250 : d.y * 160;   // pulinho no fim (sobe em bordas)
+      p.vy = d.y < 0.35 ? -300 : d.y * 160;   // pulinho no fim (≈3 tiles: sobe na borda ao lado/acima)
       p.jumping = false;
+      if (p.vy < 0) this.lift = 0.22;
       emit(this.level, 'stitch_spark', p.cx, p.cy, 6);
       audio.sfx('whoosh', { pitch: 1.3, vol: 0.6 });
     }

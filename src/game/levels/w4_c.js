@@ -40,7 +40,7 @@ const chase = (m, x, G, props) => { m.fill(x, G - 4, x, G - 1, 's'); m.props[`${
   m.put(34, 19, 'K'); m.put(36, 19, 'h');
   m.sign(38, 19, 'w4_sign_run');
   // --- B: primeira perseguição ---------------------------------------------------
-  chase(m, 41, G, { from: 'left', endX: 124, speed: 100 });
+  chase(m, 41, G, { from: 'left', endX: 124, speed: 86 });
   gap(m, 50, G); m.line(45, 48, 18, 'o', 3);
   low(m, 58, G); m.put(58, 17, 'o');
   gap(m, 66, G);
@@ -63,7 +63,7 @@ const chase = (m, x, G, props) => { m.fill(x, G - 4, x, G - 1, 's'); m.props[`${
   m.fill(150, 15, 152, 19, '%');
   m.put(155, 19, 'K');
   // --- D: segunda perseguição (mais rápida) --------------------------------------
-  chase(m, 158, G, { from: 'left', endX: 246, speed: 108 });
+  chase(m, 158, G, { from: 'left', endX: 246, speed: 94 });
   m.line(160, 164, 18, 'o', 2);
   gap(m, 167, G);
   low(m, 175, G); m.put(175, 17, 'o');

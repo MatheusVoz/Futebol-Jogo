@@ -118,7 +118,7 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.line(240, 257, 12, 'o', 3);                                 // botões no tampo (rota de cima)
   // --- I: A COISA DEBAIXO DA CAMA ACORDA — perseguição até a saída ----------------
   m.sign(260, 21, 'w4_sign_chase1');
-  chaseAt(m, 263, G, { from: 'left', endX: 318, speed: 92 });
+  chaseAt(m, 263, G, { from: 'left', endX: 318, speed: 78 });
   gap3(m, 268, G); low2(m, 274, G); m.put(274, 19, 'o');
   gap3(m, 280, G); m.put(286, 21, 'l');
   low2(m, 291, G); gap3(m, 297, G); m.line(301, 305, 20, 'o', 2);
