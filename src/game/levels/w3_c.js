@@ -84,8 +84,8 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   // OS SINOS DA MEIA-NOITE (peça de cena): o sino abre o último portão do castelo só
   // por 8 badaladas — pêndulo, relógio e portão no ritmo do sino.
   m.put(239, 17, 'K'); m.put(241, 17, 'h');
-  m.put(242, 15, 'x', { signal: 'w35_bell' }); m.sign(237, 17, 'w3_sign_midnight');
-  m.put(240, 8, 'z', { start: 'w35_bell', out: 'w35_race', chimes: 8, beat: 1.45, finish: 264 });
+  m.put(250, 15, 'x', { signal: 'w35_bell' });   // depois do pêndulo: a corrida é só no ritmo do sino m.sign(237, 17, 'w3_sign_midnight');
+  m.put(240, 8, 'z', { start: 'w35_bell', out: 'w35_race', chimes: 8, beat: 1.5, finish: 264 });
   m.fill(244, 6, 249, 6, '%'); back(m, 244, 7, 244, 17); back(m, 249, 7, 249, 17); m.put(247, 7, 'p', { len: 9, amp: 50, period: 2.4 });
   clk(m, 252, 17, 3, 0, 3.2);   // largo e lento: o sino não espera
   // --- R11: último portão e saída ----------------------------------------------
