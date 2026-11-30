@@ -196,9 +196,9 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.put(128, 8, 'u', { open: 1.4, closed: 2, h: 3 }); m.put(129, 8, 'u', { open: 1.4, closed: 2, h: 3 });
   m.put(125, 8, '1', { dir: -1, x1: 30, speed: 85 });
   m.line(118, 112, 7, 'o', 1);
-  m.fill(104, 8, 106, 8, '^'); m.line(103, 107, 5, 'o', 2);   // espinhos curtos: pulo correndo
-  m.put(84, 8, 'd');
-  m.fill(66, 8, 68, 8, '^'); m.line(65, 69, 5, 'o', 2);
+  m.fill(105, 8, 106, 8, '^'); m.line(104, 107, 5, 'o', 1);   // espinhos curtos (2): pulinho
+  m.fill(84, 7, 85, 8, '%');                  // caixotes caídos no caminho (pule!)
+  m.fill(67, 8, 68, 8, '^'); m.line(66, 69, 5, 'o', 1);
   // segredo T4 (★3): rachadura no terraço
   m.put(36, 9, 'H'); m.put(37, 9, 'H');
   m.put(31, 11, 'X'); m.put(33, 11, '*'); m.line(39, 41, 11); m.put(29, 11, 'h');   // ★3

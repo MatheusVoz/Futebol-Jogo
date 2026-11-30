@@ -111,10 +111,10 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   m.sign(237, 21, 'w4_sign_vault');
   m.plat(236, 238, 18);                                         // degrau para o tampo do baú
   vault(m, { x0: 239, x1: 258, top: 13, inTop: 15, floor: G });
-  m.fill(245, 21, 250, 22, ':'); m.fill(245, 23, 250, 23, '^');  // fosso com espinhos: só passa de gancho
+  m.fill(245, 21, 249, 22, ':'); m.fill(245, 23, 249, 23, '^');  // fosso com espinhos: só passa de gancho
   m.put(247, 16, '@', { group: 'w41v' });                       // ilhó solitário: ↑ + Costura = gancho
   m.obj({ type: 'w4_moth', x: 256, y: 18 });
-  m.arc(245, 20, 6, 1); m.put(257, 21, 'c', { contents: 'patch' });
+  m.arc(245, 20, 5, 1); m.put(257, 21, 'c', { contents: 'patch' });
   m.line(240, 257, 12, 'o', 3);                                 // botões no tampo (rota de cima)
   // --- I: A COISA DEBAIXO DA CAMA ACORDA — perseguição até a saída ----------------
   m.sign(260, 21, 'w4_sign_chase1');

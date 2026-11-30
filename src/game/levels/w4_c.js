@@ -160,13 +160,13 @@ const chase = (m, x, G, props) => { m.fill(x, G - 4, x, G - 1, 's'); m.props[`${
   // --- H: BAÚ DOS ESPINHOS (desafio: Descosturar + dois ganchos seguidos) ------------
   m.sign(222, 21, 'w4_sign_vault');
   m.plat(221, 223, 18);
-  vault(m, { x0: 224, x1: 246, top: 13, inTop: 15, floor: G });
+  vault(m, { x0: 224, x1: 248, top: 13, inTop: 15, floor: G });
   // dois ganchos seguidos: ilhó → ilhota de respiro → ilhó → baú
   m.fill(229, 21, 233, 22, ':'); m.fill(229, 23, 233, 23, '^'); m.put(231, 16, '@', { group: 'w4bv1' });
-  m.fill(238, 21, 242, 22, ':'); m.fill(238, 23, 242, 23, '^'); m.put(240, 16, '@', { group: 'w4bv2' });
+  m.fill(239, 21, 243, 22, ':'); m.fill(239, 23, 243, 23, '^'); m.put(241, 16, '@', { group: 'w4bv2' });
   m.obj({ type: 'w4_moth', x: 236, y: 18 });
-  m.put(245, 21, 'c', { contents: 'heart' });
-  m.line(225, 245, 12, 'o', 3);
+  m.put(247, 21, 'c', { contents: 'heart' });
+  m.line(225, 247, 12, 'o', 3);
   // --- I: segredo — a pilha de brinquedos oca ------------------------------------------
   m.fill(250, 16, 262, 21, '%');
   hideRoom(m, 250, 18, 261, 21);

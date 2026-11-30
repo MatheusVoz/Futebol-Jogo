@@ -25,7 +25,7 @@
 //   Espetáculo: banner por etapa, teias de fio na troca, tom da arena por mundo, falas
 //   no meio da luta (sem pausar), câmera lenta + zoom no golpe final.
 //   CHECKPOINT: cada etapa grava L.run.tailorStage; morrer recomeça NA etapa (o run é
-//   preservado no respawn). Entre etapas caem 2 corações.
+//   preservado no respawn). Entre etapas cai 1 coração (2 antes dos Relógios e do Coração).
 //   0 PV → cutscene 'ending_choice' (cutscenes/ending.js).
 // Justiça: corpo sólido (empurra) mas NÃO fere; pisar só vale atordoado.
 // Cada ataque tem aviso ≥ 0,8 s.
@@ -534,6 +534,7 @@ class TailorBoss extends Enemy {
     FX.finalHit(L, HEART.x, HEART.y, ['#ffffff', THREAD_L, GOLD]);
     FX.tears(L, 0); FX.webs(L, false); FX.tint(L, null, 0); FX.debris(L, 60, [THREAD, THREAD_L, GOLD, '#ffffff'], 2.5);
     if (L.run) L.run.tailorStage = 0;
+    L._tailorWon = true;
     this.hp = 0; this.pending = false;
     this.go('defeated'); this.setActive(false);
     L.boss = null;
@@ -579,7 +580,7 @@ class TailorBoss extends Enemy {
       L.toast('Desvie das mãos gigantes: quando ele cansar, o coração desce. Soque!', 'icon_ab_unravel');
       for (const [x, y] of ORBS) L.spawn('unravel_orb', x * T, y * T, { respawn: 6 });
     }
-    if (this.stage >= 1) { L.spawn('heart', ACX - 40, FLOOR - 24); L.spawn('heart', ACX + 24, FLOOR - 24); }   // 2 corações entre etapas
+    if (this.stage >= 1) { L.spawn('heart', ACX - 40, FLOOR - 24); if (this.stage === 3 || this.stage === 5) L.spawn('heart', ACX + 24, FLOOR - 24); }   // 1 coração (2 antes dos Relógios e do Coração)
   }
 
   // ---------------------------------------------------------------- ataques
@@ -815,7 +816,7 @@ class TailorBoss extends Enemy {
         break;
       }
       case 'defeated':
-        if (!this.csStarted && this.st >= 1.4) { this.csStarted = true; L.cutscene('ending_choice', { boss: this }); }
+        if (!this.csStarted && this.st >= 1.4) { this.csStarted = true; L._endingStarted = true; L.cutscene('ending_choice', { boss: this }); }
         break;
       default: break;
     }
@@ -970,14 +971,24 @@ class TailorArena extends Entity {
     const L = this.level, b = L._tailor;
     this.started = true;
     L.camera.lockTo(LOCK);
+    // luta já vencida / final começou: nunca mais toca a abertura
+    if (!b || b.state !== 'dormant' || L._tailorWon || L._endingStarted) return;
     audio.sfx('rumble'); L.shake(0.2);
-    L.cutscene('boss5_intro', { boss: b }).then(() => { if (b && b.state === 'dormant') b.beginFight(); });
+    if ((L.run?.tailorStage || 0) > 0) {
+      // checkpoint no meio da luta: SEM cutscene de abertura — só o cartão de título e volta à etapa
+      FX.banner(L, 'O Costureiro', 'A luta continua!', 1.8, THREAD_L);
+      L.tasks.run(function* () { yield 0.9; if (b.state === 'dormant' && !L._tailorWon && !L._endingStarted) b.beginFight(); });
+      return;
+    }
+    L.cutscene('boss5_intro', { boss: b }).then(() => { if (b && b.state === 'dormant' && !L._tailorWon && !L._endingStarted) b.beginFight(); });
   }
   update(dt) {
     this.t += dt;
     const L = this.level, p = L.player, b = L._tailor;
     if (!p) return;
-    if (!this.started && p.state !== 'dead' && p.cx > AX0 + 24) this.start();
+    // (não começa durante outra cutscene — ex.: o final — nem depois da vitória)
+    if (!this.started && (L._tailorWon || L._endingStarted)) this.started = true;
+    if (!this.started && p.state !== 'dead' && !L.inputLocked && p.cx > AX0 + 24) this.start();
     if (!this.started) return;
     this.closeK = Math.min(1, this.closeK + dt * 2);
     if (p.x < AX0) { p.x = AX0; if (p.vx < 0) p.vx = 0; }
@@ -1054,7 +1065,7 @@ registerEntity('tailor_arena', TailorArena);
 registerCutscene('boss5_intro', {
   run: function* (cs) {
     const L = cs.level, p = cs.player, b = cs.params.boss || L._tailor;
-    if (!b) return;
+    if (!b || b.state !== 'dormant' || L._tailorWon || L._endingStarted) return;   // nunca depois da vitória/final
     const first = !save.seen('boss5_intro');
     yield 0.2;
     yield* cs.panTo(b, 1.0);

@@ -79,14 +79,14 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   // DESAFIO OPCIONAL (★3): escada de sinos (↓+soco) até o terraço — baú ao lado da ★3
   m.put(218, 14, 'x'); m.put(221, 12, 'x'); m.put(224, 9, 'x'); m.put(226, 7, 'x'); m.put(230, 5, 'c', { contents: 'buttons:30' });
   clk(m, 232, 17, 2, 1);
-  // --- R10: checkpoint 3, pêndulo final -----------------------------------------
+  // --- R10: checkpoint 3 e o sino da meia-noite -------------------------------------
   R(237, 250, 18);
   // OS SINOS DA MEIA-NOITE (peça de cena): o sino abre o último portão do castelo só
   // por 8 badaladas — pêndulo, relógio e portão no ritmo do sino.
   m.put(239, 17, 'K'); m.put(241, 17, 'h');
-  m.put(250, 15, 'x', { signal: 'w35_bell' });   // depois do pêndulo: a corrida é só no ritmo do sino m.sign(237, 17, 'w3_sign_midnight');
+  m.put(249, 15, 'x', { signal: 'w35_bell' }); m.sign(237, 17, 'w3_sign_midnight');
   m.put(240, 8, 'z', { start: 'w35_bell', out: 'w35_race', chimes: 8, beat: 1.5, finish: 264 });
-  m.fill(244, 6, 249, 6, '%'); back(m, 244, 7, 244, 17); back(m, 249, 7, 249, 17); m.put(247, 7, 'p', { len: 9, amp: 50, period: 2.4 });
+  m.put(245, 17, 'a');
   clk(m, 252, 17, 3, 0, 3.2);   // largo e lento: o sino não espera
   // --- R11: último portão e saída ----------------------------------------------
   R(256, 279, 16);
@@ -134,9 +134,9 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   B(155, 166, 16); m.put(156, 15, 'K'); m.put(162, 12, 'm', { hazard: true, size: 2, dx: 3, moveSpeed: 70 });
   m.put(158, 13, 'x', { signal: 'wb_bell' }); m.put(157, 8, 'z', { start: 'wb_bell', out: 'wb_race', chimes: 14, beat: 1.25, finish: 198 });
   clk(m, 150, 17, 2, 1, 1.5); clk(m, 168, 16, 2, 0, 1.5);
-  B(173, 184, 17); m.put(178, 16, 'a'); m.line(174, 183, 14, 'o', 3);
+  B(173, 185, 17); m.line(174, 183, 14, 'o', 3);   // (sem inimigo: trecho da corrida das badaladas)
   m.put(187, 12, 'l', { len: 3, speed: -60 });
-  B(191, 219, 15);
+  B(189, 219, 15);
   m.fill(196, 0, 197, 12, '%'); m.put(196, 14, 'G', { signal: 'wb_race' }); m.put(197, 14, 'G', { signal: 'wb_race' });
   clk(m, 201, 11, 2, 0, 1.4); clk(m, 204, 8, 2, 1, 1.4); m.put(205, 5, '*');    // ★3
   m.put(210, 14, 'T'); m.line(206, 209, 14); m.put(215, 14, 'E');
