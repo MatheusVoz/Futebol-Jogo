@@ -37,7 +37,7 @@ const LOW_VOICES = new Set(['coelho', 'rei', 'baleia', 'mae_sombras', 'costureir
 const VOICES = {
   tico: 'voice_tico', lia: 'voice_lia', vo_celeste: 'voice_vo', capita_bolha: 'voice_bolha', luzinha: 'voice_luzinha',
   tique_taque: 'voice_tique', costureiro: 'voice_villain', coelho: 'voice_deep', rei: 'voice_deep', baleia: 'voice_deep',
-  mae_sombras: 'voice_deep', narrador: 'voice_narr',
+  mae_sombras: 'voice_deep', narrador: 'voice_narr', mae: 'voice_vo', celeste: 'voice_lia', fiapo: 'voice_soft',
 };
 const ADVANCE = ['jump', 'confirm', 'attack'];
 

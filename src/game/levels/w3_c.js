@@ -75,10 +75,9 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   // --- R9: robôs + ponteiro (★3) -----------------------------------------------
   R(207, 230, 17);
   m.put(215, 16, 'd'); m.put(209, 16, 'K'); m.put(222, 16, 'b'); m.line(210, 220, 14, 'o', 2);
-  m.put(226, 10, 'l', { len: 3, speed: -40 });
-  m.fill(228, 4, 230, 4, '%'); m.put(229, 3, '*'); back(m, 228, 5, 230, 16);   // ★3 (terraço)
-  // DESAFIO OPCIONAL: escada de sinos (↓+soco) até o terraço — baú ao lado da ★3
-  m.put(218, 13, 'x'); m.put(222, 10, 'x'); m.put(225, 7, 'x'); m.put(230, 3, 'c', { contents: 'buttons:30' });
+  m.fill(228, 6, 230, 6, '%'); m.put(229, 5, '*'); back(m, 228, 7, 230, 16);   // ★3 (terraço)
+  // DESAFIO OPCIONAL (★3): escada de sinos (↓+soco) até o terraço — baú ao lado da ★3
+  m.put(218, 14, 'x'); m.put(221, 12, 'x'); m.put(224, 9, 'x'); m.put(226, 7, 'x'); m.put(230, 5, 'c', { contents: 'buttons:30' });
   clk(m, 232, 17, 2, 1);
   // --- R10: checkpoint 3, pêndulo final -----------------------------------------
   R(237, 250, 18);
@@ -88,9 +87,9 @@ import { grid, W3, back, clk, hide, isle } from './w3_a.js';
   m.put(242, 15, 'x', { signal: 'w35_bell' }); m.sign(237, 17, 'w3_sign_midnight');
   m.put(240, 8, 'z', { start: 'w35_bell', out: 'w35_race', chimes: 8, beat: 1.45, finish: 264 });
   m.fill(244, 6, 249, 6, '%'); back(m, 244, 7, 244, 17); back(m, 249, 7, 249, 17); m.put(247, 7, 'p', { len: 9, amp: 50, period: 2.4 });
-  clk(m, 252, 17, 2, 0);
+  clk(m, 252, 17, 3, 0, 3.2);   // largo e lento: o sino não espera
   // --- R11: último portão e saída ----------------------------------------------
-  R(257, 279, 16);
+  R(256, 279, 16);
   m.fill(262, 0, 263, 12, '%'); m.put(262, 15, 'G', { signal: 'w35_race' }); m.put(263, 15, 'G', { signal: 'w35_race' });
   m.put(270, 7, '3', { r: 5, hh: 11, mm: 59, stopped: true });   // 11h59: um minuto para a meia-noite
   m.put(268, 15, 'a'); m.line(265, 272, 13, 'o', 2);

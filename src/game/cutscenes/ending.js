@@ -458,17 +458,18 @@ registerCutscene('ending_choice', {
     yield* cs.parallel(cs.pan((p.cx + bx) / 2, fy - 44, 1.4), cs.zoom(1.7, 1.4));
     // o sprite do chefe dá lugar ao boneco de cutscene, que cai de joelhos
     const C = { x: bx, y: fy - 40, floor: fy, lean: 0, head: 0, arm: 1.75, bend: 0.25, spread: 0.12, eye: 0.6, mouth: 0, vis: 0, scale: 0.85, leak: 1 };
+    cs.actor({ z: 48, draw: (ctx) => drawGlow(ctx, C.x, C.y - 40, 56, '#c060ff', 0.3 * C.vis) });
     costActor(cs, C, 49);
     cs.sfx('boss_roar', { pitch: 0.45, vol: 0.4 });
     yield* cs.parallel(tws(cs, C, { vis: 1 }, 0.35), b ? tws(cs, b, { alpha: 0 }, 0.35) : null);
     if (b) b.alpha = 0;
-    yield* tws(cs, C, { y: fy - 12, lean: 0.32 * side, head: 0.35 * side, arm: side < 0 ? 2.1 : 1.0, eye: 0.35 }, 0.7, 'inQuad');
+    yield* tws(cs, C, { y: fy - 12, lean: 0.2 * side, head: 0.3 * side, arm: side < 0 ? 2.1 : 1.0, eye: 0.35 }, 0.7, 'inQuad');
     cs.sfx('land'); cs.shake(0.35); cs.particles('dust', bx, fy, 14); cs.particles('thread', bx, fy - 40, 10, { colors: [THREAD, '#e0a0ff'] });
     yield 0.8;
     // o Tico se aproxima, devagar
-    yield* cs.walk(p, bx + side * 44, 45);
+    yield* cs.walk(p, RN(bx + side * 72 - p.w / 2), 45);
     cs.face(p, side < 0 ? 'right' : 'left');
-    yield* cs.parallel(cs.pan(bx + side * 20, fy - 40, 0.8), cs.zoom(2.1, 0.8));
+    yield* cs.parallel(cs.pan(bx + side * 34, fy - 40, 0.8), cs.zoom(2.1, 0.8));
     yield* cs.say([
       { who: 'costureiro', expr: 'sad', text: 'Por que... você luta... tanto... por ela?' },
       { who: 'tico', expr: 'determined', text: 'Porque ela me ama. E eu amo ela. É simples assim.' },
@@ -1021,13 +1022,13 @@ registerCutscene('ending_post', {
     Object.assign(cs.cam, { x: 80, y: -14, zoom: 2.4 });
     const tico = toyTico(cs, { anim: 'lying', frame: 0, x: TB.x, y: TB.y, z: 6, eyeX: -21, eyeY: -11, grey: which === 'cut' ? 1 : 0 });
     cs.actor({ sprite: 'cs_lia', anim: 'arm_hug', x: LX, y: LY, z: 7 });
-    const fiapo = which === 'mend' ? cs.actor({ sprite: 'cs_fiapo', anim: 'sit', x: 120, y: 2, z: 5, flip: true }) : null;
+    const fiapo = which === 'mend' ? cs.actor({ sprite: 'cs_fiapo', anim: 'sit', x: 120, y: 8, z: 5, flip: true }) : null;
     yield* tws(cs, S, { white: 0 }, 2, 'linear');
     yield 1.2;
     if (which === 'mend') {
       // as costuras do Tico (e as do Fiapo) brilham dourado no escuro
       tico.tintColor = GOLD;
-      const g1 = { x: tico.x - 6, y: tico.y - 8, r: 40, c: '#ffe9a0', a: 0, bloom: true }, g2 = { x: 120, y: -10, r: 30, c: '#ffe9a0', a: 0, bloom: true };
+      const g1 = { x: tico.x - 6, y: tico.y - 8, r: 40, c: '#ffe9a0', a: 0, bloom: true }, g2 = { x: 120, y: -4, r: 30, c: '#ffe9a0', a: 0, bloom: true };
       S.glows.push(g1, g2);
       const F = { a: 0 };
       cs.actor({ z: 9, draw: (ctx) => { if (F.a > 0.01) drawThreadLine(ctx, tico.x - 2, tico.y - 6, fiapo.x - 4, fiapo.y - 12, cs.time, GOLD, { sag: 6, glow: 1.4, width: 1, stitches: true, alpha: F.a }); } });

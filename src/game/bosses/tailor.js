@@ -25,7 +25,7 @@
 //   Espetáculo: banner por etapa, teias de fio na troca, tom da arena por mundo, falas
 //   no meio da luta (sem pausar), câmera lenta + zoom no golpe final.
 //   CHECKPOINT: cada etapa grava L.run.tailorStage; morrer recomeça NA etapa (o run é
-//   preservado no respawn). Entre etapas cai um coração.
+//   preservado no respawn). Entre etapas caem 2 corações.
 //   0 PV → cutscene 'ending_choice' (cutscenes/ending.js).
 // Justiça: corpo sólido (empurra) mas NÃO fere; pisar só vale atordoado.
 // Cada ataque tem aviso ≥ 0,8 s.
@@ -282,7 +282,7 @@ registerEntity('tailor_heart', TailorHeart);
 class TailorThorn extends Entity {
   constructor(level, x, props = {}) {
     super(level, x - 6, FLOOR - 4, props);
-    this.w = 12; this.h = 4; this.kind = props.kind || 'thorn'; this.warn = props.warn ?? 0.9;
+    this.w = 12; this.h = 4; this.kind = props.kind || 'thorn'; this.warn = props.warn ?? 1.0;
     this.state = 'crack'; this.st = 0; this.z = 44; this.alwaysUpdate = true; this.enemy = false; this.contactDamage = this.kind === 'thorn' ? 1 : 1;
     audio.sfx(this.kind === 'thorn' ? 'crumble' : 'w4e_grab', { vol: 0.35, cooldown: 0.08 });
   }
@@ -579,7 +579,7 @@ class TailorBoss extends Enemy {
       L.toast('Desvie das mãos gigantes: quando ele cansar, o coração desce. Soque!', 'icon_ab_unravel');
       for (const [x, y] of ORBS) L.spawn('unravel_orb', x * T, y * T, { respawn: 6 });
     }
-    if (this.stage >= 1) L.spawn('heart', ACX - 8, FLOOR - 24);
+    if (this.stage >= 1) { L.spawn('heart', ACX - 40, FLOOR - 24); L.spawn('heart', ACX + 24, FLOOR - 24); }   // 2 corações entre etapas
   }
 
   // ---------------------------------------------------------------- ataques

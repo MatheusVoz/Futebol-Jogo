@@ -202,8 +202,8 @@ export function npc(m, x, y, id, dialog) { return m.put(x, y, 'n', { npc: id, di
   // --- ilha 8: checkpoint 2 --------------------------------------------------
   I(164, 180, 14); m.put(168, 13, 'K'); m.put(170, 13, 'h'); m.put(176, 13, 'a'); m.line(170, 174, 11);
   // DESAFIO OPCIONAL "Escada de Sinos": quique (↓+soco) de sino em sino até o terraço do baú
-  m.put(171, 10, 'x'); m.put(174, 7, 'x'); m.put(177, 5, 'x');
-  m.fill(179, 3, 181, 3, '%'); m.put(180, 2, 'c', { contents: 'patch' }); back(m, 179, 4, 181, 13);
+  m.put(171, 11, 'x'); m.put(174, 9, 'x'); m.put(177, 7, 'x');
+  m.fill(179, 5, 181, 5, '%'); m.put(180, 4, 'c', { contents: 'patch' }); back(m, 179, 6, 181, 13);
   // --- trecho 9: rua com relógios que despencam + prédio (segredo, ★2) -------
   // --- trecho 9: A CORRIDA DAS BADALADAS (peça de cena): o sino abre o portão da
   //     guarita lá no fim da rua... só até a 10ª badalada. Explore antes, corra depois!

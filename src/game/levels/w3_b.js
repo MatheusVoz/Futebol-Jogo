@@ -93,9 +93,10 @@ import { grid, W3, pit, back, clk, hide, npc } from './w3_a.js';
   m.plat(226, 228, 19);
   m.put(230, 15, 'v', { trigger: 'below' });                  // Remendo → degrau fixo
   m.fill(232, 11, 234, 11, '%'); m.put(233, 10, '*');          // ★3
-  // DESAFIO OPCIONAL "Gerência": ilhó ESCONDIDO (Descosturar revela) → gancho → terraço do baú
-  m.put(234, 15, '@', { hidden: true });
-  m.fill(237, 9, 241, 9, '%'); m.put(239, 8, 'c', { contents: 'buttons:30' }); m.put(240, 8, 'h'); m.put(237, 10, 'g');
+  // DESAFIO OPCIONAL "Gerência": da passarela, gancho (↑ + Costura) no ilhó → terraço do baú
+  // (também leva à ★3 — rota alternativa ao Remendo, para quem domina o gancho)
+  m.put(230, 12, '@');
+  m.fill(235, 13, 239, 13, '%'); m.put(237, 12, 'c', { contents: 'buttons:30' }); m.put(238, 12, 'h'); m.put(238, 14, 'g');
   m.put(236, 23, 'd'); m.put(240, 23, 'a');
   m.fill(242, 22, 249, 23, '%'); m.put(246, 21, 'E'); m.line(243, 245, 20);
   back(m, 9, 12, 30, 23); back(m, 102, 8, 126, 23); back(m, 130, 8, 149, 23); back(m, 215, 8, 241, 23);

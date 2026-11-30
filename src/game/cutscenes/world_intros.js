@@ -54,9 +54,9 @@ const WD = {
   5: { name: 'O Coração da Dimensão', amb: 'w5_threads', land: 'land', fx: 'thread',
     g: ['#d0588a', '#8a2a5a', '#3a0a2a', '#24061a'],
     caption: 'No Coração da Dimensão, todos os fios do Avesso se encontram.',
-    lines: [{ expr: 'surprised', text: 'Fios dourados... iguais às minhas costuras.' },
-      { expr: 'determined', text: 'Ele está aqui, em algum lugar. O Costureiro.' },
-      { expr: 'determined', text: 'Lia, aguenta firme. Eu tô chegando.' }] },
+    lines: [{ expr: 'surprised', text: 'Fios dourados... iguais às minhas costuras. Como se tudo aqui me conhecesse.' },
+      { expr: 'scared', text: 'Ele está aqui, em algum lugar. O Costureiro. Dá pra sentir.' },
+      { expr: 'determined', text: 'Lia, aguenta firme. Eu já atravessei quatro mundos. Falta só um.' }] },
 };
 
 // ============================================================ vista: céu + parallax + morro
@@ -260,8 +260,15 @@ for (const N of [1, 2, 3, 4, 5]) {
         tico.anim = EXPR_ANIM[l.expr] || 'idle'; tico.t = 0;
         yield* cs.say([{ who: 'tico', expr: l.expr, text: l.text, at: tico }]);
       }
-      tico.anim = 'idle';
-      yield* cs.parallel(cs.walk(tico, -100, 50), tws(cs, S, { black: 1 }, 1.5, 'linear'));
+      // pulinho de coragem e sai correndo rumo à aventura (a câmera acompanha)
+      tico.anim = 'celebrate'; tico.t = 0; cs.sfx('jump', { vol: 0.5 });
+      yield* tws(cs, tico, { y: gy - 10 }, 0.18, 'outQuad'); yield* tws(cs, tico, { y: gy }, 0.18, 'inQuad');
+      cs.particles('dust', tico.x, gy, 5);
+      tico.anim = 'run'; tico.t = 0;
+      const tx = -94;   // o morro desce depois de x = -90: ele some no escuro antes da descida
+      yield* cs.parallel(cs.move(tico, tx, RN(groundTop(tx)), 1.5, 'inQuad'), cs.pan(tx - 20, gy - 34, 1.5, 'inQuad'),
+        (function* () { for (let i = 0; i < 6; i++) { cs.particles('dust', tico.x, gy, 2); yield 0.22; } })(),
+        (function* () { yield 0.3; yield* tws(cs, S, { black: 1 }, 1.2, 'linear'); })());
     },
   });
 }

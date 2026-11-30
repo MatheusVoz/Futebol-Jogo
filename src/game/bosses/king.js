@@ -620,7 +620,8 @@ class KingBoss extends Enemy {
     if (s === 'spinwind') {   // aviso: elipse pontilhada (o alcance da volta inteira)
       const pv = this.pivot(), blink = Math.floor(this.st * 12) % 2 === 0;
       ctx.fillStyle = blink ? 'rgba(255,120,90,0.9)' : 'rgba(255,170,120,0.45)';
-      for (let a = 0; a < Math.PI * 2; a += 0.1) ctx.fillRect(Rn(pv.x + Math.sin(a) * 60), Rn(pv.y + Math.cos(a) * 28), 2, 1);
+      for (let a = 0; a < Math.PI * 2; a += 0.08) ctx.fillRect(Rn(pv.x + Math.sin(a) * 60), Rn(pv.y + Math.cos(a) * 28), 2, 2);
+      ctx.fillStyle = 'rgba(255,90,70,0.10)'; for (let yy = -28; yy <= 28; yy++) { const w = Rn(60 * Math.sqrt(1 - (yy / 28) ** 2)); ctx.fillRect(Rn(pv.x - w), Rn(pv.y + yy), w * 2, 1); }
       drawGlow(ctx, Rn(pv.x), Rn(pv.y), 20 + Rn(this.st * 20), '#ff8a5a', 0.3);
     }
     if (s === 'freezewind') {

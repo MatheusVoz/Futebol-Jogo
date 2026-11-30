@@ -110,11 +110,12 @@ export const pit = (m, x0, x1, G) => m.clear(x0, G, x1, m.H - 1);
   // --- H: BAÚ COSTURADO (desafio opcional: Descosturar + gancho no teto) ---------
   m.sign(237, 21, 'w4_sign_vault');
   m.plat(236, 238, 18);                                         // degrau para o tampo do baú
-  vault(m, { x0: 239, x1: 258, top: 15, inTop: 17, floor: G });
-  m.fill(243, 21, 255, 21, '^');                                // espinhos: só passa de gancho
-  m.obj({ type: 'w4_moth', x: 250, y: 18 });
-  m.arc(243, 19, 12, 1); m.put(257, 21, 'c', { contents: 'patch' });
-  m.line(240, 257, 14, 'o', 3);                                 // botões no tampo (rota de cima)
+  vault(m, { x0: 239, x1: 258, top: 13, inTop: 15, floor: G });
+  m.fill(245, 21, 250, 21, '^');                                // espinhos: só passa de gancho
+  m.put(248, 16, '@', { group: 'w41v' });                       // ilhó solitário: ↑ + Costura = gancho
+  m.obj({ type: 'w4_moth', x: 256, y: 18 });
+  m.arc(245, 20, 6, 1); m.put(257, 21, 'c', { contents: 'patch' });
+  m.line(240, 257, 12, 'o', 3);                                 // botões no tampo (rota de cima)
   // --- I: A COISA DEBAIXO DA CAMA ACORDA — perseguição até a saída ----------------
   m.sign(260, 21, 'w4_sign_chase1');
   chaseAt(m, 263, G, { from: 'left', endX: 318, speed: 92 });
