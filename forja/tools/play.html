@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block;touch-action:none}</style></head>
+<body><canvas id="game"></canvas>
+<script type="module">
+import { createFromTemplate } from '../src/assets/templates.js';
+import { Runtime } from '../src/runtime/runtime.js';
+const q = new URLSearchParams(location.search);
+const p = createFromTemplate(q.get('t') || 'plataforma');
+const sc = q.get('scene');
+const rt = new Runtime(document.getElementById('game'), p, { forceTouch: q.get('touch') === '1', startScene: sc ? p.scenes.find(s => s.name === sc)?.id : null });
+window.rt = rt; window.project = p;
+await rt.init(); rt.start();
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,25 @@
+<!doctype html><html><body style="background:#333;margin:0;font:11px sans-serif;color:#fff">
+<div id="out" style="display:flex;flex-wrap:wrap;gap:6px;padding:6px"></div>
+<script type="module">
+import { SPRITES, renderSprite } from '../src/assets/art.js';
+import { BACKGROUNDS, renderBackground } from '../src/assets/backgrounds.js';
+const out = document.getElementById('out');
+const S = 4;
+for (const key of Object.keys(SPRITES)) {
+  const r = renderSprite(key);
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#5fb8ff;padding:4px;border-radius:4px';
+  box.innerHTML = `<div>${key}</div>`;
+  for (const a of r.anims) for (const f of a.frames) {
+    const img = new Image(); img.src = f; img.style.cssText = `width:${r.w*S}px;height:${r.h*S}px;image-rendering:pixelated;margin:1px;background:#4aa0e8`;
+    box.appendChild(img);
+  }
+  out.appendChild(box);
+}
+for (const key of Object.keys(BACKGROUNDS)) {
+  const r = renderBackground(key);
+  const img = new Image(); img.src = r.anims[0].frames[0]; img.style.cssText = `width:${r.w*1.5}px;height:${r.h*1.5}px;image-rendering:pixelated`;
+  const box = document.createElement('div'); box.innerHTML = `<div>${key}</div>`; box.appendChild(img); out.appendChild(box);
+}
+window.done = true;
+</script></body></html>

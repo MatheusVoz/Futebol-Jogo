@@ -1,0 +1,1103 @@
+// =============================================================================
+// runtime/runtime.js — O motor que roda os jogos (prévia no editor e jogo exportado).
+//
+//   const rt = new Runtime(canvas, project, { preview:true, onExit })
+//   await rt.init(); rt.start();  ...  rt.stop();
+//
+// Ordem de cada quadro: entrada -> comportamentos -> eventos (blocos) -> esperas
+// -> animações/tweens/partículas -> câmera -> remoção -> desenho.
+// Seleção de instâncias estilo Construct: condições filtram ("escolhem") as
+// instâncias e as ações valem para as escolhidas.
+// =============================================================================
+import { CONDS, ACTS, BEHAVIORS, behaviorDefaults } from './catalog.js';
+import './cat_system.js';
+import './cat_object.js';
+import './behaviors.js';
+import { compile, fmt } from '../core/expr.js';
+import { Input } from './input.js';
+import { audio } from './audio.js';
+import { Particles } from './particles.js';
+import { drawKind, drawBackground } from './render.js';
+import { drawPixelText } from './pixelfont.js';
+import { Ease, loadImage, clamp } from '../core/util.js';
+import { SONGS } from '../assets/sounds.js';
+
+let INST_UID = 0;
+
+export class Instance {
+  constructor(rt, obj, d) {
+    this.uid = ++INST_UID;
+    this.rt = rt;
+    this.obj = obj;
+    this.type = obj.id;
+    this.x = d.x; this.y = d.y;
+    this.w = d.w ?? obj.w; this.h = d.h ?? obj.h;
+    this.angle = d.angle || 0;
+    this.opacity = d.opacity ?? 1;
+    this.visible = d.visible !== false && !obj.props.hidden;
+    this.flip = !!d.flip;
+    this.layer = d.layer || 'principal';
+    this.z = rt.zCounter++;
+    this.prevX = this.x; this.prevY = this.y;
+    this.dead = false;
+    this.created = true;
+    this.blinkT = 0;
+    this.tint = null;
+    // animação
+    const im = obj.image ? rt.images[obj.image] : null;
+    this.anims = im ? im.anims : null;
+    this.anim = this.anims ? (obj.props.anim && this.anims.find((a) => a.name === obj.props.anim) ? obj.props.anim : this.anims[0]?.name) : null;
+    this.frame = 0; this.animT = 0; this.animSpeed = 1; this.animPaused = false; this.animEnded = false;
+    // variáveis de instância (chave minúscula)
+    this.vars = {};
+    for (const v of obj.vars) this.vars[v.name.toLowerCase()] = v.value;
+    if (d.vars) for (const [k, v] of Object.entries(d.vars)) this.vars[k.toLowerCase()] = v;
+    // texto / controles
+    this.text = d.text ?? obj.props.text ?? '';
+    this.pressed = false; this.pressedPrev = false; this.pointerId = null;
+    this.knobX = 0; this.knobY = 0;
+    this.homeX = this.x; this.homeY = this.y;
+    // comportamentos
+    this.behs = obj.behaviors.map((b) => ({ type: b.type, enabled: b.enabled !== false, params: { ...behaviorDefaults(b.type), ...b.params } }));
+  }
+
+  get isHud() { return this.rt.layerById[this.layer]?.hud; }
+  animDef() { return this.anims ? this.anims.find((a) => a.name === this.anim) || this.anims[0] : null; }
+  frameImage() {
+    const a = this.animDef();
+    if (!a || !a.frames.length) return null;
+    return a.frames[Math.min(this.frame, a.frames.length - 1)];
+  }
+  /** Caixa de colisão (sem rotação). */
+  box() {
+    const c = this.obj.collision;
+    const aw = Math.abs(this.w), ah = Math.abs(this.h);
+    let ox = c.x * aw;
+    const bw = c.w * aw, bh = c.h * ah;
+    if (this.flip) ox = aw - ox - bw;
+    return { l: this.x - aw / 2 + ox, t: this.y - ah / 2 + c.y * ah, w: bw, h: bh };
+  }
+  setAnim(name, restart = false) {
+    if (!this.anims) return;
+    if (this.anim === name && !restart) return;
+    if (!this.anims.find((a) => a.name === name)) return;
+    this.anim = name; this.frame = 0; this.animT = 0; this.animEnded = false;
+  }
+  hasAnim(name) { return !!this.anims && this.anims.some((a) => a.name === name); }
+}
+
+/** Acessor de parâmetros de um bloco (avalia fórmulas com a instância atual). */
+class Params {
+  constructor(rt) { this.rt = rt; }
+  set(node, inst, ctx) { this.p = node.params || {}; this.inst = inst; this.ctx = ctx; return this; }
+  raw(id) { return this.p[id]; }
+  n(id) {
+    const v = this.p[id];
+    if (typeof v === 'number') return v;
+    const r = this.rt.eval(v, this.inst, this.ctx);
+    return typeof r === 'number' ? r : Number(r) || 0;
+  }
+  v(id) { const v = this.p[id]; return typeof v === 'number' ? v : this.rt.eval(v, this.inst, this.ctx); }
+  s(id) { return this.rt.interp(this.p[id], this.inst, this.ctx); }
+  b(id) { const v = this.p[id]; return v === true || v === 'true' || v === 1 || v === '1'; }
+}
+
+export class Runtime {
+  constructor(canvas, project, opts = {}) {
+    this.canvas = canvas;
+    this.g = canvas.getContext('2d');
+    this.project = project;
+    this.opts = opts;
+    this.set = project.settings;
+    this.images = {};
+    this.instances = [];
+    this.byType = new Map();
+    this.objByName = new Map(Object.values(project.objects).map((o) => [o.name.toLowerCase(), o]));
+    this.vars = {};
+    this.varNames = {};
+    this.persist = new Set();
+    this.storageKey = `forja:${project.id}:`;
+    this.audio = audio;
+    this.particles = new Particles();
+    this.tweens = [];
+    this.waits = [];
+    this.condMem = new Map();
+    this.collMem = new Map();
+    this.zCounter = 0;
+    this.time = 0; this.totalTime = 0; this.dt = 0; this.frame = 0;
+    this.timeScale = 1;
+    this.cam = { x: 0, y: 0, zoom: 1, targetZoom: 1, shake: 0, shakeT: 0, follow: null, smooth: 0.15, offX: 0, offY: 0 };
+    this.flash = null;
+    this.msg = null;
+    this.trans = null;
+    this.pendingScene = null;
+    this.running = false;
+    this.errors = [];
+    this._P = [];
+    this._pDepth = 0;
+    this.exprCtx = this._makeExprCtx();
+    this.view = { scale: 1, visW: project.settings.width, visH: project.settings.height, ox: 0, oy: 0 };
+    this.showTouch = this._decideTouch();
+    this.loopIndex = 0;
+  }
+
+  _decideTouch() {
+    const mode = this.set.touch || 'auto';
+    if (mode === 'always') return true;
+    if (mode === 'never') return false;
+    if (this.opts.forceTouch) return true;
+    return typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
+  }
+
+  // ------------------------------------------------------------ inicialização
+  async init() {
+    const tasks = [];
+    for (const im of Object.values(this.project.images)) {
+      const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, frames: [] })) };
+      this.images[im.id] = entry;
+      im.anims.forEach((a, ai) => a.frames.forEach((src, fi) => {
+        tasks.push(loadImage(src).then((img) => { entry.anims[ai].frames[fi] = img; }));
+      }));
+    }
+    for (const s of Object.values(this.project.sounds)) if (s.data) tasks.push(audio.loadData(s.id, s.data));
+    await Promise.all(tasks);
+    for (const e of Object.values(this.images)) for (const a of e.anims) a.frames = a.frames.filter(Boolean);
+    // variáveis globais (+ salvas no aparelho)
+    for (const g of this.project.globals) {
+      const k = g.name.toLowerCase();
+      this.varNames[k] = g.name;
+      this.vars[k] = g.value;
+      if (g.persist) {
+        this.persist.add(k);
+        try {
+          const raw = localStorage.getItem(this.storageKey + k);
+          if (raw !== null) this.vars[k] = JSON.parse(raw);
+        } catch (_) { /* */ }
+      }
+    }
+    this.input = new Input(this.canvas, this);
+    this.resize();
+    const start = this.opts.startScene || this.set.startScene;
+    this.loadScene(start);
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    const loop = (t) => {
+      if (!this.running) return;
+      this.raf = requestAnimationFrame(loop);
+      let dt = (t - this.last) / 1000;
+      this.last = t;
+      if (dt > 0.1) dt = 0.1;
+      if (dt <= 0) return;
+      try {
+        this.tick(dt);
+        this.draw();
+      } catch (e) {
+        this.errors.push(String(e && e.stack || e));
+        if (this.errors.length < 5) console.error(e);
+      }
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.input?.destroy();
+    audio.stopAll();
+  }
+
+  pause(p) {
+    if (p) { this.running = false; cancelAnimationFrame(this.raf); audio.suspend(); }
+    else { audio.resume(); this.start(); }
+  }
+
+  resize() {
+    const c = this.canvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const cw = Math.max(1, Math.round(c.clientWidth * dpr));
+    const ch = Math.max(1, Math.round(c.clientHeight * dpr));
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const vw = this.set.width, vh = this.set.height;
+    const scale = Math.min(cw / vw, ch / vh);
+    if (this.set.scaleMode === 'fit') {
+      this.view = { scale, visW: vw, visH: vh, ox: (cw - vw * scale) / 2, oy: (ch - vh * scale) / 2 };
+    } else {
+      this.view = { scale, visW: cw / scale, visH: ch / scale, ox: 0, oy: 0 };
+    }
+  }
+
+  // ------------------------------------------------------------ cenas
+  loadScene(id) {
+    const sc = this.project.scenes.find((s) => s.id === id) || this.project.scenes[0];
+    this.scene = sc;
+    this.instances = [];
+    this.byType = new Map();
+    this.tweens = [];
+    this.waits = [];
+    this.condMem.clear();
+    this.collMem.clear();
+    this.particles.clear();
+    this.msg = null;
+    this.flash = null;
+    this.time = 0;
+    this.frame = 0;
+    this.timeScale = 1;
+    this.bgColor = sc.bgColor;
+    this.layerById = {};
+    this.layerOrder = sc.layers.map((l) => l.id);
+    sc.layers.forEach((l) => { this.layerById[l.id] = l; });
+    this.cam.zoom = this.cam.targetZoom = 1;
+    this.cam.shake = 0;
+    this.cam.follow = null;
+    this.cam.locked = false;
+    this.input?.pointers.forEach((p) => { p.claim = null; });
+    for (const d of sc.instances) {
+      const obj = this.project.objects[d.obj];
+      if (obj) this.createInstance(obj, d.x, d.y, d.layer, d);
+    }
+    // câmera começa no alvo
+    this._findCameraTarget();
+    const t = this.cam.follow;
+    const v = this.view;
+    if (t) { this.cam.x = t.x; this.cam.y = t.y; }
+    else { this.cam.x = v.visW / 2; this.cam.y = v.visH / 2; }
+    this._clampCamera(true);
+    this.firstTick = true;
+  }
+
+  goto(id) {
+    if (this.trans) return;
+    this.trans = { phase: 'out', t: 0, dur: 0.22, target: id };
+  }
+
+  // ------------------------------------------------------------ instâncias
+  createInstance(obj, x, y, layer, data = {}) {
+    if (!layer || !this.layerById[layer]) {
+      layer = (obj.kind === 'joystick' || obj.kind === 'button') ? (this.scene.layers.find((l) => l.hud)?.id || 'principal') : (this.layerById.principal ? 'principal' : this.layerOrder[0]);
+    }
+    const inst = new Instance(this, obj, { ...data, x, y, layer, angle: data.angle ?? obj.defaultAngle ?? 0 });
+    this.instances.push(inst);
+    let arr = this.byType.get(obj.id);
+    if (!arr) { arr = []; this.byType.set(obj.id, arr); }
+    arr.push(inst);
+    for (const b of inst.behs) {
+      const def = BEHAVIORS[b.type];
+      if (def && def.init) def.init(this, inst, b);
+    }
+    return inst;
+  }
+
+  destroy(inst) {
+    if (inst.dead) return;
+    inst.dead = true;
+    this.anyDead = true;
+    if (this.cam.follow === inst) this.cam.follow = null;
+  }
+
+  instancesOf(objId) { return (this.byType.get(objId) || []).filter((i) => !i.dead); }
+  behState(inst, type) { return inst.behs.find((b) => b.type === type && b.enabled) || null; }
+  behStateAny(inst, type) { return inst.behs.find((b) => b.type === type) || null; }
+  objByNameLC(name) { return this.objByName.get(String(name).toLowerCase()); }
+
+  /** Instâncias escolhidas no contexto do evento. */
+  picked(ctx, objId) {
+    const s = ctx && ctx.sol.get(objId);
+    if (s) return s.filter((i) => !i.dead);
+    return this.instancesOf(objId);
+  }
+
+  // ------------------------------------------------------------ variáveis
+  getVar(name) { return this.vars[String(name).toLowerCase()]; }
+  setVar(name, value) {
+    const k = String(name).toLowerCase();
+    if (!(k in this.vars)) this.varNames[k] = name;
+    this.vars[k] = value;
+    if (this.persist.has(k)) {
+      try { localStorage.setItem(this.storageKey + k, JSON.stringify(value)); } catch (_) { /* */ }
+    }
+  }
+  clearSaved() {
+    for (const k of this.persist) { try { localStorage.removeItem(this.storageKey + k); } catch (_) { /* */ } }
+    for (const g of this.project.globals) if (g.persist) this.vars[g.name.toLowerCase()] = g.value;
+  }
+
+  // ------------------------------------------------------------ fórmulas
+  _makeExprCtx() {
+    const rt = this;
+    return {
+      inst: null, ctx: null,
+      global(name) { return rt.vars[name.toLowerCase()]; },
+      member(objName, prop) {
+        const obj = rt.objByNameLC(objName);
+        if (!obj) return 0;
+        if (prop === 'contagem' || prop === 'count' || prop === 'quantidade') return rt.instancesOf(obj.id).length;
+        let inst = null;
+        if (this.inst && this.inst.type === obj.id) inst = this.inst;
+        else {
+          const list = rt.picked(this.ctx, obj.id);
+          inst = list[0] || null;
+        }
+        return inst ? rt.instProp(inst, prop) : 0;
+      },
+      selfMember(prop) { return this.inst ? rt.instProp(this.inst, prop) : 0; },
+      sys(name) { return rt.sysValue(name); },
+    };
+  }
+
+  eval(src, inst, ctx) {
+    if (typeof src === 'number') return src;
+    if (src === undefined || src === null || src === '') return 0;
+    const c = compile(src);
+    const e = this.exprCtx;
+    const pi = e.inst, pc = e.ctx;
+    e.inst = inst; e.ctx = ctx;
+    let r;
+    try { r = c.fn(e); } catch (err) { r = 0; }
+    e.inst = pi; e.ctx = pc;
+    return r;
+  }
+
+  /** Texto com {fórmulas}: "Moedas: {moedas}" */
+  interp(text, inst, ctx) {
+    text = String(text ?? '');
+    if (text.indexOf('{') < 0) return text;
+    return text.replace(/\{([^{}]+)\}/g, (_, ex) => fmt(this.eval(ex, inst, ctx)));
+  }
+
+  instProp(inst, prop) {
+    switch (prop) {
+      case 'x': return inst.x;
+      case 'y': return inst.y;
+      case 'largura': case 'width': case 'w': return inst.w;
+      case 'altura': case 'height': case 'h': return inst.h;
+      case 'angulo': case 'ângulo': case 'angle': return inst.angle;
+      case 'opacidade': case 'opacity': return inst.opacity * 100;
+      case 'quadro': case 'frame': return inst.frame;
+      case 'animacao': case 'animação': case 'anim': return inst.anim || '';
+      case 'uid': case 'id': return inst.uid;
+      case 'texto': case 'text': return inst.text;
+      case 'esquerda': case 'left': return inst.box().l;
+      case 'direita': case 'right': { const b = inst.box(); return b.l + b.w; }
+      case 'topo': case 'top': return inst.box().t;
+      case 'base': case 'bottom': { const b = inst.box(); return b.t + b.h; }
+      case 'espelhado': return inst.flip ? 1 : 0;
+      case 'visivel': case 'visível': return inst.visible ? 1 : 0;
+      default: break;
+    }
+    if (prop in inst.vars) return inst.vars[prop];
+    for (const b of inst.behs) {
+      const def = BEHAVIORS[b.type];
+      const f = def && def.exprs[prop];
+      if (f) return f(inst, b, this);
+    }
+    return 0;
+  }
+
+  sysValue(name) {
+    const v = this.view;
+    switch (name) {
+      case 'tempo': return this.time;
+      case 'tempototal': return this.totalTime;
+      case 'dt': return this.dt;
+      case 'telalargura': return v.visW;
+      case 'telaaltura': return v.visH;
+      case 'cenalargura': return this.scene.width;
+      case 'cenaaltura': return this.scene.height;
+      case 'toquex': return this.screenToWorld(this.input.lastX, this.input.lastY).x;
+      case 'toquey': return this.screenToWorld(this.input.lastX, this.input.lastY).y;
+      case 'camerax': return this.cam.x;
+      case 'cameray': return this.cam.y;
+      case 'analogicox': return this.input.axis.x;
+      case 'analogicoy': return this.input.axis.y;
+      case 'indice': case 'índice': case 'loopindex': return this.loopIndex;
+      case 'fps': return this.dt ? Math.round(1 / this.dt) : 60;
+      default: return 0;
+    }
+  }
+
+  // ------------------------------------------------------------ coordenadas
+  camLeft() { return this.cam.x - this.view.visW / (2 * this.cam.zoom); }
+  camTop() { return this.cam.y - this.view.visH / (2 * this.cam.zoom); }
+
+  screenToWorld(sx, sy, layer) {
+    const v = this.view, z = this.cam.zoom;
+    const par = layer ? layer.parallax ?? 1 : 1;
+    const lx = (sx - v.ox) / (v.scale * z);
+    const ly = (sy - v.oy) / (v.scale * z);
+    return { x: lx + this.camLeft() * par + this._shakeX, y: ly + this.camTop() * par + this._shakeY };
+  }
+
+  /** Âncora automática dos elementos de interface quando a tela é maior que a resolução. */
+  hudAnchor(inst) {
+    const vw = this.set.width, vh = this.set.height;
+    const ex = this.view.visW - vw, ey = this.view.visH - vh;
+    const ax = inst.homeX < vw * 0.36 ? 0 : inst.homeX > vw * 0.64 ? 1 : 0.5;
+    const ay = inst.homeY < vh * 0.36 ? 0 : inst.homeY > vh * 0.64 ? 1 : 0.5;
+    return { x: ax * ex, y: ay * ey };
+  }
+
+  /** Retângulo do objeto da interface em pixels do canvas. */
+  hudScreenRect(inst) {
+    const v = this.view;
+    const a = this.hudAnchor(inst);
+    const cx = (inst.x + a.x) * v.scale + v.ox, cy = (inst.y + a.y) * v.scale + v.oy;
+    return { cx, cy, w: Math.abs(inst.w) * v.scale, h: Math.abs(inst.h) * v.scale };
+  }
+
+  /** Ponto da tela (canvas) dentro da instância? */
+  hitTest(inst, sx, sy) {
+    const layer = this.layerById[inst.layer];
+    if (layer && layer.hud) {
+      const r = this.hudScreenRect(inst);
+      if (inst.obj.kind === 'joystick' || (inst.obj.kind === 'button' && !inst.obj.props.square)) {
+        const rad = Math.min(r.w, r.h) / 2 * 1.15;
+        return Math.hypot(sx - r.cx, sy - r.cy) <= rad;
+      }
+      return Math.abs(sx - r.cx) <= r.w / 2 && Math.abs(sy - r.cy) <= r.h / 2;
+    }
+    const p = this.screenToWorld(sx, sy, layer);
+    // considera a rotação
+    let dx = p.x - inst.x, dy = p.y - inst.y;
+    if (inst.angle) {
+      const a = (-inst.angle * Math.PI) / 180;
+      const rx = dx * Math.cos(a) - dy * Math.sin(a);
+      const ry = dx * Math.sin(a) + dy * Math.cos(a);
+      dx = rx; dy = ry;
+    }
+    const pad = 4;
+    return Math.abs(dx) <= Math.abs(inst.w) / 2 + pad && Math.abs(dy) <= Math.abs(inst.h) / 2 + pad;
+  }
+
+  // ------------------------------------------------------------ controles de toque
+  claimPointer(ptr) {
+    if (this.msg) { this.msg.close = true; ptr.claim = 'msg'; return true; }
+    // de cima para baixo: botões e analógicos da interface
+    for (let i = this.instances.length - 1; i >= 0; i--) {
+      const inst = this.instances[i];
+      const k = inst.obj.kind;
+      if ((k !== 'button' && k !== 'joystick') || inst.dead || !inst.visible || inst.pointerId !== null) continue;
+      if (!this.showTouch && (k === 'joystick' || inst.obj.props.key)) continue;
+      const floating = k === 'joystick' && inst.obj.props.floating;
+      let hit = this.hitTest(inst, ptr.x, ptr.y);
+      if (!hit && floating) {
+        // analógico flutuante: zona da metade da tela do lado dele
+        const r = this.hudScreenRect(inst);
+        const left = r.cx < this.canvas.width / 2;
+        hit = left ? ptr.x < this.canvas.width * 0.45 : ptr.x > this.canvas.width * 0.55;
+        if (hit && ptr.y < this.canvas.height * 0.3) hit = false;
+        if (hit) { inst.floatX = ptr.x; inst.floatY = ptr.y; }
+      }
+      if (!hit) continue;
+      inst.pointerId = ptr.id;
+      ptr.claim = inst;
+      if (k === 'button') {
+        inst.pressed = true;
+        const key = inst.obj.props.key;
+        if (key && this.input.btnTouch[key] !== undefined) this.input.btnTouch[key]++;
+        if (this.opts.vibrate) this.opts.vibrate(12);
+      } else {
+        this.movePointer(ptr);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  movePointer(ptr) {
+    const inst = ptr.claim;
+    if (!inst || !(inst instanceof Instance)) return;
+    if (inst.obj.kind === 'joystick') {
+      const r = this.hudScreenRect(inst);
+      const cx = inst.obj.props.floating && inst.floatX !== undefined ? inst.floatX : r.cx;
+      const cy = inst.obj.props.floating && inst.floatY !== undefined ? inst.floatY : r.cy;
+      const R = Math.min(r.w, r.h) / 2 * 0.62;
+      let dx = (ptr.x - cx) / R, dy = (ptr.y - cy) / R;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      const mode = inst.obj.props.mode || 'all';
+      if (mode === 'horizontal') dy = 0;
+      if (mode === 'vertical') dx = 0;
+      const dead = 0.18;
+      const l2 = Math.hypot(dx, dy);
+      const k = l2 < dead ? 0 : (l2 - dead) / (1 - dead) / l2;
+      inst.knobX = dx; inst.knobY = dy;
+      inst.pressed = true;
+      this.input.stickAxis = { x: dx * k, y: dy * k };
+    } else if (inst.obj.kind === 'button') {
+      const inside = this.hitTest(inst, ptr.x, ptr.y) || Math.hypot(ptr.x - this.hudScreenRect(inst).cx, ptr.y - this.hudScreenRect(inst).cy) < this.hudScreenRect(inst).w;
+      if (!inside && inst.pressed) this.releasePointer(ptr, true);
+    }
+  }
+
+  releasePointer(ptr, keepClaim) {
+    const inst = ptr.claim;
+    if (!inst || !(inst instanceof Instance)) return;
+    if (inst.obj.kind === 'button' && inst.pressed) {
+      inst.pressed = false;
+      const key = inst.obj.props.key;
+      if (key && this.input.btnTouch[key] > 0) this.input.btnTouch[key]--;
+    }
+    if (inst.obj.kind === 'joystick') {
+      inst.knobX = 0; inst.knobY = 0; inst.pressed = false;
+      inst.floatX = undefined; inst.floatY = undefined;
+      this.input.stickAxis = null;
+    }
+    inst.pointerId = null;
+    if (!keepClaim) ptr.claim = ptr.claim ? 'done' : null;
+  }
+
+  // ------------------------------------------------------------ colisão
+  overlap(a, b) {
+    const A = a.box(), B = b.box();
+    return A.l < B.l + B.w && A.l + A.w > B.l && A.t < B.t + B.h && A.t + A.h > B.t;
+  }
+
+  /** Grade espacial por tipo (reconstruída a cada quadro sob demanda). */
+  gridFor(objId) {
+    let g = this._grids.get(objId);
+    if (g) return g;
+    g = new Map();
+    const CS = 64;
+    for (const inst of this.instancesOf(objId)) {
+      const b = inst.box();
+      const x0 = Math.floor(b.l / CS), x1 = Math.floor((b.l + b.w) / CS);
+      const y0 = Math.floor(b.t / CS), y1 = Math.floor((b.t + b.h) / CS);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const k = x * 73856093 ^ y * 19349663;
+        let cell = g.get(k);
+        if (!cell) { cell = []; g.set(k, cell); }
+        cell.push(inst);
+      }
+    }
+    this._grids.set(objId, g);
+    return g;
+  }
+
+  /** Instâncias de `list` (do tipo objId) que sobrepõem `a`. */
+  overlapsIn(a, list, objId) {
+    const out = [];
+    const full = list.length > 20 && list.length === this.instancesOf(objId).length;
+    if (!full) {
+      for (const b of list) if (b !== a && !b.dead && this.overlap(a, b)) out.push(b);
+      return out;
+    }
+    const g = this.gridFor(objId);
+    const CS = 64;
+    const B = a.box();
+    const seen = new Set();
+    const x0 = Math.floor(B.l / CS), x1 = Math.floor((B.l + B.w) / CS);
+    const y0 = Math.floor(B.t / CS), y1 = Math.floor((B.t + B.h) / CS);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const cell = g.get(x * 73856093 ^ y * 19349663);
+      if (!cell) continue;
+      for (const b of cell) if (b !== a && !b.dead && !seen.has(b)) { seen.add(b); if (this.overlap(a, b)) out.push(b); }
+    }
+    return out;
+  }
+
+  /** Sólidos (e plataformas de um lado) para os movimentos. */
+  solidsNear(box, wantJumpThru) {
+    if (!this._solids) {
+      const solids = [], jt = [];
+      for (const inst of this.instances) {
+        if (inst.dead) continue;
+        for (const b of inst.behs) {
+          if (!b.enabled) continue;
+          if (b.type === 'solid') solids.push(inst);
+          else if (b.type === 'jumpthru') jt.push(inst);
+        }
+      }
+      this._solids = { solids, jt, grid: this._buildGrid(solids), jgrid: this._buildGrid(jt) };
+    }
+    const S = this._solids;
+    const out = this._queryGrid(S.grid, box);
+    if (wantJumpThru) return { solids: out, jt: this._queryGrid(S.jgrid, box) };
+    return out;
+  }
+
+  _buildGrid(list) {
+    const g = new Map();
+    const CS = 64;
+    for (const inst of list) {
+      const b = inst.box();
+      const x0 = Math.floor(b.l / CS), x1 = Math.floor((b.l + b.w) / CS);
+      const y0 = Math.floor(b.t / CS), y1 = Math.floor((b.t + b.h) / CS);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const k = x * 73856093 ^ y * 19349663;
+        let cell = g.get(k);
+        if (!cell) { cell = []; g.set(k, cell); }
+        cell.push(inst);
+      }
+    }
+    return g;
+  }
+
+  _queryGrid(g, box) {
+    const CS = 64;
+    const out = [];
+    const seen = new Set();
+    const x0 = Math.floor((box.l - 2) / CS), x1 = Math.floor((box.l + box.w + 2) / CS);
+    const y0 = Math.floor((box.t - 2) / CS), y1 = Math.floor((box.t + box.h + 2) / CS);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const cell = g.get(x * 73856093 ^ y * 19349663);
+      if (!cell) continue;
+      for (const s of cell) if (!seen.has(s) && !s.dead) { seen.add(s); out.push(s); }
+    }
+    return out;
+  }
+
+  invalidateSolids() { this._solids = null; }
+
+  // ------------------------------------------------------------ quadro
+  tick(rawDt) {
+    if (this.trans) {
+      const tr = this.trans;
+      tr.t += rawDt;
+      if (tr.phase === 'out' && tr.t >= tr.dur) {
+        this.loadScene(tr.target);
+        tr.phase = 'in'; tr.t = 0;
+      } else if (tr.phase === 'in' && tr.t >= tr.dur) this.trans = null;
+      if (tr.phase === 'out') return;
+    }
+    const dt = rawDt * this.timeScale;
+    this.dt = dt;
+    this.input.update();
+    this._grids = new Map();
+    this._solids = null;
+
+    if (this.msg) {
+      if (this.msg.close || this.input.pressed('A') || this.input.pressed('B') || this.input.keysPressed.has('Enter')) {
+        this.msg = null;
+        this.input.btnPrev.A = this.input.btn.A; // não pular ao fechar
+      }
+      this.input.endFrame();
+      return;
+    }
+
+    this.time += dt;
+    this.totalTime += rawDt;
+    this.frame++;
+
+    for (const inst of this.instances) { inst.prevX = inst.x; inst.prevY = inst.y; }
+
+    // comportamentos
+    if (dt > 0) {
+      const list = this.instances;
+      for (let i = 0; i < list.length; i++) {
+        const inst = list[i];
+        if (inst.dead) continue;
+        for (const b of inst.behs) {
+          if (!b.enabled) continue;
+          const def = BEHAVIORS[b.type];
+          if (def && def.tick) def.tick(this, inst, b, dt);
+        }
+      }
+    }
+    this._grids = new Map();
+    this._solids = null;
+
+    // eventos
+    this.runList(this.scene.events, new Map());
+    this.firstTick = false;
+
+    // esperas
+    if (this.waits.length) {
+      const due = this.waits.filter((w) => w.at <= this.time);
+      if (due.length) {
+        this.waits = this.waits.filter((w) => w.at > this.time);
+        for (const w of due) this.runActions(w.ev, w.start, w.ctx);
+      }
+    }
+
+    // animações, piscar, tweens
+    for (const inst of this.instances) {
+      inst.created = false;
+      if (inst.blinkT > 0) inst.blinkT -= dt;
+      const a = inst.animDef();
+      if (a && a.frames.length > 1 && !inst.animPaused) {
+        inst.animT += dt * inst.animSpeed;
+        const f = Math.floor(inst.animT * a.fps);
+        if (a.loop) inst.frame = f % a.frames.length;
+        else if (f >= a.frames.length) { inst.frame = a.frames.length - 1; if (!inst.animEnded) { inst.animEnded = true; inst.animJustEnded = this.frame; } }
+        else inst.frame = f;
+      }
+      inst.pressedPrev = inst.pressed;
+    }
+    this._updateTweens(dt);
+    this.particles.update(dt);
+    this._updateCamera(rawDt);
+    if (this.flash) { this.flash.t -= rawDt; if (this.flash.t <= 0) this.flash = null; }
+
+    if (this.anyDead) {
+      this.anyDead = false;
+      this.instances = this.instances.filter((i) => !i.dead);
+      for (const [k, arr] of this.byType) this.byType.set(k, arr.filter((i) => !i.dead));
+    }
+    if (this.pendingRestart) { this.pendingRestart = false; this.goto(this.scene.id); }
+    this.input.endFrame();
+  }
+
+  // ------------------------------------------------------------ eventos (blocos)
+  _params() {
+    let p = this._P[this._pDepth];
+    if (!p) { p = new Params(this); this._P[this._pDepth] = p; }
+    return p;
+  }
+
+  runList(list, sol) {
+    let chainRan = false;
+    for (const ev of list) {
+      if (ev.kind === 'comment') continue;
+      if (ev.kind === 'group') { if (!ev.disabled) this.runList(ev.subs || [], sol); continue; }
+      if (ev.disabled) continue;
+      if (ev.else) {
+        if (chainRan) continue;
+        chainRan = this.runEvent(ev, sol);
+      } else {
+        chainRan = this.runEvent(ev, sol);
+      }
+    }
+  }
+
+  runEvent(ev, sol) {
+    const ctx = { sol: new Map(sol) };
+    if (ev.mode === 'or' && ev.conds.length > 1) {
+      let any = false;
+      const union = new Map();
+      for (const c of ev.conds) {
+        const sub = { sol: new Map(sol) };
+        const def = CONDS[c.type];
+        if (!def) continue;
+        if (this.evalCond(c, def, sub)) {
+          any = true;
+          for (const [k, v] of sub.sol) {
+            if (v === sol.get(k)) continue;
+            const u = union.get(k) || new Set();
+            v.forEach((i) => u.add(i));
+            union.set(k, u);
+          }
+        }
+      }
+      if (!any) return false;
+      for (const [k, u] of union) ctx.sol.set(k, [...u]);
+      this.runActions(ev, 0, ctx);
+      return true;
+    }
+    return this.runConds(ev, 0, ctx);
+  }
+
+  runConds(ev, i, ctx) {
+    const conds = ev.conds;
+    for (; i < conds.length; i++) {
+      const c = conds[i];
+      const def = CONDS[c.type];
+      if (!def) continue;
+      if (def.loop) {
+        const P = this._params().set(c, null, ctx);
+        const next = i + 1;
+        let ran = false;
+        this._pDepth++;
+        def.loop(this, ctx, c, P, (ctx2) => { if (this.runConds(ev, next, ctx2)) ran = true; });
+        this._pDepth--;
+        return ran;
+      }
+      if (!this.evalCond(c, def, ctx)) return false;
+    }
+    this.runActions(ev, 0, ctx);
+    return true;
+  }
+
+  evalCond(c, def, ctx) {
+    this._pDepth++;
+    try {
+      const P = this._params();
+      if (def.custom) return !!def.custom(this, ctx, c, P.set(c, null, ctx));
+      if (def.scope === 'object' && def.pick) {
+        const list = this.picked(ctx, c.obj);
+        const out = [];
+        for (const inst of list) {
+          const r = !!def.pick(this, inst, P.set(c, inst, ctx), ctx);
+          if (r !== !!c.not) out.push(inst);
+        }
+        ctx.sol.set(c.obj, out);
+        return out.length > 0;
+      }
+      if (def.test) {
+        const r = !!def.test(this, P.set(c, null, ctx), ctx, c);
+        return c.not ? !r : r;
+      }
+      return false;
+    } finally {
+      this._pDepth--;
+    }
+  }
+
+  runActions(ev, start, ctx) {
+    const acts = ev.acts;
+    for (let i = start; i < acts.length; i++) {
+      const a = acts[i];
+      if (a.disabled) continue;
+      const def = ACTS[a.type];
+      if (!def) continue;
+      if (a.type === 'sys.wait') {
+        const secs = this.eval(a.params?.s ?? 1, null, ctx);
+        const snap = { sol: new Map([...ctx.sol].map(([k, v]) => [k, v.slice()])) };
+        this.waits.push({ at: this.time + Math.max(0, Number(secs) || 0), ev, start: i + 1, ctx: snap });
+        return;
+      }
+      this._pDepth++;
+      try {
+        const P = this._params();
+        if (def.scope === 'object') {
+          const list = this.picked(ctx, a.obj).slice();
+          for (const inst of list) if (!inst.dead || def.allowDead) def.run(this, inst, P.set(a, inst, ctx), ctx);
+        } else def.run(this, null, P.set(a, null, ctx), ctx);
+      } catch (e) {
+        this.errors.push(String(e && e.message || e));
+      } finally {
+        this._pDepth--;
+      }
+    }
+    if (ev.subs && ev.subs.length) this.runList(ev.subs, ctx.sol);
+  }
+
+  /** Memória por bloco (gatilhos, "a cada X segundos"...). */
+  mem(id) {
+    let m = this.condMem.get(id);
+    if (!m) { m = {}; this.condMem.set(id, m); }
+    return m;
+  }
+
+  // ------------------------------------------------------------ tweens
+  tween(inst, prop, to, dur, ease, then) {
+    this.tweens = this.tweens.filter((t) => !(t.inst === inst && t.prop === prop));
+    const from = prop === 'scale' ? 1 : prop === 'opacity' ? inst.opacity * 100 : inst[prop];
+    this.tweens.push({ inst, prop, from, to, dur: Math.max(0.01, dur), t: 0, ease: Ease[ease] || Ease.outQuad, then, w0: inst.w, h0: inst.h });
+  }
+
+  _updateTweens(dt) {
+    if (!this.tweens.length) return;
+    const keep = [];
+    for (const tw of this.tweens) {
+      if (tw.inst.dead) continue;
+      tw.t += dt;
+      const k = Math.min(1, tw.t / tw.dur);
+      const e = tw.ease(k);
+      const v = tw.from + (tw.to - tw.from) * e;
+      if (tw.prop === 'scale') { tw.inst.w = tw.w0 * v; tw.inst.h = tw.h0 * v; }
+      else if (tw.prop === 'opacity') tw.inst.opacity = clamp(v / 100, 0, 1);
+      else tw.inst[tw.prop] = v;
+      if (k >= 1) { if (tw.then === 'destroy') this.destroy(tw.inst); }
+      else keep.push(tw);
+    }
+    this.tweens = keep;
+  }
+
+  // ------------------------------------------------------------ câmera
+  _findCameraTarget() {
+    if (this.cam.locked) return;
+    if (this.cam.follow && !this.cam.follow.dead) return;
+    this.cam.follow = null;
+    for (const inst of this.instances) {
+      if (inst.dead) continue;
+      const b = this.behState(inst, 'camera');
+      if (b) { this.cam.follow = inst; this.cam.smooth = b.params.smooth ?? 0.12; this.cam.offY = b.params.offsetY || 0; return; }
+    }
+  }
+
+  _updateCamera(dt) {
+    const c = this.cam;
+    this._findCameraTarget();
+    if (c.follow) {
+      const tx = c.follow.x, ty = c.follow.y + c.offY;
+      const k = c.smooth <= 0 ? 1 : 1 - Math.pow(c.smooth, dt * 6);
+      c.x += (tx - c.x) * k;
+      c.y += (ty - c.y) * k;
+    }
+    c.zoom += (c.targetZoom - c.zoom) * Math.min(1, dt * 6);
+    this._clampCamera();
+    if (c.shakeT > 0) c.shakeT -= dt;
+  }
+
+  _clampCamera() {
+    const c = this.cam, v = this.view, sc = this.scene;
+    const hw = v.visW / (2 * c.zoom), hh = v.visH / (2 * c.zoom);
+    if (sc.width <= hw * 2) c.x = sc.width / 2; else c.x = clamp(c.x, hw, sc.width - hw);
+    if (sc.height <= hh * 2) c.y = sc.height / 2; else c.y = clamp(c.y, hh, sc.height - hh);
+  }
+
+  shake(force, dur) { this.cam.shake = force; this.cam.shakeT = dur; this.cam.shakeDur = dur; }
+
+  // ------------------------------------------------------------ desenho
+  draw() {
+    this.resize();
+    const g = this.g, v = this.view, c = this.cam;
+    const cw = this.canvas.width, ch = this.canvas.height;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = !this.set.pixelArt;
+    g.fillStyle = this.set.letterbox || '#000';
+    g.fillRect(0, 0, cw, ch);
+
+    let sx = 0, sy = 0;
+    if (c.shakeT > 0) {
+      const k = c.shakeT / (c.shakeDur || 0.3);
+      sx = (Math.random() * 2 - 1) * c.shake * k;
+      sy = (Math.random() * 2 - 1) * c.shake * k;
+    }
+    this._shakeX = sx; this._shakeY = sy;
+
+    const s = v.scale, z = c.zoom;
+    if (this.set.scaleMode === 'fit') { g.save(); g.beginPath(); g.rect(v.ox, v.oy, v.visW * s, v.visH * s); g.clip(); }
+    // fundo
+    g.setTransform(s, 0, 0, s, v.ox, v.oy);
+    const bgImg = this.scene.background?.image ? this.images[this.scene.background.image]?.anims[0]?.frames[0] : null;
+    drawBackground(g, { ...this.scene, bgColor: this.bgColor }, bgImg, this.camLeft(), this.camTop(), v.visW, v.visH, this.time);
+
+    const camL = this.camLeft() + sx, camT = this.camTop() + sy;
+    const visW = v.visW / z, visH = v.visH / z;
+    const byLayer = new Map();
+    for (const inst of this.instances) {
+      if (inst.dead) continue;
+      let arr = byLayer.get(inst.layer);
+      if (!arr) { arr = []; byLayer.set(inst.layer, arr); }
+      arr.push(inst);
+    }
+    let drewParticles = false;
+    for (const lid of this.layerOrder) {
+      const layer = this.layerById[lid];
+      if (!layer || layer.visible === false) continue;
+      if (layer.hud && !drewParticles) { this._drawParticles(g, s, z, camL, camT, v); drewParticles = true; }
+      const arr = byLayer.get(lid);
+      if (!arr) continue;
+      arr.sort((a, b) => a.z - b.z);
+      if (layer.hud) {
+        for (const inst of arr) {
+          if (!inst.visible) continue;
+          const k = inst.obj.kind;
+          if ((k === 'joystick' || (k === 'button' && inst.obj.props.key)) && !this.showTouch) continue;
+          const a = this.hudAnchor(inst);
+          g.setTransform(s, 0, 0, s, v.ox + a.x * s, v.oy + a.y * s);
+          let dx = inst.x, dy = inst.y;
+          if (k === 'joystick' && inst.obj.props.floating && inst.floatX !== undefined) {
+            dx = (inst.floatX - v.ox) / s - a.x; dy = (inst.floatY - v.oy) / s - a.y;
+          }
+          this._drawInst(g, inst, dx, dy);
+        }
+      } else {
+        const par = layer.parallax ?? 1;
+        const L = camL * par, T = camT * par;
+        g.setTransform(s * z, 0, 0, s * z, v.ox - L * s * z, v.oy - T * s * z);
+        for (const inst of arr) {
+          if (!inst.visible) continue;
+          const r = Math.max(Math.abs(inst.w), Math.abs(inst.h));
+          if (inst.x + r < L || inst.x - r > L + visW || inst.y + r < T || inst.y - r > T + visH) continue;
+          this._drawInst(g, inst, inst.x, inst.y);
+        }
+      }
+    }
+    if (!drewParticles) this._drawParticles(g, s, z, camL, camT, v);
+
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.flash) {
+      g.globalAlpha = Math.max(0, this.flash.t / this.flash.dur) * 0.85;
+      g.fillStyle = this.flash.color;
+      g.fillRect(0, 0, cw, ch);
+      g.globalAlpha = 1;
+    }
+    if (this.msg) this._drawMessage(g, cw, ch);
+    if (this.set.scaleMode === 'fit') g.restore();
+    if (this.trans) {
+      const k = this.trans.phase === 'out' ? this.trans.t / this.trans.dur : 1 - this.trans.t / this.trans.dur;
+      g.globalAlpha = clamp(k, 0, 1);
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, cw, ch);
+      g.globalAlpha = 1;
+    }
+  }
+
+  _drawParticles(g, s, z, camL, camT, v) {
+    if (!this.particles.list.length) return;
+    g.setTransform(s * z, 0, 0, s * z, v.ox - camL * s * z, v.oy - camT * s * z);
+    this.particles.draw(g);
+  }
+
+  _drawInst(g, inst, x, y) {
+    const obj = inst.obj;
+    if (inst.blinkT > 0 && Math.floor(inst.blinkT * 12) % 2 === 0) return;
+    let text = null, ratio = null;
+    if (obj.kind === 'text') text = this.interp(inst.text, inst, null);
+    let value = null, max = null;
+    if (obj.kind === 'bar') {
+      value = Number(this.eval(obj.props.value || '0', inst, null)) || 0;
+      max = Number(this.eval(obj.props.max || '100', inst, null)) || 1;
+      ratio = value / max;
+    }
+    drawKind(g, obj, {
+      x, y, w: inst.w, h: inst.h, angle: inst.angle, flip: inst.flip, opacity: inst.opacity,
+      text, ratio, value, max, pressed: inst.pressed, knobX: inst.knobX, knobY: inst.knobY, tint: inst.tint,
+    }, obj.kind === 'sprite' || obj.kind === 'tiled' ? inst.frameImage() : null);
+  }
+
+  _drawMessage(g, cw, ch) {
+    const s = this.view.scale;
+    const pad = 12 * s;
+    const w = Math.min(cw - pad * 2, 560 * s);
+    const scale = Math.max(1, Math.round(s * 1.5));
+    const lines = wrapPixel(this.msg.text, Math.floor((w - pad * 2) / scale));
+    const h = lines.length * 10 * scale + pad * 2;
+    const x = (cw - w) / 2, y = ch - h - pad;
+    g.fillStyle = 'rgba(12,10,28,0.92)';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = Math.max(2, s * 1.5);
+    g.beginPath();
+    g.roundRect ? g.roundRect(x, y, w, h, 10 * s) : g.rect(x, y, w, h);
+    g.fill(); g.stroke();
+    g.imageSmoothingEnabled = false;
+    drawPixelText(g, lines.join('\n'), x + pad, y + pad, { color: '#ffffff', scale });
+    if (Math.floor(this.totalTime * 2) % 2 === 0) {
+      g.fillStyle = '#ffd166';
+      g.beginPath();
+      g.moveTo(x + w - pad - 8 * s, y + h - pad); g.lineTo(x + w - pad, y + h - pad); g.lineTo(x + w - pad - 4 * s, y + h - pad + 5 * s);
+      g.fill();
+    }
+  }
+
+  // ------------------------------------------------------------ sons
+  playSound(id, opts) {
+    const snd = this.project.sounds[id];
+    if (!snd) return;
+    if (snd.kind === 'music') { this.playMusic(id); return; }
+    audio.play(snd, opts);
+  }
+  playMusic(id) {
+    const snd = this.project.sounds[id];
+    if (!snd) return;
+    if (snd.data) { audio.play(snd); return; }
+    const song = SONGS[snd.song];
+    if (song) audio.playMusic(song, id);
+  }
+
+  findScene(ref) {
+    const l = String(ref).toLowerCase();
+    return this.project.scenes.find((s) => s.id === ref || s.name.toLowerCase() === l);
+  }
+}
+
+function wrapPixel(text, maxW) {
+  const out = [];
+  const charW = 6;
+  const maxChars = Math.max(8, Math.floor(maxW / charW));
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (const word of para.split(' ')) {
+      const t = line ? line + ' ' + word : word;
+      if (t.length > maxChars && line) { out.push(line); line = word; } else line = t;
+    }
+    out.push(line);
+  }
+  return out;
+}
