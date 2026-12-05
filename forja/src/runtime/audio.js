@@ -256,12 +256,33 @@ class AudioEngine {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
+  /** Música importada (arquivo de áudio) tocando em loop. */
+  async playMusicData(sound) {
+    const c = this.ensure();
+    if (!c || !sound || !sound.data) return;
+    if (this.music && this.music.id === sound.id) return;
+    this.stopMusic();
+    const m = { id: sound.id, gain: c.createGain(), src: null };
+    m.gain.connect(this.musicGain);
+    this.music = m;
+    if (!this.buffers.has(sound.id)) await this.loadData(sound.id, sound.data);
+    const buf = this.buffers.get(sound.id);
+    if (!buf || this.music !== m) return;
+    m.gain.gain.value = (sound.vol ?? 1) * 1.6;
+    const src = c.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    src.connect(m.gain);
+    src.start();
+    m.src = src;
+  }
+
   stopMusic(fade = 0.3) {
     const m = this.music;
     if (!m) return;
     this.music = null;
     clearInterval(m.timer);
     const c = this.ctx;
+    if (m.src) { try { m.src.stop(c.currentTime + fade + 0.05); } catch (_) { /* */ } }
     if (c) {
       m.gain.gain.setValueAtTime(m.gain.gain.value, c.currentTime);
       m.gain.gain.linearRampToValueAtTime(0.0001, c.currentTime + fade);

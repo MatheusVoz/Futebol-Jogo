@@ -114,6 +114,7 @@ export function normalizeProject(p) {
   p.sounds = p.sounds || {};
   p.objects = p.objects || {};
   p.globals = p.globals || [];
+  p.globalEvents = p.globalEvents || [];
   p.scenes = p.scenes || [];
   p.objectOrder = (p.objectOrder || Object.keys(p.objects)).filter((id) => p.objects[id]);
   for (const id of Object.keys(p.objects)) if (!p.objectOrder.includes(id)) p.objectOrder.push(id);
@@ -201,7 +202,19 @@ export function deleteObject(p, objId) {
     });
     s.events = clean(s.events);
   }
+  if (p.globalEvents) p.globalEvents = cleanList(p.globalEvents, objId);
   if (p.settings.icon === objId) p.settings.icon = null;
+}
+
+function cleanList(list, objId) {
+  return list.filter((ev) => {
+    if (ev.kind === 'event') {
+      ev.conds = ev.conds.filter((c) => c.obj !== objId && !Object.values(c.params || {}).includes(objId));
+      ev.acts = ev.acts.filter((a) => a.obj !== objId && !Object.values(a.params || {}).includes(objId));
+    }
+    if (ev.subs) ev.subs = cleanList(ev.subs, objId);
+    return true;
+  });
 }
 
 /** Duplica um tipo de objeto (com imagem própria copiada). */

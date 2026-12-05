@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Modelo do APK dos jogos exportados. A Forja troca, no celular, os textos
+  marcados (pacote, nome, versão), o versionCode, a orientação, o ícone e o
+  arquivo assets/www/game-data.js. Não mude os textos FORJA_*: o exportador
+  procura exatamente por eles.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.forja.player"
+    android:versionCode="1"
+    android:versionName="FORJA_VERSION_NAME_0000000000000000">
+
+    <uses-feature android:glEsVersion="0x00020000" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application
+        android:label="FORJA_APP_LABEL_000000000000000000000000"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
+        android:isGame="true"
+        android:appCategory="game"
+        android:theme="@style/PlayerTheme">
+        <activity
+            android:name="com.forja.player.PlayerActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:windowSoftInputMode="adjustNothing"
+            android:enableOnBackInvokedCallback="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

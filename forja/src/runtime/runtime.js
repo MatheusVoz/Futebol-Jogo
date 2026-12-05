@@ -224,9 +224,17 @@ export class Runtime {
     const vw = this.set.width, vh = this.set.height;
     const scale = Math.min(cw / vw, ch / vh);
     if (this.set.scaleMode === 'fit') {
-      this.view = { scale, visW: vw, visH: vh, ox: (cw - vw * scale) / 2, oy: (ch - vh * scale) / 2 };
+      this.view = { scale, visW: vw, visH: vh, ox: (cw - vw * scale) / 2, oy: (ch - vh * scale) / 2, clip: true };
     } else {
-      this.view = { scale, visW: cw / scale, visH: ch / scale, ox: 0, oy: 0 };
+      // mostra mais do mundo nas telas mais compridas, mas com limite
+      // (jogo deitado numa tela em pé não vira uma coluna de céu)
+      let visW = cw / scale, visH = ch / scale;
+      if (vw >= vh) { visH = Math.min(visH, vh * 1.3); visW = Math.min(visW, vw * 1.9); }
+      else { visW = Math.min(visW, vw * 1.3); visH = Math.min(visH, vh * 1.9); }
+      // nunca mostra além do tamanho da cena (cenas de uma tela ficam com faixas)
+      if (this.scene) { visW = Math.min(visW, Math.max(vw, this.scene.width)); visH = Math.min(visH, Math.max(vh, this.scene.height)); }
+      const ox = Math.round((cw - visW * scale) / 2), oy = Math.round((ch - visH * scale) / 2);
+      this.view = { scale, visW, visH, ox, oy, clip: ox > 0 || oy > 0 };
     }
   }
 
@@ -700,7 +708,12 @@ export class Runtime {
     this._grids = new Map();
     this._solids = null;
 
-    // eventos
+    // eventos: primeiro os globais (valem em todas as cenas), depois os da cena
+    if (this.project.globalEvents && this.project.globalEvents.length) {
+      const sc = this.scene;
+      this.runList(this.project.globalEvents, new Map());
+      if (this.scene !== sc || this.pendingScene) { this.firstTick = false; return; }
+    }
     this.runList(this.scene.events, new Map());
     this.firstTick = false;
 
@@ -951,7 +964,7 @@ export class Runtime {
     this._shakeX = sx; this._shakeY = sy;
 
     const s = v.scale, z = c.zoom;
-    if (this.set.scaleMode === 'fit') { g.save(); g.beginPath(); g.rect(v.ox, v.oy, v.visW * s, v.visH * s); g.clip(); }
+    if (v.clip) { g.save(); g.beginPath(); g.rect(v.ox, v.oy, v.visW * s, v.visH * s); g.clip(); }
     // fundo
     g.setTransform(s, 0, 0, s, v.ox, v.oy);
     const bgImg = this.scene.background?.image ? this.images[this.scene.background.image]?.anims[0]?.frames[0] : null;
@@ -1009,7 +1022,7 @@ export class Runtime {
       g.globalAlpha = 1;
     }
     if (this.msg) this._drawMessage(g, cw, ch);
-    if (this.set.scaleMode === 'fit') g.restore();
+    if (v.clip) g.restore();
     if (this.trans) {
       const k = this.trans.phase === 'out' ? this.trans.t / this.trans.dur : 1 - this.trans.t / this.trans.dur;
       g.globalAlpha = clamp(k, 0, 1);
@@ -1076,7 +1089,7 @@ export class Runtime {
   playMusic(id) {
     const snd = this.project.sounds[id];
     if (!snd) return;
-    if (snd.data) { audio.play(snd); return; }
+    if (snd.data) { audio.playMusicData(snd); return; }
     const song = SONGS[snd.song];
     if (song) audio.playMusic(song, id);
   }

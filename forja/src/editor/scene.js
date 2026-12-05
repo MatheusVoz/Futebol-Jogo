@@ -1,0 +1,751 @@
+// =============================================================================
+// editor/scene.js — Editor de CENA: posicionar, pintar e apagar objetos,
+// mover a câmera (arrastar / pinça), camadas, grade e propriedades da cena.
+// =============================================================================
+import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toast, field, textInput, numberInput, toggle, select, segmented, colorSwatch, pickFile, readAsDataURL } from './ui.js';
+import { app, registerPanel } from './app.js';
+import { drawInstance, imgFromData, onImagesLoaded, objFrame } from './images.js';
+import { drawBackground } from '../runtime/render.js';
+import { newInstance, newScene, objList, objThumb, isHudKind, addImage } from '../core/project.js';
+import { pixelScale, imageFromBackground } from '../assets/library.js';
+import { BACKGROUNDS, renderBackground } from '../assets/backgrounds.js';
+import { uid, clone, uniqueName, loadImage } from '../core/util.js';
+import { addObjectDialog, openObject } from './objects.js';
+
+const TOOLS = [
+  { id: 'select', icon: 'select', label: 'Mover' },
+  { id: 'paint', icon: 'brush', label: 'Pincel' },
+  { id: 'erase', icon: 'eraser', label: 'Borracha' },
+  { id: 'pan', icon: 'hand', label: 'Câmera' },
+];
+
+const S = {
+  el: null, canvas: null, g: null,
+  view: { x: 0, y: 0, z: 1 },
+  views: {}, // por cena
+  tool: 'select',
+  layer: 'principal',
+  snap: true,
+  showGrid: true,
+  ptrs: new Map(),
+  act: null,
+  dirty: true,
+  raf: 0,
+};
+
+const T = () => 16 * pixelScale(app.project);
+const gridSize = () => app.scene.gridSize || T();
+const selInst = () => (app.sel ? app.scene.instances.find((i) => i.id === app.sel) : null);
+
+function mount(el) {
+  S.el = el;
+  S.canvas = h('canvas.scene-cv');
+  S.g = S.canvas.getContext('2d');
+  const toolbar = h('div.scene-tools');
+  for (const t of TOOLS) {
+    const b = h('button.stool', { type: 'button', dataset: { tool: t.id }, title: t.label }, icon(t.icon, 20), h('span', t.label));
+    b.addEventListener('click', () => setTool(t.id));
+    toolbar.appendChild(b);
+  }
+  const right = h('div.scene-right',
+    iconBtn('map', scenesMenu, 'Cenas'),
+    iconBtn('layers', layersSheet, 'Camadas'),
+    iconBtn('grid', gridMenu, 'Grade'),
+    iconBtn('zoomIn', () => zoomBy(1.25), 'Aproximar'),
+    iconBtn('zoomOut', () => zoomBy(0.8), 'Afastar'),
+    iconBtn('scene', fitView, 'Ver tela inicial'));
+  const selbar = h('div.selbar');
+  const strip = h('div.strip');
+  const layerChip = h('button.layer-chip', { type: 'button' });
+  layerChip.addEventListener('click', layersSheet);
+  el.append(h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar), strip);
+  S.toolbar = toolbar; S.selbar = selbar; S.strip = strip; S.layerChip = layerChip;
+
+  S.canvas.addEventListener('pointerdown', onDown);
+  S.canvas.addEventListener('pointermove', onMove);
+  S.canvas.addEventListener('pointerup', onUp);
+  S.canvas.addEventListener('pointercancel', onUp);
+  S.canvas.addEventListener('wheel', (e) => { e.preventDefault(); const r = S.canvas.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 0.87, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  S.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  new ResizeObserver(() => { S.dirty = true; }).observe(S.canvas);
+  onImagesLoaded(() => { S.dirty = true; });
+  window.addEventListener('keydown', onKey);
+}
+
+function onKey(e) {
+  if (app.tab !== 'scene' || !app.project) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const i = selInst();
+  if ((e.key === 'Delete' || e.key === 'Backspace') && i) { e.preventDefault(); deleteSel(); }
+  if (i && e.key.startsWith('Arrow')) {
+    e.preventDefault();
+    const st = e.shiftKey ? gridSize() : 1;
+    if (e.key === 'ArrowLeft') i.x -= st; if (e.key === 'ArrowRight') i.x += st;
+    if (e.key === 'ArrowUp') i.y -= st; if (e.key === 'ArrowDown') i.y += st;
+    app.commit({ render: false }); S.dirty = true;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && i) { e.preventDefault(); duplicateSel(); }
+}
+
+function setTool(t) {
+  S.tool = t;
+  for (const b of S.toolbar.children) b.classList.toggle('on', b.dataset.tool === t);
+  if (t === 'paint' && !app.objSel) {
+    const first = objList(app.project).find((o) => !isHudKind(o.kind));
+    if (first) app.objSel = first.id;
+    renderStrip();
+  }
+  if (t !== 'select') { app.sel = null; renderSelbar(); }
+  S.dirty = true;
+}
+
+// ---------------------------------------------------------------- render
+function render() {
+  if (!app.project) return;
+  const sc = app.scene;
+  if (!sc.layers.find((l) => l.id === S.layer)) S.layer = sc.layers.find((l) => l.id === 'principal') ? 'principal' : sc.layers[0].id;
+  if (!S.views[sc.id]) { S.views[sc.id] = null; }
+  for (const b of S.toolbar.children) b.classList.toggle('on', b.dataset.tool === S.tool);
+  const L = sc.layers.find((l) => l.id === S.layer);
+  S.layerChip.innerHTML = '';
+  S.layerChip.append(icon('layers', 16), h('span', 'Camada: ' + (L ? L.name : '')));
+  renderStrip();
+  renderSelbar();
+  S.dirty = true;
+}
+function show() {
+  cancelAnimationFrame(S.raf);
+  const loop = () => { S.raf = requestAnimationFrame(loop); if (S.dirty) draw(); };
+  S.raf = requestAnimationFrame(loop);
+  if (!S.views[app.sceneId]) requestAnimationFrame(fitView);
+}
+function hide() { cancelAnimationFrame(S.raf); }
+
+function renderStrip() {
+  const strip = clear(S.strip);
+  const add = h('button.strip-add', { type: 'button', title: 'Adicionar objeto' }, icon('plus', 24), h('span', 'Novo'));
+  add.addEventListener('click', async () => {
+    const o = await addObjectDialog();
+    if (o) { app.objSel = o.id; placeNew(o); }
+  });
+  strip.appendChild(add);
+  for (const o of objList(app.project)) {
+    const t = objThumb(app.project, o);
+    const b = h('button.strip-it', { type: 'button', class: app.objSel === o.id ? 'on' : '', title: o.name },
+      t ? h('img', { src: t, alt: '' }) : icon(kindIc(o.kind), 24),
+      h('span', o.name));
+    b.addEventListener('click', () => {
+      if (app.objSel === o.id && S.tool === 'select') placeNew(o);
+      app.objSel = o.id;
+      for (const x of strip.children) x.classList.remove('on');
+      b.classList.add('on');
+      if (S.tool === 'erase' || S.tool === 'pan') setTool('paint');
+      else if (S.tool === 'select') toast('Toque de novo para colocar na cena, ou use o Pincel');
+    });
+    strip.appendChild(b);
+  }
+}
+const kindIc = (k) => ({ text: 'text', shape: 'shape', tiled: 'tiled', joystick: 'joystick', button: 'button', bar: 'bar' }[k] || 'sprite');
+
+function renderSelbar() {
+  const bar = clear(S.selbar);
+  const i = selInst();
+  bar.classList.toggle('show', !!i);
+  if (!i) return;
+  const o = app.project.objects[i.obj];
+  bar.append(
+    h('div.selname', o ? o.name : ''),
+    iconBtn('copy', duplicateSel, 'Duplicar'),
+    iconBtn('flipH', () => { i.flip = !i.flip; app.commit({ render: false }); S.dirty = true; }, 'Espelhar'),
+    iconBtn('front', () => zOrder(1), 'Para frente'),
+    iconBtn('back2', () => zOrder(-1), 'Para trás'),
+    iconBtn('gear', instanceProps, 'Propriedades'),
+    iconBtn('edit', () => { app.showTab('objects'); openObject(i.obj); }, 'Editar objeto'),
+    iconBtn('trash', deleteSel, 'Excluir', 'danger'));
+}
+
+// ---------------------------------------------------------------- desenho
+function draw() {
+  S.dirty = false;
+  const c = S.canvas, g = S.g;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const cw = Math.max(1, Math.round(c.clientWidth * dpr)), ch = Math.max(1, Math.round(c.clientHeight * dpr));
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+  const p = app.project, sc = app.scene;
+  if (!S.views[sc.id]) { fitView(); }
+  const v = S.view;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#14121c';
+  g.fillRect(0, 0, cw, ch);
+  const k = v.z * dpr;
+  g.imageSmoothingEnabled = !p.settings.pixelArt;
+  // área da cena com fundo
+  g.save();
+  g.setTransform(k, 0, 0, k, -v.x * k, -v.y * k);
+  g.save();
+  g.beginPath(); g.rect(0, 0, sc.width, sc.height); g.clip();
+  const bgSrc = sc.background?.image ? p.images[sc.background.image]?.anims?.[0]?.frames?.[0] : null;
+  const bgImg = imgFromData(bgSrc);
+  g.translate(0, 0);
+  // fundo: desenha como na tela inicial, repetido pela largura da cena
+  const W = p.settings.width, H = p.settings.height;
+  g.fillStyle = sc.bgColor || '#000'; g.fillRect(0, 0, sc.width, sc.height);
+  if (bgImg) {
+    for (let y = 0; y < sc.height; y += H) {
+      for (let x = 0; x < sc.width; x += W) {
+        g.save(); g.translate(x, y);
+        g.beginPath(); g.rect(0, 0, W, H); g.clip();
+        drawBackground(g, sc, bgImg, x, y, W, H, 0);
+        g.restore();
+      }
+    }
+  }
+  g.restore();
+  // grade
+  if (S.showGrid) {
+    const G = gridSize();
+    if (G * k >= 6) {
+      g.strokeStyle = 'rgba(255,255,255,0.10)';
+      g.lineWidth = 1 / k;
+      g.beginPath();
+      const x0 = Math.max(0, Math.floor(v.x / G) * G), x1 = Math.min(sc.width, v.x + cw / k);
+      const y0 = Math.max(0, Math.floor(v.y / G) * G), y1 = Math.min(sc.height, v.y + ch / k);
+      for (let x = x0; x <= x1; x += G) { g.moveTo(x, Math.max(0, v.y)); g.lineTo(x, y1); }
+      for (let y = y0; y <= y1; y += G) { g.moveTo(Math.max(0, v.x), y); g.lineTo(x1, y); }
+      g.stroke();
+    }
+  }
+  // instâncias por camada
+  for (const L of sc.layers) {
+    if (!L.visible) continue;
+    const dim = L.id !== S.layer && S.tool !== 'select';
+    g.globalAlpha = dim ? 0.55 : 1;
+    for (const inst of sc.instances) {
+      if (inst.layer !== L.id) continue;
+      const o = p.objects[inst.obj];
+      if (!o) continue;
+      if (inst.x + Math.abs(inst.w) < v.x || inst.y + Math.abs(inst.h) < v.y || inst.x - Math.abs(inst.w) > v.x + cw / k || inst.y - Math.abs(inst.h) > v.y + ch / k) continue;
+      drawInstance(g, p, inst, o);
+      if (o.props.hidden || (o.kind === 'shape' && o.props.hidden)) {
+        g.save(); g.setLineDash([4 / k, 3 / k]); g.strokeStyle = '#ff6bd6'; g.lineWidth = 1.5 / k;
+        g.strokeRect(inst.x - inst.w / 2, inst.y - inst.h / 2, inst.w, inst.h); g.restore();
+      }
+    }
+  }
+  g.globalAlpha = 1;
+  // borda da cena e da tela inicial
+  g.lineWidth = 2 / k;
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.strokeRect(0, 0, sc.width, sc.height);
+  g.setLineDash([6 / k, 4 / k]);
+  g.strokeStyle = '#ffb547';
+  g.strokeRect(0, 0, W, H);
+  g.setLineDash([]);
+  g.fillStyle = '#ffb547';
+  g.font = `${12 / k}px system-ui, sans-serif`;
+  g.fillText('Tela inicial', 4 / k, -6 / k);
+  // seleção
+  const i = selInst();
+  if (i) {
+    const hw = Math.abs(i.w) / 2, hh = Math.abs(i.h) / 2;
+    g.save();
+    g.translate(i.x, i.y);
+    g.rotate((i.angle || 0) * Math.PI / 180);
+    g.strokeStyle = '#3d8bff';
+    g.lineWidth = 2 / k;
+    g.strokeRect(-hw, -hh, hw * 2, hh * 2);
+    const r = 9 / k;
+    // alça de tamanho (canto inferior direito) e de giro (em cima)
+    g.fillStyle = '#fff'; g.strokeStyle = '#3d8bff';
+    g.beginPath(); g.rect(hw - r, hh - r, r * 2, r * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, -hh); g.lineTo(0, -hh - 26 / k); g.stroke();
+    g.beginPath(); g.arc(0, -hh - 26 / k, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.restore();
+  }
+  // pré-visualização do pincel
+  if (S.tool === 'paint' && S.hover && app.objSel) {
+    const o = p.objects[app.objSel];
+    if (o) {
+      const pos = snapPos(o, S.hover.x, S.hover.y);
+      g.globalAlpha = 0.5;
+      drawInstance(g, p, { x: pos.x, y: pos.y, w: o.w, h: o.h, angle: o.defaultAngle || 0 }, o);
+      g.globalAlpha = 1;
+    }
+  }
+  g.restore();
+}
+
+// ---------------------------------------------------------------- câmera
+function fitView() {
+  if (!app.project || !S.canvas) return;
+  const cw = S.canvas.clientWidth || 300, ch = S.canvas.clientHeight || 300;
+  const W = app.project.settings.width, H = app.project.settings.height;
+  const z = Math.min((cw - 24) / W, (ch - 60) / H);
+  S.view = { z, x: W / 2 - cw / z / 2, y: H / 2 - ch / z / 2 - 10 / z };
+  S.views[app.sceneId] = S.view;
+  S.dirty = true;
+}
+function zoomAt(f, sx, sy) {
+  const v = S.view;
+  const wx = v.x + sx / v.z, wy = v.y + sy / v.z;
+  v.z = Math.max(0.05, Math.min(12, v.z * f));
+  v.x = wx - sx / v.z; v.y = wy - sy / v.z;
+  S.views[app.sceneId] = v;
+  S.dirty = true;
+}
+function zoomBy(f) { zoomAt(f, S.canvas.clientWidth / 2, S.canvas.clientHeight / 2); }
+const toWorld = (sx, sy) => ({ x: S.view.x + sx / S.view.z, y: S.view.y + sy / S.view.z });
+
+// ---------------------------------------------------------------- ponteiro
+function localPt(e) { const r = S.canvas.getBoundingClientRect(); return { sx: e.clientX - r.left, sy: e.clientY - r.top }; }
+
+function hitInst(wx, wy) {
+  const sc = app.scene;
+  for (let li = sc.layers.length - 1; li >= 0; li--) {
+    const L = sc.layers[li];
+    if (!L.visible || L.locked) continue;
+    if (S.tool !== 'select' && L.id !== S.layer) continue;
+    for (let i = sc.instances.length - 1; i >= 0; i--) {
+      const it = sc.instances[i];
+      if (it.layer !== L.id) continue;
+      const ang = -(it.angle || 0) * Math.PI / 180;
+      const dx = wx - it.x, dy = wy - it.y;
+      const lx = dx * Math.cos(ang) - dy * Math.sin(ang), ly = dx * Math.sin(ang) + dy * Math.cos(ang);
+      const hw = Math.max(Math.abs(it.w) / 2, 6), hh = Math.max(Math.abs(it.h) / 2, 6);
+      if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) return it;
+    }
+  }
+  return null;
+}
+function hitHandle(i, wx, wy) {
+  const k = S.view.z;
+  const ang = -(i.angle || 0) * Math.PI / 180;
+  const dx = wx - i.x, dy = wy - i.y;
+  const lx = dx * Math.cos(ang) - dy * Math.sin(ang), ly = dx * Math.sin(ang) + dy * Math.cos(ang);
+  const hw = Math.abs(i.w) / 2, hh = Math.abs(i.h) / 2;
+  const R = 18 / k;
+  if (Math.hypot(lx - hw, ly - hh) < R) return 'resize';
+  if (Math.hypot(lx, ly + hh + 26 / k) < R) return 'rotate';
+  return null;
+}
+
+function snapPos(o, wx, wy) {
+  const G = gridSize();
+  const w = Math.abs(o.w), hh = Math.abs(o.h);
+  if (!S.snap) return { x: Math.round(wx), y: Math.round(wy) };
+  const cx = Math.floor((wx - w / 2 + G / 2) / G) * G, cy = Math.floor((wy - hh / 2 + G / 2) / G) * G;
+  return { x: cx + w / 2, y: cy + hh / 2 };
+}
+
+function onDown(e) {
+  S.canvas.setPointerCapture(e.pointerId);
+  const pt = localPt(e);
+  S.ptrs.set(e.pointerId, pt);
+  if (S.ptrs.size === 2) {
+    // pinça: cancela a ação atual
+    if (S.act && S.act.changed) { app.commit({ render: false }); }
+    const [a, b] = [...S.ptrs.values()];
+    S.act = { type: 'pinch', d: Math.hypot(a.sx - b.sx, a.sy - b.sy), cx: (a.sx + b.sx) / 2, cy: (a.sy + b.sy) / 2 };
+    return;
+  }
+  if (S.ptrs.size > 2) return;
+  const w = toWorld(pt.sx, pt.sy);
+  const tool = e.button === 1 || e.button === 2 ? 'pan' : S.tool;
+  if (tool === 'select') {
+    const cur = selInst();
+    const hd = cur ? hitHandle(cur, w.x, w.y) : null;
+    if (hd) {
+      S.act = { type: hd, inst: cur, sx: pt.sx, sy: pt.sy, w0: cur.w, h0: cur.h, a0: cur.angle || 0, x0: cur.x, y0: cur.y };
+      return;
+    }
+    const hit = hitInst(w.x, w.y);
+    if (hit) {
+      app.sel = hit.id;
+      renderSelbar();
+      S.act = { type: 'move', inst: hit, ox: w.x - hit.x, oy: w.y - hit.y, sx: pt.sx, sy: pt.sy, moved: false };
+      S.dirty = true;
+      return;
+    }
+    S.act = { type: 'pan', sx: pt.sx, sy: pt.sy, vx: S.view.x, vy: S.view.y, moved: false, deselect: true };
+    return;
+  }
+  if (tool === 'paint') { S.act = { type: 'paint', changed: false, last: null }; paintAt(w.x, w.y); return; }
+  if (tool === 'erase') { S.act = { type: 'erase', changed: false }; eraseAt(w.x, w.y); return; }
+  S.act = { type: 'pan', sx: pt.sx, sy: pt.sy, vx: S.view.x, vy: S.view.y, moved: false };
+}
+
+function onMove(e) {
+  const pt = localPt(e);
+  if (S.ptrs.has(e.pointerId)) S.ptrs.set(e.pointerId, pt);
+  const w = toWorld(pt.sx, pt.sy);
+  if (S.tool === 'paint' && e.pointerType === 'mouse') { S.hover = w; S.dirty = true; }
+  const a = S.act;
+  if (!a) return;
+  if (a.type === 'pinch' && S.ptrs.size >= 2) {
+    const [p1, p2] = [...S.ptrs.values()];
+    const d = Math.hypot(p1.sx - p2.sx, p1.sy - p2.sy);
+    const cx = (p1.sx + p2.sx) / 2, cy = (p1.sy + p2.sy) / 2;
+    S.view.x -= (cx - a.cx) / S.view.z; S.view.y -= (cy - a.cy) / S.view.z;
+    if (a.d > 10) zoomAt(d / a.d, cx, cy);
+    a.d = d; a.cx = cx; a.cy = cy;
+    S.dirty = true;
+    return;
+  }
+  if (a.type === 'pan') {
+    if (Math.hypot(pt.sx - a.sx, pt.sy - a.sy) > 6) a.moved = true;
+    S.view.x = a.vx - (pt.sx - a.sx) / S.view.z;
+    S.view.y = a.vy - (pt.sy - a.sy) / S.view.z;
+    S.views[app.sceneId] = S.view;
+    S.dirty = true;
+  } else if (a.type === 'move') {
+    if (!a.moved && Math.hypot(pt.sx - a.sx, pt.sy - a.sy) < 6) return;
+    a.moved = true;
+    const o = app.project.objects[a.inst.obj];
+    const L = app.scene.layers.find((l) => l.id === a.inst.layer);
+    let nx = w.x - a.ox, ny = w.y - a.oy;
+    if (S.snap && o && !(L && L.hud)) { const s = snapPos({ w: a.inst.w, h: a.inst.h }, nx, ny); nx = s.x; ny = s.y; }
+    a.inst.x = Math.round(nx); a.inst.y = Math.round(ny);
+    S.dirty = true;
+  } else if (a.type === 'resize') {
+    const i = a.inst;
+    const ang = (i.angle || 0) * Math.PI / 180;
+    const dx = (pt.sx - a.sx) / S.view.z, dy = (pt.sy - a.sy) / S.view.z;
+    const lx = dx * Math.cos(-ang) - dy * Math.sin(-ang), ly = dx * Math.sin(-ang) + dy * Math.cos(-ang);
+    let nw = Math.max(4, Math.abs(a.w0) + lx * 2), nh = Math.max(4, Math.abs(a.h0) + ly * 2);
+    const o = app.project.objects[i.obj];
+    if (o && (o.kind === 'sprite' || o.kind === 'joystick' || o.kind === 'button') && !e.shiftKey) {
+      // mantém a proporção
+      const r = Math.max(nw / Math.abs(a.w0), nh / Math.abs(a.h0));
+      nw = Math.abs(a.w0) * r; nh = Math.abs(a.h0) * r;
+    }
+    if (S.snap && o && o.kind === 'tiled') { const G = gridSize() / 2; nw = Math.max(G, Math.round(nw / G) * G); nh = Math.max(G, Math.round(nh / G) * G); }
+    i.w = Math.round(nw) * Math.sign(a.w0 || 1); i.h = Math.round(nh) * Math.sign(a.h0 || 1);
+    S.dirty = true;
+  } else if (a.type === 'rotate') {
+    const i = a.inst;
+    let ang = Math.atan2(w.y - i.y, w.x - i.x) * 180 / Math.PI + 90;
+    if (S.snap) ang = Math.round(ang / 15) * 15;
+    i.angle = Math.round(((ang % 360) + 360) % 360);
+    S.dirty = true;
+  } else if (a.type === 'paint') paintAt(w.x, w.y);
+  else if (a.type === 'erase') eraseAt(w.x, w.y);
+}
+
+function onUp(e) {
+  S.ptrs.delete(e.pointerId);
+  const a = S.act;
+  if (!a) return;
+  if (a.type === 'pinch') { if (S.ptrs.size === 0) S.act = null; return; }
+  if (S.ptrs.size) return;
+  S.act = null;
+  if (a.type === 'pan' && a.deselect && !a.moved) { app.sel = null; renderSelbar(); S.dirty = true; }
+  if ((a.type === 'move' && a.moved) || a.type === 'resize' || a.type === 'rotate' || ((a.type === 'paint' || a.type === 'erase') && a.changed)) {
+    app.commit({ render: false });
+    S.dirty = true;
+  }
+}
+
+function paintAt(wx, wy) {
+  const o = app.project.objects[app.objSel];
+  if (!o) { toast('Escolha um objeto na barra de baixo'); S.act = null; return; }
+  const sc = app.scene;
+  const pos = snapPos(o, wx, wy);
+  const key = pos.x + ',' + pos.y;
+  if (S.act.last === key) return;
+  S.act.last = key;
+  const layer = layerFor(o);
+  if (sc.instances.some((i) => i.obj === o.id && i.layer === layer && Math.abs(i.x - pos.x) < 1 && Math.abs(i.y - pos.y) < 1)) return;
+  if (pos.x < -o.w || pos.y < -o.h || pos.x > sc.width + o.w || pos.y > sc.height + o.h) return;
+  const inst = newInstance(o, pos.x, pos.y, layer);
+  if (o.defaultAngle) inst.angle = o.defaultAngle;
+  sc.instances.push(inst);
+  S.act.changed = true;
+  S.dirty = true;
+}
+function eraseAt(wx, wy) {
+  const sc = app.scene;
+  const hit = hitInst(wx, wy);
+  if (hit) {
+    sc.instances.splice(sc.instances.indexOf(hit), 1);
+    S.act.changed = true;
+    S.dirty = true;
+  }
+}
+
+function layerFor(o) {
+  const sc = app.scene;
+  if (isHudKind(o.kind) || o.kind === 'bar') return sc.layers.find((l) => l.hud)?.id || S.layer;
+  if (o.defaultLayer && sc.layers.find((l) => l.id === o.defaultLayer) && S.layer === 'principal') return o.defaultLayer;
+  const L = sc.layers.find((l) => l.id === S.layer);
+  if (L && L.hud && o.kind !== 'text') return sc.layers.find((l) => l.id === 'principal')?.id || S.layer;
+  return S.layer;
+}
+
+/** Coloca um objeto novo no centro da tela visível. */
+export function placeNew(o) {
+  const sc = app.scene;
+  const cw = S.canvas ? S.canvas.clientWidth : 300, ch = S.canvas ? S.canvas.clientHeight : 300;
+  const L = layerFor(o);
+  const hud = sc.layers.find((l) => l.id === L)?.hud;
+  let x, y;
+  if (hud) { x = app.project.settings.width / 2; y = app.project.settings.height / 2; }
+  else {
+    const c = toWorld(cw / 2, ch / 2);
+    const p = snapPos(o, c.x, c.y);
+    x = Math.max(o.w / 2, Math.min(sc.width - o.w / 2, p.x)); y = Math.max(o.h / 2, Math.min(sc.height - o.h / 2, p.y));
+  }
+  const inst = newInstance(o, x, y, L);
+  if (o.defaultAngle) inst.angle = o.defaultAngle;
+  sc.instances.push(inst);
+  app.sel = inst.id;
+  if (S.tool !== 'select') setTool('select');
+  app.commit();
+  S.dirty = true;
+}
+
+function duplicateSel() {
+  const i = selInst();
+  if (!i) return;
+  const n = clone(i);
+  n.id = uid('in');
+  const G = gridSize();
+  n.x += G; n.y += 0;
+  app.scene.instances.push(n);
+  app.sel = n.id;
+  app.commit();
+}
+function deleteSel() {
+  const i = selInst();
+  if (!i) return;
+  const sc = app.scene;
+  sc.instances.splice(sc.instances.indexOf(i), 1);
+  app.sel = null;
+  app.commit();
+}
+function zOrder(d) {
+  const i = selInst();
+  if (!i) return;
+  const arr = app.scene.instances;
+  arr.splice(arr.indexOf(i), 1);
+  if (d > 0) arr.push(i); else arr.unshift(i);
+  app.commit({ render: false });
+  S.dirty = true;
+  toast(d > 0 ? 'Na frente de todos da camada' : 'Atrás de todos da camada');
+}
+
+// ---------------------------------------------------------------- propriedades da instância
+function instanceProps() {
+  const i = selInst();
+  if (!i) return;
+  const o = app.project.objects[i.obj];
+  const sc = app.scene;
+  const ch = () => { app.commit({ render: false }); S.dirty = true; };
+  sheet({
+    title: 'Propriedades: ' + (o ? o.name : ''),
+    content(body, api) {
+      body.append(
+        h('div.row2', field('X', numberInput(i.x, (v) => { i.x = v; ch(); })), field('Y', numberInput(i.y, (v) => { i.y = v; ch(); }))),
+        h('div.row2', field('Largura', numberInput(Math.abs(i.w), (v) => { i.w = v * Math.sign(i.w || 1); ch(); }, { min: 1 })), field('Altura', numberInput(Math.abs(i.h), (v) => { i.h = v * Math.sign(i.h || 1); ch(); }, { min: 1 }))),
+        h('div.row2', field('Ângulo', numberInput(i.angle || 0, (v) => { i.angle = v; ch(); }, { step: 15 })), field('Opacidade (%)', numberInput(Math.round((i.opacity ?? 1) * 100), (v) => { i.opacity = Math.max(0, Math.min(100, v)) / 100; ch(); }, { min: 0, max: 100, step: 10 }))),
+        field('Camada', select(i.layer, sc.layers.map((l) => ({ value: l.id, label: l.name })), (v) => { i.layer = v; ch(); })),
+        h('div.tgl-row', h('span', 'Espelhado'), toggle(!!i.flip, (v) => { i.flip = v; ch(); })),
+        o && o.kind === 'text' ? field('Texto desta cópia', textInput(i.text ?? o.props.text ?? '', (v) => { i.text = v; ch(); }), 'Use {variavel} para mostrar valores, ex.: Pontos: {pontos}') : null,
+        btn('Tamanho original', () => { i.w = o.w; i.h = o.h; ch(); api.close(); }, { icon: 'resize', cls: 'ghost' }));
+      if (o && o.vars.length) {
+        body.appendChild(h('h3', 'Variáveis desta cópia'));
+        i.vars = i.vars || {};
+        for (const v of o.vars) {
+          body.appendChild(field(v.name, textInput(i.vars[v.name] ?? v.value, (val) => { const n = Number(val); i.vars[v.name] = val === '' ? undefined : isNaN(n) ? val : n; ch(); })));
+        }
+      }
+    },
+  });
+}
+
+// ---------------------------------------------------------------- grade
+async function gridMenu() {
+  const G = gridSize();
+  const v = await choose('Grade', [
+    { value: 'snap', label: S.snap ? 'Encaixar na grade: ligado' : 'Encaixar na grade: desligado', icon: 'grid', desc: 'Objetos ficam alinhados aos quadradinhos' },
+    { value: 'show', label: S.showGrid ? 'Mostrar grade: sim' : 'Mostrar grade: não', icon: 'eye' },
+    { header: 'Tamanho do quadrado' },
+    ...[8, 16, 32, 48, 64].map((n) => ({ value: n, label: n + ' px', current: n === G })),
+  ], { current: G });
+  if (v === 'snap') S.snap = !S.snap;
+  else if (v === 'show') S.showGrid = !S.showGrid;
+  else if (typeof v === 'number') { app.scene.gridSize = v; app.commit({ render: false }); }
+  S.dirty = true;
+}
+
+// ---------------------------------------------------------------- camadas
+function layersSheet() {
+  const sc = app.scene;
+  sheet({
+    title: 'Camadas',
+    content(body, api) {
+      const draw = () => {
+        clear(body);
+        body.appendChild(h('p.help', 'A camada marcada recebe os objetos do pincel. "Interface" fica parada na tela (pontos, botões).'));
+        for (let idx = sc.layers.length - 1; idx >= 0; idx--) {
+          const L = sc.layers[idx];
+          const row = h('div.layer-row', { class: L.id === S.layer ? 'on' : '' },
+            h('button.radio', { type: 'button', class: L.id === S.layer ? 'on' : '' }),
+            h('div.layer-tx', h('b', L.name), h('small', (L.hud ? 'fixa na tela' : L.parallax !== 1 ? 'parallax ' + L.parallax : 'normal') + ' · ' + sc.instances.filter((i) => i.layer === L.id).length + ' objetos')),
+            iconBtn(L.visible ? 'eye' : 'eyeOff', (e) => { L.visible = !L.visible; app.commit({ render: false }); S.dirty = true; draw(); }, 'Visível'),
+            iconBtn(L.locked ? 'lock' : 'unlock', () => { L.locked = !L.locked; app.commit({ render: false }); draw(); }, 'Travar'),
+            iconBtn('more', () => layerMenu(L, draw), 'Opções'));
+          row.addEventListener('click', () => { S.layer = L.id; render(); draw(); });
+          body.appendChild(row);
+        }
+        body.appendChild(btn('Nova camada', async () => {
+          const n = await promptDlg('Nome da camada', 'Camada ' + (sc.layers.length + 1));
+          if (!n) return;
+          const L = { id: uid('ly'), name: n.trim().slice(0, 24), parallax: 1, hud: false, visible: true, locked: false };
+          const hudIdx = sc.layers.findIndex((l) => l.hud);
+          if (hudIdx >= 0) sc.layers.splice(hudIdx, 0, L); else sc.layers.push(L);
+          S.layer = L.id;
+          app.commit(); draw();
+        }, { icon: 'plus', cls: 'ghost wide' }));
+      };
+      draw();
+    },
+  });
+}
+async function layerMenu(L, redraw) {
+  const sc = app.scene;
+  const v = await choose(L.name, [
+    { value: 'rename', label: 'Renomear', icon: 'text' },
+    { value: 'up', label: 'Subir (mais na frente)', icon: 'chevronUp' },
+    { value: 'down', label: 'Descer (mais atrás)', icon: 'chevronDown' },
+    { value: 'par', label: 'Parallax: ' + (L.parallax ?? 1), icon: 'layers', desc: '1 = anda junto com a câmera; 0,5 = anda pela metade (fundo distante)' },
+    { value: 'hud', label: L.hud ? 'Fixa na tela: sim' : 'Fixa na tela: não', icon: 'phone', desc: 'Para pontos, vidas e botões' },
+    { value: 'del', label: 'Excluir camada e seus objetos', icon: 'trash', danger: true },
+  ]);
+  const i = sc.layers.indexOf(L);
+  if (v === 'rename') { const n = await promptDlg('Nome', L.name); if (n) L.name = n.trim().slice(0, 24); }
+  if (v === 'up' && i < sc.layers.length - 1) { sc.layers.splice(i, 1); sc.layers.splice(i + 1, 0, L); }
+  if (v === 'down' && i > 0) { sc.layers.splice(i, 1); sc.layers.splice(i - 1, 0, L); }
+  if (v === 'par') { const n = await promptDlg('Parallax (0 a 2)', String(L.parallax ?? 1)); if (n != null && !isNaN(parseFloat(n))) L.parallax = Math.max(0, Math.min(2, parseFloat(n.replace(',', '.')))); }
+  if (v === 'hud') { L.hud = !L.hud; L.parallax = L.hud ? 0 : 1; }
+  if (v === 'del') {
+    if (sc.layers.length <= 1) { toast('A cena precisa de pelo menos uma camada'); return; }
+    if (!(await confirmDlg(`Excluir a camada "${L.name}" e todos os objetos dela?`, { danger: true, ok: 'Excluir' }))) return;
+    sc.instances = sc.instances.filter((x) => x.layer !== L.id);
+    sc.layers.splice(i, 1);
+  }
+  if (v) { app.commit(); S.dirty = true; redraw(); }
+}
+
+// ---------------------------------------------------------------- cenas
+async function scenesMenu() {
+  const p = app.project;
+  const opts = p.scenes.map((s) => ({ value: s.id, label: s.name, icon: s.id === p.settings.startScene ? 'flag' : 'scene', desc: (s.id === p.settings.startScene ? 'Cena inicial · ' : '') + s.instances.length + ' objetos' }));
+  opts.push({ header: 'Esta cena (' + app.scene.name + ')' });
+  opts.push({ value: '__props', label: 'Tamanho, cor e fundo', icon: 'gear' });
+  opts.push({ value: '__start', label: 'Definir como cena inicial', icon: 'flag' });
+  opts.push({ value: '__rename', label: 'Renomear', icon: 'text' });
+  opts.push({ value: '__dup', label: 'Duplicar', icon: 'copy' });
+  opts.push({ value: '__del', label: 'Excluir', icon: 'trash', danger: true });
+  opts.push({ header: '' });
+  opts.push({ value: '__new', label: 'Nova cena', icon: 'plus' });
+  const v = await choose('Cenas', opts, { current: app.sceneId });
+  if (!v) return;
+  const sc = app.scene;
+  if (v === '__new') {
+    const n = await promptDlg('Nome da nova cena', uniqueName('Fase ' + (p.scenes.length + 1), p.scenes.map((s) => s.name)));
+    if (!n) return;
+    const ns = newScene(p, n.trim().slice(0, 30));
+    // copia os controles da tela (analógico/botões/textos da interface) da cena atual
+    const hudL = sc.layers.find((l) => l.hud);
+    if (hudL) for (const i of sc.instances) if (i.layer === hudL.id) { const c = clone(i); c.id = uid('in'); c.layer = ns.layers.find((l) => l.hud).id; ns.instances.push(c); }
+    ns.bgColor = sc.bgColor; ns.background = clone(sc.background); ns.gridSize = sc.gridSize;
+    p.scenes.push(ns);
+    app.commit({ render: false });
+    app.setScene(ns.id);
+    toast('Cena criada. Os controles da tela foram copiados.');
+  } else if (v === '__props') sceneProps();
+  else if (v === '__start') { p.settings.startScene = sc.id; app.commit(); toast('"' + sc.name + '" é a cena inicial'); }
+  else if (v === '__rename') { const n = await promptDlg('Nome da cena', sc.name); if (n && n.trim()) { sc.name = n.trim().slice(0, 30); app.commit(); } }
+  else if (v === '__dup') {
+    const c = clone(sc); c.id = uid('sc'); c.name = uniqueName(sc.name, p.scenes.map((s) => s.name));
+    for (const i of c.instances) i.id = uid('in');
+    const reid = (list) => { for (const ev of list) { ev.id = uid('ev'); for (const x of [...(ev.conds || []), ...(ev.acts || [])]) x.id = uid('b'); if (ev.subs) reid(ev.subs); } };
+    reid(c.events);
+    p.scenes.splice(p.scenes.indexOf(sc) + 1, 0, c);
+    app.commit({ render: false }); app.setScene(c.id);
+  } else if (v === '__del') {
+    if (p.scenes.length <= 1) { toast('O jogo precisa de pelo menos uma cena'); return; }
+    if (!(await confirmDlg(`Excluir a cena "${sc.name}" com seus objetos e eventos?`, { danger: true, ok: 'Excluir' }))) return;
+    p.scenes.splice(p.scenes.indexOf(sc), 1);
+    if (p.settings.startScene === sc.id) p.settings.startScene = p.scenes[0].id;
+    app.commit({ render: false }); app.setScene(p.scenes[0].id);
+  } else if (v !== app.sceneId) { app.setScene(v); }
+}
+
+export function sceneProps() {
+  const p = app.project, sc = app.scene;
+  const W = p.settings.width, H = p.settings.height;
+  const ch = () => { app.commit({ render: false }); S.dirty = true; };
+  sheet({
+    title: 'Cena: ' + sc.name,
+    content(body) {
+      const bgPrev = h('div.bg-prev');
+      const updPrev = () => {
+        clear(bgPrev);
+        const src = sc.background?.image ? p.images[sc.background.image]?.anims?.[0]?.frames?.[0] : null;
+        bgPrev.style.background = sc.bgColor || '#000';
+        if (src) bgPrev.appendChild(h('img', { src, alt: '' }));
+      };
+      updPrev();
+      body.append(
+        h('div.row2',
+          field('Largura (telas)', numberInput(Math.round((sc.width / W) * 10) / 10, (v) => { sc.width = Math.max(W, Math.round(v * W)); ch(); }, { min: 1, max: 40, step: 1 })),
+          field('Altura (telas)', numberInput(Math.round((sc.height / H) * 10) / 10, (v) => { sc.height = Math.max(H, Math.round(v * H)); ch(); }, { min: 1, max: 40, step: 1 }))),
+        h('p.help', `Uma tela = ${W}×${H} px. A câmera segue o jogador pela cena toda.`),
+        field('Cor de fundo', colorSwatch(sc.bgColor || '#5fb8ff', (v) => { sc.bgColor = v; updPrev(); ch(); })),
+        h('h3', 'Imagem de fundo'),
+        bgPrev);
+      const grid = h('div.bg-grid');
+      const none = h('button.bg-it', { type: 'button' }, h('div.bg-none', icon('none', 26)), h('span', 'Nenhuma'));
+      none.addEventListener('click', () => { sc.background.image = null; updPrev(); ch(); });
+      grid.appendChild(none);
+      for (const k of Object.keys(BACKGROUNDS)) {
+        const r = renderBackground(k);
+        const b = h('button.bg-it', { type: 'button' }, h('img', { src: r.anims[0].frames[0], alt: '' }), h('span', r.name));
+        b.addEventListener('click', () => { sc.background.image = imageFromBackground(p, k); if (sc.background.mode === 'cover' && sc.width > W) sc.background.mode = 'parallax'; updPrev(); ch(); });
+        grid.appendChild(b);
+      }
+      const imp = h('button.bg-it', { type: 'button' }, h('div.bg-none', icon('upload', 26)), h('span', 'Importar'));
+      imp.addEventListener('click', async () => {
+        const f = await pickFile('image/*');
+        if (!f) return;
+        const src = await shrinkImage(await readAsDataURL(f), 1600);
+        const im = await loadImage(src);
+        if (!im) { toast('Imagem inválida', 'err'); return; }
+        sc.background.image = addImage(p, { name: 'Fundo importado', w: im.width, h: im.height, anims: [{ name: 'padrao', fps: 1, loop: true, frames: [src] }] });
+        updPrev(); ch();
+      });
+      grid.appendChild(imp);
+      body.append(grid,
+        field('Modo do fundo', segmented(sc.background.mode || 'cover', [{ value: 'cover', label: 'Cobrir' }, { value: 'parallax', label: 'Parallax' }, { value: 'tile', label: 'Repetir' }], (v) => { sc.background.mode = v; ch(); }), 'Parallax: o fundo anda mais devagar que a câmera, dando profundidade.'),
+        field('Velocidade do parallax', numberInput(sc.background.parallax ?? 0.2, (v) => { sc.background.parallax = Math.max(0, Math.min(1, v)); ch(); }, { step: 0.1, min: 0, max: 1 })),
+        field('Rolagem automática (px/s)', numberInput(sc.background.scrollX || 0, (v) => { sc.background.scrollX = v; ch(); }, { step: 5 }), 'Para nuvens passando ou nave voando.'));
+    },
+  });
+}
+
+/** Reduz imagens grandes importadas (para o projeto não ficar pesado). */
+export async function shrinkImage(src, max = 1024) {
+  const im = await loadImage(src);
+  if (!im) return src;
+  if (im.width <= max && im.height <= max) return src;
+  const k = max / Math.max(im.width, im.height);
+  const c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+registerPanel('scene', { mount, render, show, hide, back: () => { if (app.sel) { app.sel = null; renderSelbar(); S.dirty = true; return true; } return false; } });
+export { S as sceneState };

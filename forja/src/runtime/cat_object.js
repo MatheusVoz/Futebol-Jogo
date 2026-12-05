@@ -168,7 +168,7 @@ defCond('obj.pickNearest', {
   },
 });
 defCond('obj.forEach', {
-  cat: 'obj', scope: 'object', label: 'Para cada', text: 'Para cada {obj}', icon: 'repeat', loop: true, kinds: ALL,
+  cat: 'obj', scope: 'object', label: 'Para cada', text: 'Para cada {obj}', icon: 'repeat', kinds: ALL,
   help: 'Roda as ações separadamente para cada um.',
   loop: (rt, ctx, c, P, next) => {
     const l = rt.picked(ctx, c.obj);

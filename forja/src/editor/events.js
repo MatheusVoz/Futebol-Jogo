@@ -1,0 +1,413 @@
+// =============================================================================
+// editor/events.js — Planilha de EVENTOS em blocos (estilo Construct):
+//   QUANDO [condições]  ->  FAÇA [ações]
+// com sub-eventos, "senão", modo OU, grupos, comentários, copiar/colar.
+// =============================================================================
+import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toast, toggle } from './ui.js';
+import { app, registerPanel } from './app.js';
+import { CONDS, ACTS, CATEGORIES, blockDefaults, blocksForObject, globalBlocks, BEHAVIORS } from '../runtime/catalog.js';
+import { newEvent, newCond, newAct, newComment, newGroup, objList, objThumb } from '../core/project.js';
+import { paramsForm, blockSegments, pickObject } from './params.js';
+import { iconSvg } from './icons.js';
+import { uid, clone } from '../core/util.js';
+
+let clipboard = null; // { kind:'event'|'cond'|'act', data }
+let scope = 'scene'; // 'scene' | 'global'
+const collapsed = new Set();
+
+const evList = () => (scope === 'global' ? app.project.globalEvents : app.scene.events);
+
+function mount(el) { el.classList.add('scroll', 'ev-panel'); }
+
+function render() {
+  const el = clear(EV.el);
+  const p = app.project;
+  const sc = app.scene;
+  const scopeBtn = h('button.pick.ev-scope', { type: 'button' }, icon(scope === 'global' ? 'layers' : 'scene', 18), h('span', scope === 'global' ? 'Todas as cenas' : 'Cena: ' + sc.name), icon('chevronDown', 14));
+  scopeBtn.addEventListener('click', async () => {
+    const opts = p.scenes.map((s) => ({ value: s.id, label: s.name, icon: 'scene', desc: countEvents(s.events) + ' eventos' }));
+    opts.push({ value: '__global', label: 'Todas as cenas (eventos globais)', icon: 'layers', desc: 'Regras que valem no jogo inteiro' });
+    const v = await choose('Eventos de qual cena?', opts, { current: scope === 'global' ? '__global' : sc.id });
+    if (!v) return;
+    if (v === '__global') scope = 'global';
+    else { scope = 'scene'; if (v !== app.sceneId) app.setScene(v); }
+    render();
+  });
+  el.appendChild(h('div.panel-head.ev-head', scopeBtn, h('div.top-sp'),
+    iconBtn('comment', () => addTop('comment'), 'Comentário'),
+    iconBtn('group', () => addTop('group'), 'Grupo'),
+    clipboard && clipboard.kind === 'event' ? iconBtn('copy', () => pasteEvent(evList(), evList().length), 'Colar evento') : null,
+    btn('Evento', () => addEventFlow(evList()), { icon: 'plus', cls: 'primary' })));
+
+  const list = evList();
+  if (!list.length) {
+    el.appendChild(h('div.empty', icon('events', 42),
+      h('p', 'Nenhum evento ainda. Eventos são as regras do jogo: QUANDO algo acontece, FAÇA alguma coisa.'),
+      h('p.muted', 'Exemplo: QUANDO Herói colide com Moeda, FAÇA somar 1 em moedas.'),
+      btn('Criar primeiro evento', () => addEventFlow(list), { icon: 'plus', cls: 'primary' })));
+    return;
+  }
+  const box = h('div.ev-list');
+  renderList(box, list, 0, { n: 0 });
+  el.appendChild(box);
+  el.appendChild(h('div.ev-foot', btn('Novo evento', () => addEventFlow(list), { icon: 'plus', cls: 'ghost wide' })));
+}
+
+function countEvents(list) { let n = 0; for (const e of list) { if (e.kind === 'event') n++; if (e.subs) n += countEvents(e.subs); } return n; }
+
+function renderList(box, list, depth, counter) {
+  list.forEach((ev, idx) => {
+    if (ev.kind === 'comment') box.appendChild(renderComment(ev, list, idx));
+    else if (ev.kind === 'group') box.appendChild(renderGroup(ev, list, idx, depth, counter));
+    else box.appendChild(renderEvent(ev, list, idx, depth, counter));
+  });
+}
+
+// ---------------------------------------------------------------- comentário
+function renderComment(ev, list, idx) {
+  const c = h('div.ev-comment', icon('comment', 16), h('p', ev.text || ''));
+  c.addEventListener('click', async () => {
+    const v = await choose('Comentário', [
+      { value: 'edit', label: 'Editar texto', icon: 'edit' },
+      { value: 'up', label: 'Mover para cima', icon: 'chevronUp' },
+      { value: 'down', label: 'Mover para baixo', icon: 'chevronDown' },
+      { value: 'del', label: 'Excluir', icon: 'trash', danger: true },
+    ]);
+    if (v === 'edit') { const t = await promptDlg('Comentário', ev.text, { multiline: true }); if (t != null) { ev.text = t; app.commit(); } }
+    else if (v === 'up' || v === 'down') move(list, idx, v === 'up' ? -1 : 1);
+    else if (v === 'del') { list.splice(idx, 1); app.commit(); }
+  });
+  return c;
+}
+
+// ---------------------------------------------------------------- grupo
+function renderGroup(ev, list, idx, depth, counter) {
+  const open = ev.open !== false;
+  const head = h('div.ev-group-head', { class: ev.disabled ? 'off' : '' },
+    icon(open ? 'chevronDown' : 'chevronRight', 18),
+    icon('group', 18),
+    h('b', ev.name || 'Grupo'),
+    h('small', countEvents(ev.subs) + ' eventos'),
+    h('div.top-sp'),
+    toggle(!ev.disabled, (v) => { ev.disabled = !v; app.commit(); }),
+    iconBtn('more', () => groupMenu(ev, list, idx), 'Opções'));
+  head.querySelector('b').addEventListener('click', () => { ev.open = !open; app.commit(); });
+  head.firstChild.addEventListener('click', () => { ev.open = !open; app.commit(); });
+  const g = h('div.ev-group', { class: ev.disabled ? 'off' : '' }, head);
+  if (open) {
+    const inner = h('div.ev-group-body');
+    renderList(inner, ev.subs, depth + 1, counter);
+    inner.appendChild(btn('Evento no grupo', () => addEventFlow(ev.subs), { icon: 'plus', cls: 'ghost sm' }));
+    g.appendChild(inner);
+  }
+  return g;
+}
+async function groupMenu(ev, list, idx) {
+  const v = await choose('Grupo: ' + ev.name, [
+    { value: 'rename', label: 'Renomear', icon: 'text' },
+    { value: 'add', label: 'Adicionar evento', icon: 'plus' },
+    { value: 'up', label: 'Mover para cima', icon: 'chevronUp' },
+    { value: 'down', label: 'Mover para baixo', icon: 'chevronDown' },
+    { value: 'ungroup', label: 'Desfazer grupo (mantém os eventos)', icon: 'layers' },
+    { value: 'del', label: 'Excluir grupo e eventos', icon: 'trash', danger: true },
+  ]);
+  if (v === 'rename') { const n = await promptDlg('Nome do grupo', ev.name); if (n) { ev.name = n.trim().slice(0, 40); app.commit(); } }
+  if (v === 'add') addEventFlow(ev.subs);
+  if (v === 'up' || v === 'down') move(list, idx, v === 'up' ? -1 : 1);
+  if (v === 'ungroup') { list.splice(idx, 1, ...ev.subs); app.commit(); }
+  if (v === 'del' && await confirmDlg('Excluir o grupo "' + ev.name + '" com todos os eventos?', { danger: true, ok: 'Excluir' })) { list.splice(idx, 1); app.commit(); }
+}
+
+// ---------------------------------------------------------------- evento
+function renderEvent(ev, list, idx, depth, counter) {
+  const p = app.project;
+  const num = ++counter.n;
+  const card = h('div.ev', { class: (ev.disabled ? 'off ' : '') + (ev.else ? 'else ' : '') });
+  const head = h('div.ev-top',
+    h('span.ev-num', String(num)),
+    ev.else ? h('span.ev-badge.else', 'SENÃO') : null,
+    ev.mode === 'or' ? h('span.ev-badge.or', 'OU') : null,
+    ev.subs && ev.subs.length ? h('button.ev-fold', { type: 'button', title: 'Mostrar/ocultar sub-eventos' }, icon(collapsed.has(ev.id) ? 'chevronRight' : 'chevronDown', 16), h('span', ev.subs.length + ' sub')) : null,
+    h('div.top-sp'),
+    iconBtn('more', () => eventMenu(ev, list, idx), 'Opções do evento'));
+  const fold = head.querySelector('.ev-fold');
+  if (fold) fold.addEventListener('click', () => { if (collapsed.has(ev.id)) collapsed.delete(ev.id); else collapsed.add(ev.id); render(); });
+
+  const conds = h('div.ev-conds', h('div.ev-label', ev.else && !ev.conds.length ? 'SENÃO' : 'QUANDO'));
+  if (!ev.conds.length) conds.appendChild(h('div.ev-always', icon('refresh', 16), ev.else ? 'nenhum evento anterior aconteceu' : 'sempre (a cada quadro)'));
+  ev.conds.forEach((c, ci) => {
+    if (ci > 0) conds.appendChild(h('div.ev-join', ev.mode === 'or' ? 'ou' : 'e'));
+    conds.appendChild(blockRow(c, CONDS[c.type], () => editBlock(ev, 'cond', ci)));
+  });
+  conds.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'cond') }, icon('plus', 16), 'condição'));
+
+  const acts = h('div.ev-acts', h('div.ev-label', 'FAÇA'));
+  if (!ev.acts.length) acts.appendChild(h('div.ev-always.muted', 'nenhuma ação'));
+  ev.acts.forEach((a, ai) => acts.appendChild(blockRow(a, ACTS[a.type], () => editBlock(ev, 'act', ai))));
+  acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 16), 'ação'));
+
+  card.append(head, h('div.ev-body', conds, acts));
+  const wrap = h('div.ev-wrap', card);
+  if (ev.subs && ev.subs.length && !collapsed.has(ev.id)) {
+    const subs = h('div.ev-subs');
+    renderList(subs, ev.subs, depth + 1, counter);
+    wrap.appendChild(subs);
+  }
+  return wrap;
+}
+
+function blockRow(node, def, onClick) {
+  const p = app.project;
+  if (!def) return h('div.blk.bad', icon('warning', 16), 'Bloco desconhecido: ' + node.type);
+  const cat = CATEGORIES[def.cat] || CATEGORIES.sys;
+  const row = h('button.blk', { type: 'button', style: { '--c': cat.color } },
+    h('span.blk-ic', { html: iconSvg(def.icon || cat.icon, 16) }),
+    node.not ? h('span.blk-not', 'NÃO') : null,
+    def.trigger ? h('span.blk-trig', { title: 'Gatilho: acontece uma vez' }, icon('flash', 12)) : null,
+    h('span.blk-tx', blockSegments(def, node, p).map((s) => {
+      if (s.t != null) return h('span', s.t);
+      if (s.swatch) return h('span.blk-sw', { style: { background: s.swatch } });
+      return h('span.blk-chip', { class: s.kind || '' }, s.thumb ? h('img', { src: s.thumb, alt: '' }) : null, s.chip);
+    })));
+  row.addEventListener('click', onClick);
+  return row;
+}
+
+async function eventMenu(ev, list, idx) {
+  const v = await choose('Evento', [
+    { value: 'cond', label: 'Adicionar condição', icon: 'plus' },
+    { value: 'act', label: 'Adicionar ação', icon: 'plus' },
+    { value: 'sub', label: 'Adicionar sub-evento', icon: 'sub', desc: 'Só roda quando este evento acontece' },
+    { value: 'else', label: ev.else ? 'Tirar "Senão"' : 'Transformar em "Senão"', icon: 'else', desc: 'Roda quando o evento de cima NÃO aconteceu' },
+    { value: 'mode', label: ev.mode === 'or' ? 'Condições: trocar para E (todas)' : 'Condições: trocar para OU (qualquer uma)', icon: 'or' },
+    { value: 'toggle', label: ev.disabled ? 'Ativar evento' : 'Desativar evento', icon: ev.disabled ? 'enable' : 'disable' },
+    { value: 'dup', label: 'Duplicar', icon: 'copy' },
+    { value: 'copy', label: 'Copiar', icon: 'copy' },
+    clipboard && clipboard.kind === 'event' ? { value: 'paste', label: 'Colar evento abaixo', icon: 'download' } : null,
+    clipboard && clipboard.kind !== 'event' ? { value: 'pasteBlk', label: clipboard.kind === 'cond' ? 'Colar condição aqui' : 'Colar ação aqui', icon: 'download' } : null,
+    { value: 'up', label: 'Mover para cima', icon: 'chevronUp' },
+    { value: 'down', label: 'Mover para baixo', icon: 'chevronDown' },
+    { value: 'group', label: 'Colocar em um grupo', icon: 'group' },
+    { value: 'del', label: 'Excluir evento', icon: 'trash', danger: true },
+  ].filter(Boolean));
+  switch (v) {
+    case 'cond': addBlockFlow(ev, 'cond'); break;
+    case 'act': addBlockFlow(ev, 'act'); break;
+    case 'sub': ev.subs = ev.subs || []; collapsed.delete(ev.id); addEventFlow(ev.subs); break;
+    case 'else':
+      if (!ev.else && idx === 0) { toast('O "Senão" precisa de um evento antes dele'); return; }
+      ev.else = !ev.else; app.commit(); break;
+    case 'mode': ev.mode = ev.mode === 'or' ? 'and' : 'or'; app.commit(); break;
+    case 'toggle': ev.disabled = !ev.disabled; app.commit(); break;
+    case 'dup': list.splice(idx + 1, 0, reId(clone(ev))); app.commit(); break;
+    case 'copy': clipboard = { kind: 'event', data: clone(ev) }; toast('Evento copiado'); render(); break;
+    case 'paste': pasteEvent(list, idx + 1); break;
+    case 'pasteBlk': {
+      const b = clone(clipboard.data); b.id = uid(clipboard.kind === 'cond' ? 'c' : 'a');
+      (clipboard.kind === 'cond' ? ev.conds : ev.acts).push(b); app.commit(); break;
+    }
+    case 'up': case 'down': move(list, idx, v === 'up' ? -1 : 1); break;
+    case 'group': { const n = await promptDlg('Nome do grupo', 'Grupo'); if (n) { list.splice(idx, 1, newGroup(n.trim().slice(0, 40), [ev])); app.commit(); } break; }
+    case 'del':
+      if (ev.conds.length + ev.acts.length > 1 && !(await confirmDlg('Excluir este evento' + (ev.subs?.length ? ' e seus sub-eventos' : '') + '?', { danger: true, ok: 'Excluir' }))) return;
+      list.splice(idx, 1); app.commit(); break;
+    default: break;
+  }
+}
+
+function reId(ev) {
+  ev.id = uid('ev');
+  for (const c of ev.conds || []) c.id = uid('c');
+  for (const a of ev.acts || []) a.id = uid('a');
+  for (const s of ev.subs || []) reId(s);
+  return ev;
+}
+function pasteEvent(list, at) {
+  if (!clipboard || clipboard.kind !== 'event') return;
+  list.splice(at, 0, reId(clone(clipboard.data)));
+  app.commit();
+}
+function move(list, idx, d) {
+  const j = idx + d;
+  if (j < 0 || j >= list.length) return;
+  const [x] = list.splice(idx, 1);
+  list.splice(j, 0, x);
+  app.commit();
+}
+function addTop(kind) {
+  const list = evList();
+  if (kind === 'comment') promptDlg('Comentário', '', { multiline: true, placeholder: 'Anote o que estes eventos fazem' }).then((t) => { if (t) { list.push(newComment(t)); app.commit(); } });
+  else promptDlg('Nome do grupo', 'Grupo').then((n) => { if (n) { list.push(newGroup(n.trim().slice(0, 40), [])); app.commit(); } });
+}
+
+// ---------------------------------------------------------------- adicionar
+/** Cria um evento novo: escolhe a primeira condição e já abre. */
+async function addEventFlow(list) {
+  const c = await pickBlock('cond');
+  if (c === null) return;
+  const ev = newEvent(c ? [c] : [], []);
+  list.push(ev);
+  app.commit();
+  // em seguida, a primeira ação
+  setTimeout(async () => {
+    const a = await pickBlock('act');
+    if (a) { ev.acts.push(a); app.commit(); }
+  }, 120);
+}
+
+async function addBlockFlow(ev, kind) {
+  const b = await pickBlock(kind);
+  if (!b) return;
+  (kind === 'cond' ? ev.conds : ev.acts).push(b);
+  app.commit();
+}
+
+/**
+ * Seletor de bloco em 3 passos: (1) categoria ou objeto, (2) bloco, (3) parâmetros.
+ * Retorna o nó criado, '' (evento sem condição, só para cond) ou null.
+ */
+function pickBlock(kind) {
+  const table = kind === 'cond' ? CONDS : ACTS;
+  const p = app.project;
+  return new Promise((resolve) => {
+    let res = null;
+    sheet({
+      title: kind === 'cond' ? 'QUANDO... (condição)' : 'FAÇA... (ação)',
+      full: true,
+      onClose: () => resolve(res),
+      content(body, api) {
+        const step1 = () => {
+          clear(body);
+          api.setTitle(kind === 'cond' ? 'QUANDO... (condição)' : 'FAÇA... (ação)');
+          body.appendChild(h('p.help', kind === 'cond' ? 'Escolha o que precisa acontecer. Toque em um objeto para ver o que ele pode fazer, ou em uma categoria geral.' : 'Escolha o que vai acontecer. Toque em um objeto para mexer nele, ou em uma categoria geral.'));
+          const gen = h('div.cat-grid');
+          for (const [id, cat] of Object.entries(CATEGORIES)) {
+            const n = globalBlocks(table, id).length;
+            if (!n) continue;
+            const b = h('button.cat-it', { type: 'button', style: { '--c': cat.color } }, h('span.cat-ic', { html: iconSvg(cat.icon, 24) }), h('b', cat.label), h('small', n + (n === 1 ? ' bloco' : ' blocos')));
+            b.addEventListener('click', () => step2({ cat: id }));
+            gen.appendChild(b);
+          }
+          body.append(h('h3', 'Geral'), gen);
+          const objs = objList(p);
+          if (objs.length) {
+            const og = h('div.cat-grid.objs');
+            for (const o of objs) {
+              const n = blocksForObject(table, o).length;
+              if (!n) continue;
+              const t = objThumb(p, o);
+              const b = h('button.cat-it.obj', { type: 'button' }, h('span.cat-th', t ? h('img', { src: t, alt: '' }) : h('span', { html: iconSvg('cube', 24) })), h('b', o.name), h('small', n + ' blocos'));
+              b.addEventListener('click', () => step2({ obj: o }));
+              og.appendChild(b);
+            }
+            body.append(h('h3', 'Objetos'), og);
+          }
+          if (kind === 'cond') {
+            body.appendChild(btn('Sem condição (roda sempre)', () => { res = ''; api.close(); }, { icon: 'refresh', cls: 'ghost wide' }));
+          }
+          if (clipboard && clipboard.kind === kind) {
+            body.appendChild(btn(kind === 'cond' ? 'Colar condição copiada' : 'Colar ação copiada', () => { const b = clone(clipboard.data); b.id = uid(kind === 'cond' ? 'c' : 'a'); res = b; api.close(); }, { icon: 'download', cls: 'ghost wide' }));
+          }
+        };
+        const step2 = (sel) => {
+          clear(body);
+          const defs = sel.obj ? blocksForObject(table, sel.obj) : globalBlocks(table, sel.cat);
+          api.setTitle(sel.obj ? sel.obj.name : CATEGORIES[sel.cat].label);
+          body.appendChild(btn('Voltar', step1, { icon: 'back', cls: 'ghost sm' }));
+          // agrupa por categoria (objetos têm blocos de várias)
+          const byCat = {};
+          for (const d of defs) (byCat[d.cat] = byCat[d.cat] || []).push(d);
+          for (const [cid, list] of Object.entries(byCat)) {
+            const cat = CATEGORIES[cid] || CATEGORIES.sys;
+            body.appendChild(h('h3', { style: { color: cat.color } }, cid === 'beh' ? 'Comportamentos' : cat.label));
+            const l = h('div.blk-list');
+            for (const d of list) {
+              const b = h('button.blk-pick', { type: 'button', style: { '--c': (CATEGORIES[d.cat] || cat).color } },
+                h('span.blk-ic', { html: iconSvg(d.icon || cat.icon, 20) }),
+                h('span.blk-pick-tx', h('b', d.label, d.trigger ? h('span.trig-tag', 'gatilho') : null, d.behavior ? h('span.beh-tag', BEHAVIORS[d.behavior]?.label || '') : null), d.help ? h('small', d.help) : null));
+              b.addEventListener('click', () => step3(d, sel.obj));
+              l.appendChild(b);
+            }
+            body.appendChild(l);
+          }
+        };
+        const step3 = (def, obj) => {
+          const node = kind === 'cond' ? newCond(def.type, obj ? obj.id : null, blockDefaults(def)) : newAct(def.type, obj ? obj.id : null, blockDefaults(def));
+          smartDefaults(def, node, obj);
+          const visible = def.params.filter((x) => !x.hidden);
+          if (!visible.length) { res = node; api.close(); return; }
+          clear(body);
+          api.setTitle(def.label);
+          body.appendChild(btn('Voltar', () => step2(obj ? { obj } : { cat: def.cat }), { icon: 'back', cls: 'ghost sm' }));
+          const pv = h('div.blk-preview');
+          const upd = () => { clear(pv); pv.appendChild(blockRow(node, def, () => {})); };
+          upd();
+          body.append(pv, def.help ? h('p.help', def.help) : null);
+          body.appendChild(paramsForm(def.params, node.params, { project: p, obj, scene: app.scene }, upd));
+          body.appendChild(btn(kind === 'cond' ? 'Adicionar condição' : 'Adicionar ação', () => { res = node; api.close(); }, { icon: 'check', cls: 'primary wide' }));
+        };
+        step1();
+      },
+    });
+  });
+}
+
+/** Preenche parâmetros óbvios (ex.: colide com -> o jogador ou o primeiro inimigo). */
+function smartDefaults(def, node, obj) {
+  const p = app.project;
+  for (const prm of def.params) {
+    if (prm.type === 'object' && !node.params[prm.id]) {
+      const cand = objList(p).find((o) => o !== obj && o.kind === 'sprite');
+      if (cand) node.params[prm.id] = cand.id;
+    }
+    if (prm.type === 'var' && !node.params[prm.id] && p.globals.length) node.params[prm.id] = p.globals[0].name;
+    if (prm.type === 'scene' && !node.params[prm.id]) node.params[prm.id] = p.scenes.find((s) => s.id !== app.sceneId)?.id || app.sceneId;
+    if (prm.type === 'sound' && !node.params[prm.id]) { const s = Object.values(p.sounds).find((x) => x.kind !== 'music'); if (s) node.params[prm.id] = s.id; }
+    if (prm.type === 'music' && !node.params[prm.id]) { const s = Object.values(p.sounds).find((x) => x.kind === 'music'); if (s) node.params[prm.id] = s.id; }
+    if (prm.type === 'anim' && !node.params[prm.id] && obj && obj.image) { const im = p.images[obj.image]; if (im) node.params[prm.id] = im.anims[0]?.name || ''; }
+    if (prm.type === 'behavior' && !node.params[prm.id] && obj) node.params[prm.id] = (def.behavior || obj.behaviors[0]?.type || '');
+    if (prm.type === 'ivar' && !node.params[prm.id] && obj && obj.vars.length) node.params[prm.id] = obj.vars[0].name;
+  }
+}
+
+// ---------------------------------------------------------------- editar bloco
+function editBlock(ev, kind, i) {
+  const list = kind === 'cond' ? ev.conds : ev.acts;
+  const node = list[i];
+  const def = (kind === 'cond' ? CONDS : ACTS)[node.type];
+  const p = app.project;
+  if (!def) { list.splice(i, 1); app.commit(); return; }
+  const obj = node.obj ? p.objects[node.obj] : null;
+  sheet({
+    title: def.label,
+    onClose: () => app.commit(),
+    content(body, api) {
+      const pv = h('div.blk-preview');
+      const upd = () => { clear(pv); pv.appendChild(blockRow(node, def, () => {})); };
+      upd();
+      body.append(pv, def.help ? h('p.help', def.help) : null);
+      if (def.scope === 'object') {
+        const ob = h('button.pick', { type: 'button' }, obj && objThumb(p, obj) ? h('img', { src: objThumb(p, obj), alt: '' }) : icon('cube', 18), h('span', obj ? obj.name : '?'), icon('chevronDown', 16));
+        ob.addEventListener('click', async () => {
+          const allowed = (o) => blocksForObject(kind === 'cond' ? CONDS : ACTS, o).some((d) => d.type === node.type);
+          const v = await pickObject(p, { current: node.obj, filter: allowed, title: 'Qual objeto?' });
+          if (v) { node.obj = v; api.close(); app.commit(); editBlock(ev, kind, i); }
+        });
+        body.appendChild(h('div.field', h('span.fl', 'Objeto'), ob));
+      }
+      body.appendChild(paramsForm(def.params, node.params, { project: p, obj, scene: app.scene }, upd));
+      if (kind === 'cond' && !def.trigger && !def.loop) body.appendChild(h('div.tgl-row', h('span', 'Inverter (NÃO)'), toggle(!!node.not, (v) => { node.not = v; upd(); })));
+      body.appendChild(h('div.btn-row',
+        iconBtn('chevronUp', () => { if (i > 0) { list.splice(i, 1); list.splice(i - 1, 0, node); api.close(); } }, 'Subir'),
+        iconBtn('chevronDown', () => { if (i < list.length - 1) { list.splice(i, 1); list.splice(i + 1, 0, node); api.close(); } }, 'Descer'),
+        btn('Copiar', () => { clipboard = { kind, data: clone(node) }; toast('Bloco copiado'); }, { icon: 'copy', cls: 'ghost' }),
+        btn('Duplicar', () => { const c = clone(node); c.id = uid(kind === 'cond' ? 'c' : 'a'); list.splice(i + 1, 0, c); api.close(); }, { icon: 'copy', cls: 'ghost' }),
+        btn('Excluir', () => { list.splice(i, 1); api.close(); app.commit(); }, { icon: 'trash', cls: 'danger' })));
+    },
+    actions: [{ label: 'Pronto', primary: true, icon: 'check', onClick: (s) => s.close() }],
+  });
+}
+
+const EV = { mount, render };
+registerPanel('events', EV);
+export function setEventScope(s) { scope = s; }

@@ -53,7 +53,7 @@ defCond('sys.chance', {
   test: (rt, P) => Math.random() * 100 < P.n('p'),
 });
 defCond('sys.repeat', {
-  cat: 'sys', label: 'Repetir X vezes', text: 'Repetir {n} vezes', icon: 'repeat', loop: true,
+  cat: 'sys', label: 'Repetir X vezes', text: 'Repetir {n} vezes', icon: 'repeat',
   help: 'Roda as ações várias vezes no mesmo quadro. Use "índice" na fórmula para saber a volta.',
   params: [{ id: 'n', label: 'vezes', type: 'number', default: 3 }],
   loop: (rt, ctx, c, P, next) => {

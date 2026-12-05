@@ -1,0 +1,89 @@
+# Forja — crie jogos no celular, sem programar
+
+Forja é um criador de jogos 2D para Android que funciona com **blocos de eventos** (no estilo do Construct):
+você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na hora e exporta o jogo como um
+**APK de verdade, gerado no próprio celular**, sem computador e sem internet.
+
+- **APK da Forja:** [`release/Forja.apk`](../release/Forja.apk) (Android 8.0 ou mais novo, funciona offline)
+- Os jogos exportados rodam no Android 7.0 ou mais novo.
+- Toda a arte que vem pronta é pixel art original desenhada por código, e os sons são gerados por um sintetizador.
+
+## O que vem pronto
+
+| Recurso | Quantidade |
+|---|---|
+| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, vazio) | 5 |
+| Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
+| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada) | 22 |
+| Blocos de condição | 57 |
+| Blocos de ação | 73 |
+| Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
+| Efeitos sonoros prontos + gerador de sons | 20 |
+| Músicas prontas (em loop) | 7 |
+
+**Controles prontos:** analógico virtual, botões de ação (pular, atirar, interagir...), barras de vida e texto de
+pontuação. É só arrastar para a cena. No PC, o teclado e o controle também funcionam.
+
+## Como usar
+
+1. **Novo jogo:** escolha um modelo pronto (já dá para jogar) ou comece do zero.
+2. **Cena:** toque num objeto da faixa de baixo e pinte na cena. Arraste, gire, redimensione, use camadas e grade.
+3. **Objetos:** cada objeto tem aparência (animações), comportamentos e variáveis. Desenhe no **editor de pixel art**
+   (lápis, balde, linha, retângulo, círculo, espelho, quadros de animação, pele de cebola) ou importe uma imagem.
+4. **Eventos:** toque em **Evento**, escolha a condição (ex.: "Jogador encosta em Moeda") e a ação
+   ("Destruir a moeda", "Somar 1 em pontos", "Tocar som"). Há subeventos, "senão", "ou", repetições, espera,
+   grupos e eventos que valem para todas as cenas.
+5. **Sons:** gere efeitos com o sintetizador (pulo, moeda, explosão...), importe áudio e escolha a música.
+6. **Testar:** o botão **Testar** roda o jogo em tela cheia, na orientação do jogo. O botão voltar do Android sai do teste.
+7. **Jogo → Exportar:**
+   - **Gerar APK:** nome, ícone, ID do aplicativo e versão; depois **Instalar agora**, **Salvar em Arquivos** ou
+     **Compartilhar** (WhatsApp, Drive...). Na primeira vez o Android pede para permitir "instalar apps desta fonte".
+   - **Arquivo HTML:** o jogo inteiro em um único arquivo que abre em qualquer navegador.
+   - **Projeto .forja:** backup do projeto para continuar editando em outro aparelho.
+
+Para atualizar um jogo já instalado, gere de novo: a Forja aumenta a versão sozinha e assina sempre com a mesma
+chave, então o Android instala por cima mantendo o progresso salvo. A chave é criada na primeira exportação e fica
+na pasta privada do app (se a Forja for desinstalada, uma chave nova é criada e o jogo antigo precisa ser
+desinstalado antes de instalar a versão nova).
+
+## Desenvolvimento
+
+```bash
+cd forja
+npm install                 # esbuild
+npm run serve               # editor no navegador: http://127.0.0.1:8090/index.html
+npm run build               # gera dist/www (editor) e dist/player (motor dos jogos)
+bash android/build.sh       # gera ../release/Forja.apk e testa o exportador de APK
+```
+
+O `android/build.sh` não usa Gradle: `esbuild → aapt2 → javac → d8 → zipalign → apksigner`. Requer o Android SDK
+(`platforms;android-35` e `build-tools;35.0.0`), JDK 17+, Node 18+ e Playwright (para desenhar os ícones).
+A chave de assinatura da Forja é criada em `android/keystore/` (fora do git).
+
+### Estrutura
+
+```
+src/core/        projeto (formato, normalização), expressões (sem eval), utilitários
+src/runtime/     motor do jogo: eventos, comportamentos, colisão, câmera, áudio, partículas, controles de toque
+src/assets/      pixel art, fundos, sons, músicas, biblioteca de itens e modelos de jogo
+src/editor/      editor (cena, objetos, pixel art, eventos, sons, jogo, teste, exportação, ponte com o Android)
+src/main.js      entrada do editor          src/player_main.js   entrada do jogo exportado
+android/app/     app Forja (WebView + ponte ForjaNative + exportador de APK)
+android/player/  modelo do APK dos jogos (WebView em tela cheia que roda o jogo)
+android/test/    teste do exportador no computador (o mesmo código Java do celular)
+```
+
+### Como o APK é gerado no celular
+
+O app Forja leva dentro dele um APK modelo (`assets/player-template.apk`) com o motor dos jogos. Ao exportar:
+
+1. o editor monta `game-data.js` (o projeto sem as imagens e sons que não são usados) e os ícones (clássico e adaptável);
+2. `ApkBuilder` copia o modelo trocando o `AndroidManifest.xml` binário (`AxmlPatcher` reescreve o pool de textos:
+   pacote, nome e versão; e os valores de `versionCode` e `screenOrientation`), o `game-data.js` e os ícones;
+   `resources.arsc` fica sem compressão e alinhado, como o Android 11+ exige (`ZipWriter`);
+3. `SigningKey` cria (uma vez) uma chave RSA 2048 com certificado X.509 autoassinado (`SelfSignedCert`);
+4. o APK é assinado com o esquema v2 pela **apksig**, a mesma biblioteca do `apksigner` do Android SDK;
+5. o arquivo fica em `cache/export` e é entregue ao instalador ou a outros apps pelo `ExportProvider`.
+
+O passo 7/8 do `build.sh` roda esse mesmo código no computador e confere o resultado com `apksigner verify` e
+`aapt2 dump badging` (pacote, nome com acento, versão, orientação e alinhamento).

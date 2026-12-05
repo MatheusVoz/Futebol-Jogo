@@ -1,0 +1,45 @@
+// =============================================================================
+// editor/export.js — Monta os arquivos do jogo exportado: game-data.js (o
+// projeto limpo), HTML de arquivo único e a página do player.
+// =============================================================================
+import { PLAYER_JS } from '../gen/player_bundle.js';
+import { clone } from '../core/util.js';
+
+/** Cópia do projeto só com o que o jogo precisa (sem imagens não usadas). */
+export function gameData(project) {
+  const p = clone(project);
+  const used = new Set();
+  for (const o of Object.values(p.objects)) if (o.image) used.add(o.image);
+  for (const s of p.scenes) if (s.background?.image) used.add(s.background.image);
+  for (const id of Object.keys(p.images)) if (!used.has(id)) delete p.images[id];
+  // sons não usados ficam (são pequenos), exceto arquivos importados sem uso
+  const ref = JSON.stringify([p.scenes.map((s) => s.events), p.globalEvents, Object.values(p.objects).map((o) => o.behaviors)]);
+  for (const s of Object.values(p.sounds)) if (s.data && !ref.includes(s.id)) delete p.sounds[s.id];
+  delete p.settings.iconImage;
+  return p;
+}
+
+const esc = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+
+export function gameDataJs(project) {
+  return 'window.FORJA_GAME=' + esc(JSON.stringify(gameData(project))) + ';\n';
+}
+
+const STYLE = 'html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;outline:none}#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 16px system-ui,sans-serif;background:#0d0b14}';
+
+export function playerHtml(title, inline = null) {
+  const head = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>${String(title).replace(/[<&>]/g, '')}</title><style>${STYLE}</style></head><body><canvas id="game" tabindex="0"></canvas><div id="loading">Carregando...</div>`;
+  if (inline) return head + `<script>${inline.data}</script><script>${esc(inline.player)}</script></body></html>`;
+  return head + '<script src="game-data.js"></script><script src="player.js"></script></body></html>';
+}
+
+/** Jogo inteiro em um único arquivo .html (abre em qualquer navegador). */
+export function exportHtml(project) {
+  return playerHtml(project.name, { data: gameDataJs(project), player: PLAYER_JS });
+}
+
+// palavras reservadas do Java não podem ser parte do ID do aplicativo
+const RESERVED = new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null'.split(' '));
+export function validPackage(id) {
+  return typeof id === 'string' && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,7}$/.test(id) && id.length <= 100 && !id.split('.').some((p) => RESERVED.has(p)) && id !== 'com.forja.app' && id !== 'com.forja.player';
+}

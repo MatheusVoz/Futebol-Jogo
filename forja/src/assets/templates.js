@@ -66,7 +66,7 @@ function buildPlatform(p) {
   const h = helpers(p);
   const { T } = h;
   defaultSounds(p);
-  ensureVar(p, 'moedas', 0); ensureVar(p, 'pontos', 0); ensureVar(p, 'vidas', 3);
+  ensureVar(p, 'moedas', 0); ensureVar(p, 'pontos', 0); ensureVar(p, 'vidas', 3); ensureVar(p, 'dicaVista', 0);
   ensureSound(p, 'pisar'); ensureSound(p, 'mola');
 
   const sc = p.scenes[0];
@@ -127,9 +127,9 @@ function buildPlatform(p) {
   hudPlatform(h, p, sc);
 
   sc.events = [
-    newComment('Estes são os EVENTOS: as regras do jogo em blocos. QUANDO algo acontece (esquerda) ... FAÇA isso (direita). Toque em um bloco para editar.'),
+    newComment('Estes são os EVENTOS: as regras do jogo em blocos. QUANDO algo acontece... FAÇA isso. Toque em um bloco para editar, ou no + para criar.'),
     E([c('sys.start')], [a('snd.music', null, { music: mus(p, 'aventura') }), a('var.set', null, { var: 'moedas', value: '0' })]),
-    E([c('obj.collides', heroi.id, { other: placa.id })], [a('sys.message', null, { text: 'Use o analógico para andar e o botão laranja para pular. Pegue as moedas, pise nos inimigos e chegue até a bandeira!' })]),
+    E([c('obj.collides', heroi.id, { other: placa.id }), c('var.compare', null, { var: 'dicaVista', op: '=', value: '0' })], [a('var.set', null, { var: 'dicaVista', value: '1' }), a('sys.message', null, { text: 'Use o analógico para andar e o botão laranja para pular. Pegue as moedas, pise nos inimigos e chegue até a bandeira!' })]),
     E([c(`b:hazard:stomped`, slime.id), c(`b:hazard:stomped`, cogumelo.id)], [a('snd.play', null, { sound: snd(p, 'pisar') }), a('var.add', null, { var: 'pontos', value: 10 })], { mode: 'or' }),
     E([c('b:health:onHurt', heroi.id)], [a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 5, s: 0.25 }), a('sys.vibrate', null, { ms: 60 })]),
     E([c('obj.comparePos', heroi.id, { axis: 'y', op: '>', value: 'cenaAltura + 60' })], [a('snd.play', null, { sound: snd(p, 'derrota') }), a('sys.restart')]),
