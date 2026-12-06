@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- instalar no próprio celular os jogos que você exporta -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- gravar efeitos sonoros pelo microfone (aba Sons) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:label="@string/app_name"

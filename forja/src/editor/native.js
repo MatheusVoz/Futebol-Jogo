@@ -54,7 +54,9 @@ async function tx(store, mode, fn) {
 }
 
 export const storage = {
-  async list() {
+  /** Projetos (sem as versões guardadas). */
+  async list() { return (await this.listAll()).filter((m) => !m.of); },
+  async listAll() {
     if (isNative()) return JSON.parse(N().storeList() || '[]');
     const d = await db();
     return new Promise((res) => {
@@ -75,6 +77,11 @@ export const storage = {
     if (isNative()) { const err = N().storeSave(project.id, json, JSON.stringify(meta)); if (err) throw new Error(err); return; }
     await tx('projects', 'readwrite', (st) => st.put(json, project.id));
     await tx('meta', 'readwrite', (st) => st.put(meta, project.id));
+  },
+  async saveRaw(id, json, meta) {
+    if (isNative()) { const err = N().storeSave(id, json, JSON.stringify(meta)); if (err) throw new Error(err); return; }
+    await tx('projects', 'readwrite', (st) => st.put(json, id));
+    await tx('meta', 'readwrite', (st) => st.put(meta, id));
   },
   async remove(id) {
     if (isNative()) { N().storeDelete(id); return; }

@@ -28,7 +28,7 @@ function render() {
   el.appendChild(head);
   const list = objList(p);
   if (!list.length) {
-    el.appendChild(h('div.empty', icon('cube', 42), h('p', 'Nenhum objeto ainda. Toque em Adicionar para escolher personagens, inimigos, itens e controles prontos, ou desenhe o seu.')));
+    el.appendChild(h('div.empty', icon('cube', 32), h('p', 'Nenhum objeto.')));
     return;
   }
   const grid = h('div.obj-grid');
@@ -122,7 +122,7 @@ function renderDetail(el, o) {
       field('Cor', colorSwatch(o.props.color || '#ffffff', (v) => { o.props.color = v; ch(); })),
       field('Direções', segmented(o.props.mode || 'all', [{ value: 'all', label: 'Todas' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }], (v) => { o.props.mode = v; ch(); })),
       h('div.tgl-row', h('span', 'Flutuante (aparece onde tocar, na metade esquerda)'), toggle(!!o.props.floating, (v) => { o.props.floating = v; ch(); })),
-      h('p.help', 'O analógico move automaticamente objetos com Plataforma ou 8 Direções. Também funciona com as setas do teclado e com controle (gamepad).'));
+      h('p.help', 'Move objetos com Plataforma ou 8 direções.'));
   } else if (o.kind === 'button') {
     look.append(
       field('Tecla do botão', select(o.props.key || '', [{ value: '', label: 'Nenhuma (só eventos de toque)' }, ...BUTTON_KEYS], (v) => { o.props.key = v; ch(); }), 'A = pular (Plataforma). B, C, D: use o bloco "Botão pressionado" nos eventos.'),
@@ -144,7 +144,7 @@ function renderDetail(el, o) {
 
   // ---- comportamentos
   if (o.kind !== 'joystick' && o.kind !== 'button') {
-    const bs = h('section.card', h('h3', icon('magic', 18), 'Comportamentos'), h('p.help', 'Dão vida ao objeto sem programar: andar, pular, ser sólido, perseguir, ser coletado...'));
+    const bs = h('section.card', h('h3', 'Comportamentos'));
     o.behaviors.forEach((b, idx) => {
       const def = BEHAVIORS[b.type];
       if (!def) return;
@@ -167,7 +167,7 @@ function renderDetail(el, o) {
   }
 
   // ---- variáveis
-  const vs = h('section.card', h('h3', icon('variable', 18), 'Variáveis do objeto'), h('p.help', 'Cada cópia do objeto tem as suas (ex.: vida de cada inimigo). Para valores do jogo inteiro, use variáveis do jogo nos eventos.'));
+  const vs = h('section.card', h('h3', 'Variáveis de instância'));
   o.vars.forEach((v, idx) => {
     vs.appendChild(h('div.var-row',
       textInput(v.name, (nv) => { const n = nv.trim().replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_]/gu, ''); if (n) { renameIVar(o, v.name, n); v.name = n; ch(); } }),
@@ -414,7 +414,7 @@ async function addBehavior(o) {
 // ---------------------------------------------------------------- colisão
 function collisionCard(o, ch) {
   const c = o.collision;
-  const card = h('section.card', h('h3', icon('collide', 18), 'Caixa de colisão'), h('p.help', 'A área que conta para encostar, pisar e coletar. Deixe um pouco menor que o desenho para o jogo ficar justo.'));
+  const card = h('section.card', h('h3', 'Colisão'));
   const cv = h('canvas.coll-cv', { width: 220, height: 220 });
   const draw = () => {
     const g = cv.getContext('2d');

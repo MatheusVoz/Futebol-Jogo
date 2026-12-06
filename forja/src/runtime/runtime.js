@@ -13,6 +13,7 @@ import { CONDS, ACTS, BEHAVIORS, behaviorDefaults } from './catalog.js';
 import './cat_system.js';
 import './cat_object.js';
 import './behaviors.js';
+import './cat_extra.js';
 import { compile, fmt } from '../core/expr.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
@@ -42,7 +43,7 @@ export class Instance {
     this.dead = false;
     this.created = true;
     this.blinkT = 0;
-    this.tint = null;
+    this.tint = d.tint || null;
     // animação
     const im = obj.image ? rt.images[obj.image] : null;
     this.anims = im ? im.anims : null;
@@ -129,6 +130,14 @@ export class Runtime {
     this.cam = { x: 0, y: 0, zoom: 1, targetZoom: 1, shake: 0, shakeT: 0, follow: null, smooth: 0.15, offX: 0, offY: 0 };
     this.flash = null;
     this.msg = null;
+    this.msgQueue = [];
+    this.closedTags = new Set();
+    this.closedNow = null;
+    this.fnCall = null;
+    this.fnDepth = 0;
+    this.lastReturn = 0;
+    this.dark = { amount: 0, color: '#05060f' };
+    this.darkTween = null;
     this.trans = null;
     this.pendingScene = null;
     this.running = false;
@@ -215,6 +224,12 @@ export class Runtime {
     else { audio.resume(); this.start(); }
   }
 
+  /** Avança um quadro com o jogo pausado (depurador). */
+  step(dt = 1 / 60) {
+    if (this.running) return;
+    try { this.tick(dt); this.draw(); } catch (e) { this.errors.push(String(e && e.stack || e)); }
+  }
+
   resize() {
     const c = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -250,7 +265,11 @@ export class Runtime {
     this.collMem.clear();
     this.particles.clear();
     this.msg = null;
+    this.msgQueue = [];
+    this.closedTags = new Set();
     this.flash = null;
+    this.dark = { amount: clamp((Number(sc.darkness) || 0) / 100, 0, 1), color: sc.darkColor || '#05060f' };
+    this.darkTween = null;
     this.time = 0;
     this.frame = 0;
     this.timeScale = 1;
@@ -277,9 +296,60 @@ export class Runtime {
     this.firstTick = true;
   }
 
-  goto(id) {
+  /** Troca de cena com transição: fade, white, iris, wipe, blocks ou none. */
+  goto(id, kind = 'fade', dur = 0.45) {
     if (this.trans) return;
-    this.trans = { phase: 'out', t: 0, dur: 0.22, target: id };
+    const total = kind === 'none' ? 0 : Math.max(0.05, Number(dur) || 0.45);
+    this.trans = { phase: 'out', t: 0, dur: total / 2, target: id, kind: kind || 'fade' };
+  }
+
+  // ------------------------------------------------------------ diálogos
+  say(m) {
+    const msg = { text: String(m.text ?? ''), name: m.name || '', portrait: m.portrait || '', pos: m.pos || 'bottom', speed: m.speed || 0, tag: m.tag || '', shown: 0 };
+    if (this.msg) this.msgQueue.push(msg); else this.msg = msg;
+  }
+
+  _closeMsg() {
+    const m = this.msg;
+    this.closedTags.add(m.tag || '');
+    this.msg = this.msgQueue.shift() || null;
+    this.input.btnPrev.A = this.input.btn.A; // não pular ao fechar
+  }
+
+  // ------------------------------------------------------------ funções
+  callFunction(name, args) {
+    const key = String(name ?? '').trim().toLowerCase();
+    if (!key) return 0;
+    if (this.fnDepth >= 32) { this.errors.push(`A função "${name}" se chamou vezes demais`); return 0; }
+    const prev = this.fnCall;
+    const call = { name: key, args: args || [], ret: undefined };
+    this.fnCall = call;
+    this.fnDepth++;
+    try {
+      if (this.project.globalEvents) this._runFnEvents(this.project.globalEvents);
+      this._runFnEvents(this.scene.events);
+    } finally {
+      this.fnDepth--;
+      this.fnCall = prev;
+    }
+    this.lastReturn = call.ret ?? 0;
+    return this.lastReturn;
+  }
+
+  _runFnEvents(list) {
+    for (const ev of list) {
+      if (ev.kind === 'comment' || ev.disabled) continue;
+      if (ev.kind === 'group') { this._runFnEvents(ev.subs || []); continue; }
+      if (ev.conds && ev.conds.some((c) => c.type === 'fn.on')) this.runEvent(ev, new Map());
+    }
+  }
+
+  // ------------------------------------------------------------ escuridão
+  setDarkness(amount, color, dur) {
+    const to = clamp(Number(amount) || 0, 0, 1);
+    if (color) this.dark.color = color;
+    if (!(dur > 0)) { this.dark.amount = to; this.darkTween = null; return; }
+    this.darkTween = { from: this.dark.amount, to, t: 0, dur };
   }
 
   // ------------------------------------------------------------ instâncias
@@ -423,6 +493,11 @@ export class Runtime {
       case 'analogicoy': return this.input.axis.y;
       case 'indice': case 'índice': case 'loopindex': return this.loopIndex;
       case 'fps': return this.dt ? Math.round(1 / this.dt) : 60;
+      case 'arg1': return this.fnCall ? this.fnCall.args[0] ?? 0 : 0;
+      case 'arg2': return this.fnCall ? this.fnCall.args[1] ?? 0 : 0;
+      case 'retorno': return this.lastReturn;
+      case 'objetos': return this.instances.length;
+      case 'escuridao': case 'escuridão': return Math.round(this.dark.amount * 100);
       default: return 0;
     }
   }
@@ -482,7 +557,7 @@ export class Runtime {
 
   // ------------------------------------------------------------ controles de toque
   claimPointer(ptr) {
-    if (this.msg) { this.msg.close = true; ptr.claim = 'msg'; return true; }
+    if (this.msg) { this.msg.tap = true; ptr.claim = 'msg'; return true; }
     // de cima para baixo: botões e analógicos da interface
     for (let i = this.instances.length - 1; i >= 0; i--) {
       const inst = this.instances[i];
@@ -678,9 +753,14 @@ export class Runtime {
     this._solids = null;
 
     if (this.msg) {
-      if (this.msg.close || this.input.pressed('A') || this.input.pressed('B') || this.input.keysPressed.has('Enter')) {
-        this.msg = null;
-        this.input.btnPrev.A = this.input.btn.A; // não pular ao fechar
+      const m = this.msg;
+      const len = m.text.length;
+      if (m.speed > 0 && m.shown < len) m.shown = Math.min(len, m.shown + m.speed * rawDt);
+      const press = m.tap || this.input.pressed('A') || this.input.pressed('B') || this.input.keysPressed.has('Enter') || this.input.keysPressed.has(' ');
+      m.tap = false;
+      if (press) {
+        if (m.speed > 0 && m.shown < len) m.shown = len; // primeiro toque mostra tudo
+        else this._closeMsg();
       }
       this.input.endFrame();
       return;
@@ -709,6 +789,8 @@ export class Runtime {
     this._solids = null;
 
     // eventos: primeiro os globais (valem em todas as cenas), depois os da cena
+    this.closedNow = this.closedTags.size ? this.closedTags : null;
+    if (this.closedNow) this.closedTags = new Set();
     if (this.project.globalEvents && this.project.globalEvents.length) {
       const sc = this.scene;
       this.runList(this.project.globalEvents, new Map());
@@ -744,6 +826,13 @@ export class Runtime {
     this.particles.update(dt);
     this._updateCamera(rawDt);
     if (this.flash) { this.flash.t -= rawDt; if (this.flash.t <= 0) this.flash = null; }
+    if (this.darkTween) {
+      const tw = this.darkTween;
+      tw.t += rawDt;
+      const k = Math.min(1, tw.t / tw.dur);
+      this.dark.amount = tw.from + (tw.to - tw.from) * k;
+      if (k >= 1) this.darkTween = null;
+    }
 
     if (this.anyDead) {
       this.anyDead = false;
@@ -983,7 +1072,7 @@ export class Runtime {
     for (const lid of this.layerOrder) {
       const layer = this.layerById[lid];
       if (!layer || layer.visible === false) continue;
-      if (layer.hud && !drewParticles) { this._drawParticles(g, s, z, camL, camT, v); drewParticles = true; }
+      if (layer.hud && !drewParticles) { this._drawParticles(g, s, z, camL, camT, v); this._drawDarkness(g, s, z, camL, camT, v); drewParticles = true; }
       const arr = byLayer.get(lid);
       if (!arr) continue;
       arr.sort((a, b) => a.z - b.z);
@@ -1012,8 +1101,9 @@ export class Runtime {
         }
       }
     }
-    if (!drewParticles) this._drawParticles(g, s, z, camL, camT, v);
+    if (!drewParticles) { this._drawParticles(g, s, z, camL, camT, v); this._drawDarkness(g, s, z, camL, camT, v); }
 
+    if (this.debugBoxes) this._drawBoxes(g, s, z, camL, camT, v);
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (this.flash) {
       g.globalAlpha = Math.max(0, this.flash.t / this.flash.dur) * 0.85;
@@ -1023,12 +1113,133 @@ export class Runtime {
     }
     if (this.msg) this._drawMessage(g, cw, ch);
     if (v.clip) g.restore();
-    if (this.trans) {
-      const k = this.trans.phase === 'out' ? this.trans.t / this.trans.dur : 1 - this.trans.t / this.trans.dur;
-      g.globalAlpha = clamp(k, 0, 1);
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, cw, ch);
-      g.globalAlpha = 1;
+    if (this.trans) this._drawTrans(g, cw, ch);
+  }
+
+  _drawTrans(g, cw, ch) {
+    const tr = this.trans;
+    if (tr.kind === 'none') return;
+    const k = tr.dur > 0 ? clamp(tr.phase === 'out' ? tr.t / tr.dur : 1 - tr.t / tr.dur, 0, 1) : 0;
+    if (k <= 0) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#000';
+    switch (tr.kind) {
+      case 'white':
+        g.globalAlpha = k; g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1;
+        break;
+      case 'iris': {
+        let cx = cw / 2, cy = ch / 2;
+        const t = this.cam.follow, v = this.view;
+        if (t && !t.dead) {
+          const z = this.cam.zoom;
+          cx = clamp(v.ox + (t.x - this.camLeft()) * v.scale * z, 0, cw);
+          cy = clamp(v.oy + (t.y - this.camTop()) * v.scale * z, 0, ch);
+        }
+        const R = Math.hypot(Math.max(cx, cw - cx), Math.max(cy, ch - cy)) * (1 - k);
+        g.beginPath();
+        g.rect(0, 0, cw, ch);
+        g.moveTo(cx + R, cy);
+        g.arc(cx, cy, Math.max(0, R), 0, Math.PI * 2, true);
+        g.fill('evenodd');
+        break;
+      }
+      case 'wipe':
+        if (tr.phase === 'out') g.fillRect(0, 0, Math.ceil(cw * k), ch);
+        else g.fillRect(Math.floor(cw * (1 - k)), 0, Math.ceil(cw * k) + 1, ch);
+        break;
+      case 'blocks': {
+        const size = Math.ceil(Math.max(cw, ch) / 14);
+        const cols = Math.ceil(cw / size), rows = Math.ceil(ch / size);
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          const hsh = ((x * 92821 + y * 68917) % 997) / 997;
+          if (hsh < k) g.fillRect(x * size, y * size, size + 1, size + 1);
+        }
+        break;
+      }
+      default:
+        g.globalAlpha = k; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1;
+    }
+  }
+
+  _drawDarkness(g, s, z, camL, camT, v) {
+    const d = this.dark;
+    if (!d || d.amount <= 0.004) return;
+    const cw = this.canvas.width, ch = this.canvas.height;
+    let c = this._darkCanvas;
+    if (!c) { c = this._darkCanvas = document.createElement('canvas'); this._darkG = c.getContext('2d'); }
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const dg = this._darkG;
+    dg.setTransform(1, 0, 0, 1, 0, 0);
+    dg.globalCompositeOperation = 'source-over';
+    dg.clearRect(0, 0, cw, ch);
+    dg.globalAlpha = d.amount;
+    dg.fillStyle = d.color || '#05060f';
+    dg.fillRect(0, 0, cw, ch);
+    dg.globalAlpha = 1;
+    const lights = [];
+    for (const inst of this.instances) {
+      if (inst.dead || !inst.visible) continue;
+      const st = this.behState(inst, 'light');
+      if (!st) continue;
+      const layer = this.layerById[inst.layer];
+      if (!layer || layer.hud || layer.visible === false) continue;
+      const par = layer.parallax ?? 1;
+      const p = st.params;
+      let r = Math.max(0, Number(p.radius) || 0) * s * z;
+      if (p.flicker === true || p.flicker === 'true') {
+        const t = this.totalTime * 1 + st.seed;
+        r *= 1 + 0.05 * Math.sin(t * 11) + 0.035 * Math.sin(t * 27.3);
+      }
+      if (r < 1) continue;
+      const x = v.ox + (inst.x - camL * par) * s * z, y = v.oy + (inst.y - camT * par) * s * z;
+      if (x + r < 0 || y + r < 0 || x - r > cw || y - r > ch) continue;
+      lights.push({ x, y, r, k: clamp((Number(p.intensity) || 0) / 100, 0, 1), color: p.color || '#ffffff', glow: clamp((Number(p.glow) || 0) / 100, 0, 1) });
+    }
+    if (lights.length) {
+      dg.globalCompositeOperation = 'destination-out';
+      for (const L of lights) {
+        const grd = dg.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+        grd.addColorStop(0, `rgba(0,0,0,${L.k})`);
+        grd.addColorStop(0.5, `rgba(0,0,0,${L.k * 0.8})`);
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        dg.fillStyle = grd;
+        dg.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
+      }
+      dg.globalCompositeOperation = 'source-over';
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(c, 0, 0);
+    if (lights.length) {
+      g.globalCompositeOperation = 'lighter';
+      for (const L of lights) {
+        if (L.glow <= 0) continue;
+        const [r, gg, b] = hexRgb(L.color);
+        const grd = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+        const a = L.glow * L.k * d.amount;
+        grd.addColorStop(0, `rgba(${r},${gg},${b},${a})`);
+        grd.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+        g.fillStyle = grd;
+        g.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  _drawBoxes(g, s, z, camL, camT, v) {
+    g.lineWidth = 1;
+    for (const inst of this.instances) {
+      if (inst.dead) continue;
+      const layer = this.layerById[inst.layer];
+      if (!layer || layer.hud) continue;
+      const par = layer.parallax ?? 1;
+      g.setTransform(s * z, 0, 0, s * z, v.ox - camL * par * s * z, v.oy - camT * par * s * z);
+      const b = inst.box();
+      const solid = inst.behs.some((x) => x.type === 'solid' || x.type === 'jumpthru');
+      g.strokeStyle = solid ? '#4c8dff' : '#3fe08a';
+      g.lineWidth = 1 / (s * z);
+      g.strokeRect(b.l, b.t, b.w, b.h);
+      g.fillStyle = '#ff5a5a';
+      g.fillRect(inst.x - 1 / (s * z), inst.y - 1 / (s * z), 2 / (s * z), 2 / (s * z));
     }
   }
 
@@ -1056,26 +1267,68 @@ export class Runtime {
   }
 
   _drawMessage(g, cw, ch) {
+    const m = this.msg;
     const s = this.view.scale;
     const pad = 12 * s;
-    const w = Math.min(cw - pad * 2, 560 * s);
+    const w = Math.min(cw - pad * 2, 600 * s);
     const scale = Math.max(1, Math.round(s * 1.5));
-    const lines = wrapPixel(this.msg.text, Math.floor((w - pad * 2) / scale));
-    const h = lines.length * 10 * scale + pad * 2;
-    const x = (cw - w) / 2, y = ch - h - pad;
-    g.fillStyle = 'rgba(12,10,28,0.92)';
+    const lineH = 10 * scale;
+    // retrato (primeiro quadro do objeto)
+    let pimg = null;
+    if (m.portrait) {
+      const o = this.project.objects[m.portrait];
+      const im = o && o.image ? this.images[o.image] : null;
+      pimg = im && im.anims[0] && im.anims[0].frames[0] ? im.anims[0].frames[0] : null;
+    }
+    const minH = pimg ? Math.max(3 * lineH + pad * 2, 64 * s) : 0;
+    const psz = pimg ? minH - pad * 2 : 0;
+    const tx0 = pad + (pimg ? psz + pad : 0);
+    const lines = wrapPixel(m.text, Math.floor((w - tx0 - pad) / scale));
+    const h = Math.max(minH, lines.length * lineH + pad * 2);
+    const x = (cw - w) / 2;
+    const nameH = m.name ? lineH + 8 * s : 0;
+    const y = m.pos === 'top' ? pad + nameH : ch - h - pad;
+    g.fillStyle = 'rgba(14,14,20,0.94)';
     g.strokeStyle = '#ffffff';
     g.lineWidth = Math.max(2, s * 1.5);
     g.beginPath();
-    g.roundRect ? g.roundRect(x, y, w, h, 10 * s) : g.rect(x, y, w, h);
+    g.roundRect ? g.roundRect(x, y, w, h, 8 * s) : g.rect(x, y, w, h);
     g.fill(); g.stroke();
     g.imageSmoothingEnabled = false;
-    drawPixelText(g, lines.join('\n'), x + pad, y + pad, { color: '#ffffff', scale });
-    if (Math.floor(this.totalTime * 2) % 2 === 0) {
+    if (m.name) {
+      const nw = (m.name.length * 6 - 1) * scale + 14 * s;
+      const ny = y - nameH + 2 * s;
+      g.fillStyle = '#ffd166';
+      g.beginPath();
+      g.roundRect ? g.roundRect(x + pad, ny, nw, nameH, 5 * s) : g.rect(x + pad, ny, nw, nameH);
+      g.fill();
+      drawPixelText(g, m.name, x + pad + 7 * s, ny + 4 * s, { color: '#1b1b1f', scale });
+    }
+    if (pimg) {
+      const iw = pimg.width, ih = pimg.height;
+      const k = psz / Math.max(iw, ih);
+      g.fillStyle = 'rgba(255,255,255,0.06)';
+      g.fillRect(x + pad, y + pad, psz, psz);
+      g.drawImage(pimg, x + pad + (psz - iw * k) / 2, y + pad + (psz - ih * k) / 2, iw * k, ih * k);
+    }
+    // efeito de digitação: revela as letras sem refazer a quebra de linhas
+    let left = m.speed > 0 ? Math.floor(m.shown) : Infinity;
+    const shown = [];
+    for (const ln of lines) {
+      if (left <= 0) break;
+      shown.push(ln.slice(0, left));
+      left -= ln.length + 1;
+    }
+    drawPixelText(g, shown.join('\n'), x + tx0, y + pad, { color: '#ffffff', scale });
+    const done = !(m.speed > 0) || m.shown >= m.text.length;
+    if (done && Math.floor(this.totalTime * 2) % 2 === 0) {
       g.fillStyle = '#ffd166';
       g.beginPath();
       g.moveTo(x + w - pad - 8 * s, y + h - pad); g.lineTo(x + w - pad, y + h - pad); g.lineTo(x + w - pad - 4 * s, y + h - pad + 5 * s);
       g.fill();
+    }
+    if (this.msgQueue.length) {
+      drawPixelText(g, '+' + this.msgQueue.length, x + w - pad - 22 * s, y + 5 * s, { color: '#8a8a95', scale: Math.max(1, scale - 1) });
     }
   }
 
@@ -1098,6 +1351,13 @@ export class Runtime {
     const l = String(ref).toLowerCase();
     return this.project.scenes.find((s) => s.id === ref || s.name.toLowerCase() === l);
   }
+}
+
+function hexRgb(hex) {
+  let h = String(hex || '#ffffff').replace('#', '');
+  if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+  const n = parseInt(h.slice(0, 6), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 function wrapPixel(text, maxW) {

@@ -5,7 +5,7 @@
 import { createFromTemplate } from '../src/assets/templates.js';
 import { Runtime } from '../src/runtime/runtime.js';
 const q = new URLSearchParams(location.search);
-const p = createFromTemplate(q.get('t') || 'plataforma');
+const p = createFromTemplate(q.get('t') || 'plataforma', { style: q.get('style') || 'pixel' });
 const sc = q.get('scene');
 const rt = new Runtime(document.getElementById('game'), p, { forceTouch: q.get('touch') === '1', startScene: sc ? p.scenes.find(s => s.name === sc)?.id : null });
 window.rt = rt; window.project = p;

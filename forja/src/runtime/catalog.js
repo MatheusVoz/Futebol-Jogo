@@ -28,6 +28,7 @@ export const CATEGORIES = {
   snd: { label: 'Som', color: '#f2577a', icon: 'sound' },
   cam: { label: 'Câmera e tela', color: '#7a8cff', icon: 'camera' },
   beh: { label: 'Comportamento', color: '#ff9f1c', icon: 'magic' },
+  fn: { label: 'Funções', color: '#5fb3a1', icon: 'func' },
 };
 
 export const COMPARE_OPS = [

@@ -322,7 +322,7 @@ function paramSeg(id, def, node, project) {
     case 'particle': return { chip: PARTICLE_PRESETS[v]?.label || 'nenhum' };
     case 'behavior': return { chip: BEHAVIORS[v]?.label || v };
     case 'var': case 'ivar': return { chip: v || '?', kind: 'var' };
-    case 'text': return { chip: String(v ?? ''), kind: 'txt' };
+    case 'text': return v === '' || v == null ? { t: '' } : { chip: String(v), kind: 'txt' };
     default: return { chip: v === '' || v == null ? '0' : String(v), kind: 'val' };
   }
 }

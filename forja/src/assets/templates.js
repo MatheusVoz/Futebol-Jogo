@@ -3,15 +3,18 @@
 // controles na tela e EVENTOS de exemplo para aprender).
 // =============================================================================
 import { newProject, newScene, newInstance, newEvent, newCond, newAct, newComment, objList, addObject } from '../core/project.js';
+import { setArtStyle, artStyle } from './pix.js';
 import { addFromLibrary, ensureVar, ensureSound, ensureMusic, imageFromBackground, pixelScale, findPlayer } from './library.js';
 import { SFX_PRESETS } from './sounds.js';
 
 export const TEMPLATES = [
   { id: 'plataforma', name: 'Plataforma', desc: 'Pule, pegue moedas, pise nos inimigos e chegue à bandeira.', orientation: 'landscape', thumb: 'heroi' },
   { id: 'nave', name: 'Nave espacial', desc: 'Atire nos inimigos, desvie dos asteroides e bata o recorde.', orientation: 'portrait', thumb: 'nave' },
-  { id: 'aventura', name: 'Aventura (visão de cima)', desc: 'Explore a floresta, colete gemas e abra o tesouro.', orientation: 'landscape', thumb: 'heroina' },
+  { id: 'aventura', name: 'Aventura', desc: 'Explore a floresta, colete gemas e abra o tesouro.', orientation: 'landscape', thumb: 'heroina' },
   { id: 'futebol', name: 'Futebol', desc: 'Chute a bola no gol do robô. Quem fizer 5 vence!', orientation: 'landscape', thumb: 'bola' },
-  { id: 'vazio', name: 'Projeto vazio', desc: 'Comece do zero com controles na tela.', orientation: 'landscape', thumb: null },
+  { id: 'corredor', name: 'Corrida', desc: 'Toque para pular os espinhos. Quanto mais longe, mais rápido!', orientation: 'landscape', thumb: 'ninja' },
+  { id: 'blocos', name: 'Quebra-blocos', desc: 'Rebata a bola com a raquete e quebre todos os tijolos.', orientation: 'portrait', thumb: 'bola' },
+  { id: 'vazio', name: 'Vazio', desc: 'Comece do zero com controles na tela.', orientation: 'landscape', thumb: null },
 ];
 
 function helpers(p) {
@@ -405,6 +408,143 @@ function buildSoccer(p) {
 }
 
 // ============================================================ VAZIO
+// ============================================================ CORRIDA INFINITA
+function buildRunner(p) {
+  const h = helpers(p);
+  defaultSounds(p);
+  const W = p.settings.width, H = p.settings.height, T = h.T;
+  ensureVar(p, 'pontos', 0); ensureVar(p, 'velocidade', 240);
+  ensureVar(p, 'recorde', 0, true).persist = true;
+  const sc = p.scenes[0];
+  sc.name = 'Corrida';
+  sc.width = W; sc.height = H;
+  sc.bgColor = '#7cc6ff';
+  sc.background = { image: imageFromBackground(p, 'montanhas'), mode: 'tile', parallax: 0, scrollX: -40, tileScale: h.scale };
+  const groundY = H - T * 2; // topo do chão
+  const grama = h.lib('grama'), terra = h.lib('terra');
+  const cols = Math.ceil(W / T);
+  h.row(sc, grama, 0, cols, Math.round(groundY / T));
+  h.row(sc, terra, 0, cols, Math.round(groundY / T) + 1);
+
+  const heroi = h.lib('ninja', { move: 'platform' });
+  heroi.behaviors = heroi.behaviors.filter((b) => b.type === 'platform');
+  const plat = heroi.behaviors[0];
+  if (plat) Object.assign(plat.params, { speed: 0, jump: 520, gravity: 1500, autoFlip: false, doubleJump: true });
+  h.put(sc, heroi, T * 3, groundY - heroi.h / 2);
+
+  const espinho = h.lib('espinhos');
+  espinho.behaviors = [];
+  espinho.name = 'Espinho';
+  const moeda = h.lib('moeda');
+  moeda.behaviors = moeda.behaviors.filter((b) => b.type !== 'collect');
+
+  const btnA = h.lib('botaoA');
+  h.put(sc, btnA, W - 70, H - 76, { layer: 'hud' });
+  const txt = h.lib('textoPontos');
+  const ti = h.put(sc, txt, 150, 24, { layer: 'hud', w: 280 });
+  ti.text = 'Pontos: {pontos}   Recorde: {recorde}';
+
+  const mv = (id) => a('obj.moveBy', id, { dx: '-velocidade * dt', dy: '0' });
+  sc.events = [
+    newComment('Toque na tela (ou no botão laranja) para pular. Dá para pular duas vezes no ar!'),
+    E([c('sys.start')], [a('var.set', null, { var: 'pontos', value: '0' }), a('var.set', null, { var: 'velocidade', value: '240' }), a('snd.music', null, { music: mus(p, 'aventura') })]),
+    E([c('touch.tap')], [a('b:platform:jump', heroi.id, { f: 520 }), a('snd.play', null, { sound: snd(p, 'pulo'), vol: 60 })]),
+    newComment('Tudo anda para a esquerda: parece que o ninja está correndo.'),
+    E([c('sys.always')], [mv(espinho.id), mv(moeda.id)]),
+    E([c('sys.every', null, { s: 1.6 })], [a('sys.create', null, { object: espinho.id, x: String(W + T), y: String(groundY - espinho.h / 2) })]),
+    E([c('sys.every', null, { s: 1.1 }), c('sys.chance', null, { p: 60 })], [a('sys.create', null, { object: moeda.id, x: String(W + T * 2), y: `escolher(${groundY - T * 2}, ${groundY - T * 4})` })]),
+    E([c('obj.comparePos', espinho.id, { axis: 'x', op: '<', value: String(-T) })], [a('obj.destroy', espinho.id)]),
+    E([c('obj.comparePos', moeda.id, { axis: 'x', op: '<', value: String(-T) })], [a('obj.destroy', moeda.id)]),
+    E([c('sys.every', null, { s: 0.1 })], [a('var.add', null, { var: 'pontos', value: 1 })]),
+    E([c('sys.every', null, { s: 5 })], [a('var.add', null, { var: 'velocidade', value: 20 })]),
+    E([c('obj.collides', heroi.id, { other: moeda.id })], [a('obj.destroy', moeda.id), a('var.add', null, { var: 'pontos', value: 25 }), a('snd.play', null, { sound: snd(p, 'moeda') })]),
+    E([c('obj.collides', heroi.id, { other: espinho.id })], [
+      a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 8, s: 0.3 }), a('sys.vibrate', null, { ms: 150 }),
+      a('var.record', null, { var: 'recorde', value: 'pontos' }),
+      a('sys.dialog', null, { text: 'Fim da corrida! Você fez {pontos} pontos.', name: '', portrait: '', pos: 'bottom', speed: 40, tag: 'fim' }),
+    ]),
+    E([c('sys.dialogClosed', null, { tag: 'fim' })], [a('sys.restart')]),
+  ];
+}
+
+// ============================================================ QUEBRA-BLOCOS
+function buildBreakout(p) {
+  const h = helpers(p);
+  defaultSounds(p);
+  ensureSound(p, 'quebrar');
+  const W = p.settings.width, H = p.settings.height, T = h.T;
+  ensureVar(p, 'pontos', 0); ensureVar(p, 'vidas', 3);
+  const sc = p.scenes[0];
+  sc.name = 'Quebra-blocos';
+  sc.width = W; sc.height = H;
+  sc.bgColor = '#14122a';
+  sc.background = { image: imageFromBackground(p, 'noite'), mode: 'cover' };
+
+  const parede = addObject(p, { name: 'Parede', kind: 'shape', w: 20, h: H, props: { shape: 'rect', color: '#ff00ff55', hidden: true } });
+  parede.behaviors = [{ id: 'pw', type: 'solid', enabled: true, params: {} }];
+  h.put(sc, parede, -10, H / 2);
+  h.put(sc, parede, W + 10, H / 2);
+  h.put(sc, parede, W / 2, -10, { w: W + 40, h: 20 });
+
+  const tijolo = h.lib('tijolo');
+  tijolo.behaviors = [];
+  tijolo.name = 'Tijolo';
+  const cols = Math.floor((W - T) / T), x0 = (W - cols * T) / 2 + T / 2;
+  const tints = ['', '#ffd166', '#7ad7ff', '#a6f08a', '#ff9ec7'];
+  for (let r = 0; r < 5; r++) for (let i = 0; i < cols; i++) {
+    const inst = h.put(sc, tijolo, x0 + i * T, T * 3 + r * Math.round(T * 0.7), { w: T - 3, h: Math.round(T * 0.6) });
+    if (tints[r]) inst.tint = tints[r];
+  }
+
+  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: Math.round(T * 2.8), h: Math.round(T * 0.45), props: { shape: 'rect', color: '#e8823a', radius: 6 } });
+  raquete.behaviors = [
+    { id: 'r1', type: 'eight', enabled: true, params: { speed: 360, dirs: 'h', autoFlip: false, autoAnim: false } },
+    { id: 'r2', type: 'bound', enabled: true, params: { mode: 'scene' } },
+  ];
+  const ry = H - T * 3;
+  h.put(sc, raquete, W / 2, ry);
+
+  const bola = h.lib('bola');
+  bola.behaviors = [{ id: 'b1', type: 'bullet', enabled: true, params: { speed: 300, gravity: 0, onSolid: 'bounce', rotate: false, life: 0 } }];
+  bola.name = 'Bola';
+  h.put(sc, bola, W / 2, ry - T * 2, { angle: -60 });
+
+  const txt = h.lib('textoPontos');
+  h.put(sc, txt, 112, 24, { layer: 'hud' });
+  const hearts = h.lib('coracoes');
+  h.put(sc, hearts, W - 58, 24, { layer: 'hud' });
+
+  sc.events = [
+    newComment('Arraste o dedo na tela para mover a raquete. Quebre todos os tijolos!'),
+    E([c('sys.start')], [a('var.set', null, { var: 'pontos', value: '0' }), a('var.set', null, { var: 'vidas', value: '3' }), a('snd.music', null, { music: mus(p, 'festa') })]),
+    E([c('touch.holding')], [a('obj.setPos', raquete.id, { x: `limitar(toquex, ${raquete.w / 2}, ${W - raquete.w / 2})`, y: String(ry) })]),
+    newComment('A bola sai para o lado em que bateu na raquete.'),
+    E([c('obj.collides', bola.id, { other: raquete.id })], [
+      a('b:bullet:setAngle', bola.id, { a: `-90 + (Bola.x - Raquete.x) * ${(110 / raquete.w).toFixed(2)}` }),
+      a('obj.setPos', bola.id, { x: 'Bola.x', y: String(ry - raquete.h / 2 - bola.h / 2 - 1) }),
+      a('snd.play', null, { sound: snd(p, 'clique'), vol: 70 }),
+    ]),
+    E([c('obj.collides', bola.id, { other: tijolo.id })], [
+      a('b:bullet:setAngle', bola.id, { a: 'angulo(0, 0, Bola.velocidadex, -Bola.velocidadey)' }),
+      a('obj.particles', tijolo.id, { preset: 'faiscas' }),
+      a('obj.destroy', tijolo.id), a('var.add', null, { var: 'pontos', value: 10 }), a('snd.play', null, { sound: snd(p, 'quebrar'), vol: 70 }),
+    ]),
+    E([c('obj.comparePos', bola.id, { axis: 'y', op: '>', value: String(H + 20) })], [
+      a('var.sub', null, { var: 'vidas', value: 1 }), a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 5, s: 0.25 }),
+      a('obj.setPos', bola.id, { x: 'Raquete.x', y: String(ry - T * 2) }), a('b:bullet:setAngle', bola.id, { a: '-60' }),
+    ]),
+    E([c('var.compare', null, { var: 'vidas', op: '<=', value: '0' }), c('sys.once')], [
+      a('snd.play', null, { sound: snd(p, 'derrota') }),
+      a('sys.dialog', null, { text: 'Fim de jogo! Você fez {pontos} pontos.', name: '', portrait: '', pos: 'bottom', speed: 40, tag: 'fim' }),
+    ]),
+    E([c('obj.count', tijolo.id, { op: '=', n: 0 }), c('sys.once')], [
+      a('snd.play', null, { sound: snd(p, 'vitoria') }),
+      a('sys.dialog', null, { text: 'Você quebrou todos os tijolos! {pontos} pontos.', name: '', portrait: '', pos: 'bottom', speed: 40, tag: 'fim' }),
+    ]),
+    E([c('sys.dialogClosed', null, { tag: 'fim' })], [a('sys.restart')]),
+  ];
+}
+
 function buildEmpty(p) {
   const h = helpers(p);
   defaultSounds(p);
@@ -416,14 +556,20 @@ function buildEmpty(p) {
 }
 
 /** Cria um projeto a partir de um modelo. */
-export function createFromTemplate(id, { name, orientation } = {}) {
+export function createFromTemplate(id, { name, orientation, style = 'pixel' } = {}) {
   const t = TEMPLATES.find((x) => x.id === id) || TEMPLATES[TEMPLATES.length - 1];
   const p = newProject({ name: name || t.name, orientation: orientation || t.orientation });
+  const prevStyle = artStyle();
+  setArtStyle(style);
+  p.settings.artStyle = style === 'smooth' ? 'smooth' : 'pixel';
+  p.settings.pixelArt = p.settings.artStyle === 'pixel';
   switch (t.id) {
     case 'plataforma': buildPlatform(p); break;
     case 'nave': buildShooter(p); break;
     case 'aventura': buildAdventure(p); break;
     case 'futebol': buildSoccer(p); break;
+    case 'corredor': buildRunner(p); break;
+    case 'blocos': buildBreakout(p); break;
     default: buildEmpty(p);
   }
   // referências de cena por nome -> id
@@ -435,6 +581,7 @@ export function createFromTemplate(id, { name, orientation } = {}) {
   // ícone padrão: o jogador
   const pl = findPlayer(p) || objList(p).find((o) => o.kind === 'sprite');
   if (pl) p.settings.icon = pl.id;
+  setArtStyle(prevStyle);
   return p;
 }
 

@@ -8,6 +8,7 @@ import { SFX_PRESETS, SONGS, SONG_LIST, randomSfx } from '../assets/sounds.js';
 import { ensureSound, ensureMusic } from '../assets/library.js';
 import { audio } from '../runtime/audio.js';
 import { uid, uniqueName, clone } from '../core/util.js';
+import { recordSound } from './recorder.js';
 
 let playing = null;
 
@@ -30,28 +31,32 @@ function render() {
   const mus = Object.values(p.sounds).filter((s) => s.kind === 'music');
   el.appendChild(h('div.panel-head', h('h2', 'Sons'), h('div.top-sp'), btn('Efeito', addSfx, { icon: 'plus', cls: 'primary' }), btn('Música', addMusic, { icon: 'music', cls: 'ghost' })));
 
-  const s1 = h('section.card', h('h3', icon('sound', 18), 'Efeitos sonoros'), h('p.help', 'Toque no nome para ouvir. Use nos eventos com o bloco "Tocar som" ou nos comportamentos (Coletável, Vida...).'));
-  if (!sfx.length) s1.appendChild(h('p.muted', 'Nenhum efeito ainda.'));
+  const s1 = h('section.card', h('h3', 'Efeitos', h('small.cnt', String(sfx.length))));
+  const l1 = h('div.snd-list');
+  if (!sfx.length) s1.appendChild(h('p.help', 'Nenhum efeito.'));
+  else s1.appendChild(l1);
   for (const s of sfx) {
     const row = h('div.snd-row',
       iconBtn('play', () => { audio.unlock(); audio.play(s); }, 'Ouvir', 'play'),
-      h('div.snd-tx', h('b', s.name), h('small', (s.data ? 'arquivo importado' : 'sintetizado') + ' · usado ' + usesOf(s.id) + 'x')),
+      h('div.snd-tx', h('b', s.name), h('small', (s.data ? (s.recorded ? 'gravado' : 'importado') : 'sintetizado') + ' · ' + usesOf(s.id) + ' uso(s)')),
       !s.data ? iconBtn('wand', () => editSfx(s), 'Editar no gerador') : null,
       iconBtn('more', () => soundMenu(s), 'Opções'));
     row.querySelector('.snd-tx').addEventListener('click', () => { audio.unlock(); audio.play(s); });
-    s1.appendChild(row);
+    l1.appendChild(row);
   }
   el.appendChild(s1);
 
-  const s2 = h('section.card', h('h3', icon('music', 18), 'Músicas'), h('p.help', 'Use o bloco "Tocar música" (ex.: no início da cena). Só uma música toca por vez.'));
-  if (!mus.length) s2.appendChild(h('p.muted', 'Nenhuma música ainda.'));
+  const s2 = h('section.card', h('h3', 'Músicas', h('small.cnt', String(mus.length))));
+  const l2 = h('div.snd-list');
+  if (!mus.length) s2.appendChild(h('p.help', 'Nenhuma música.'));
+  else s2.appendChild(l2);
   for (const s of mus) {
     const isP = playing === s.id;
     const row = h('div.snd-row',
       iconBtn(isP ? 'stop' : 'play', () => toggleMusic(s), isP ? 'Parar' : 'Ouvir', 'play' + (isP ? ' on' : '')),
-      h('div.snd-tx', h('b', s.name), h('small', (s.data ? 'arquivo importado' : (SONGS[s.song]?.label || s.song) + ' · ' + (SONGS[s.song]?.bpm || '') + ' bpm') + ' · usado ' + usesOf(s.id) + 'x')),
+      h('div.snd-tx', h('b', s.name), h('small', (s.data ? 'importada' : (SONGS[s.song]?.label || s.song) + ' · ' + (SONGS[s.song]?.bpm || '') + ' bpm') + ' · ' + usesOf(s.id) + ' uso(s)')),
       iconBtn('more', () => soundMenu(s), 'Opções'));
-    s2.appendChild(row);
+    l2.appendChild(row);
   }
   el.appendChild(s2);
 }
@@ -90,6 +95,7 @@ async function addSfx() {
   const p = app.project;
   const opts = [
     { value: '__gen', label: 'Gerador de efeitos', icon: 'wand', desc: 'Crie um som novo ajustando o sintetizador' },
+    { value: '__rec', label: 'Gravar com o microfone', icon: 'mic', desc: 'Sua voz ou qualquer barulho, com efeitos de voz' },
     { value: '__import', label: 'Importar arquivo de áudio', icon: 'upload', desc: 'MP3, OGG ou WAV curto' },
     { header: 'Sons prontos' },
   ];
@@ -101,6 +107,14 @@ async function addSfx() {
     p.sounds[id] = { id, name: uniqueName('som', Object.values(p.sounds).map((x) => x.name)), kind: 'sfx', synth: randomSfx('any') };
     app.commit();
     editSfx(p.sounds[id]);
+  } else if (v === '__rec') {
+    const r = await recordSound();
+    if (!r) return;
+    const id = uid('sd');
+    p.sounds[id] = { id, name: uniqueName('gravacao', Object.values(p.sounds).map((x) => x.name)), kind: 'sfx', data: r.data, recorded: true };
+    await audio.loadData(id, r.data);
+    app.commit();
+    toast('Som gravado (' + r.secs.toFixed(1) + ' s)');
   } else if (v === '__import') {
     const s = await importAudio('sfx');
     if (s) { app.commit(); audio.play(s); }

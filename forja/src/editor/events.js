@@ -8,12 +8,16 @@ import { app, registerPanel } from './app.js';
 import { CONDS, ACTS, CATEGORIES, blockDefaults, blocksForObject, globalBlocks, BEHAVIORS } from '../runtime/catalog.js';
 import { newEvent, newCond, newAct, newComment, newGroup, objList, objThumb } from '../core/project.js';
 import { paramsForm, blockSegments, pickObject } from './params.js';
+import { recipesFlow } from './recipes.js';
 import { iconSvg } from './icons.js';
 import { uid, clone } from '../core/util.js';
 
 let clipboard = null; // { kind:'event'|'cond'|'act', data }
 let scope = 'scene'; // 'scene' | 'global'
 const collapsed = new Set();
+let query = ''; // busca na folha de eventos
+let searchOpen = false;
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const evList = () => (scope === 'global' ? app.project.globalEvents : app.scene.events);
 
@@ -23,40 +27,86 @@ function render() {
   const el = clear(EV.el);
   const p = app.project;
   const sc = app.scene;
-  const scopeBtn = h('button.pick.ev-scope', { type: 'button' }, icon(scope === 'global' ? 'layers' : 'scene', 18), h('span', scope === 'global' ? 'Todas as cenas' : 'Cena: ' + sc.name), icon('chevronDown', 14));
+  const scopeBtn = h('button.pick.ev-scope', { type: 'button' }, icon(scope === 'global' ? 'layers' : 'scene', 18), h('span', scope === 'global' ? 'Globais' : sc.name), icon('chevronDown', 14));
   scopeBtn.addEventListener('click', async () => {
     const opts = p.scenes.map((s) => ({ value: s.id, label: s.name, icon: 'scene', desc: countEvents(s.events) + ' eventos' }));
-    opts.push({ value: '__global', label: 'Todas as cenas (eventos globais)', icon: 'layers', desc: 'Regras que valem no jogo inteiro' });
-    const v = await choose('Eventos de qual cena?', opts, { current: scope === 'global' ? '__global' : sc.id });
+    opts.push({ value: '__global', label: 'Globais (todas as cenas)', icon: 'layers', desc: countEvents(p.globalEvents || []) + ' eventos' });
+    const v = await choose('Folha de eventos', opts, { current: scope === 'global' ? '__global' : sc.id });
     if (!v) return;
     if (v === '__global') scope = 'global';
     else { scope = 'scene'; if (v !== app.sceneId) app.setScene(v); }
     render();
   });
+  const searchBtn = iconBtn('search', () => { searchOpen = !searchOpen; if (!searchOpen) query = ''; render(); if (searchOpen) setTimeout(() => EV.el.querySelector('.ev-search input')?.focus(), 30); }, 'Buscar');
+  if (searchOpen) searchBtn.classList.add('on');
   el.appendChild(h('div.panel-head.ev-head', scopeBtn, h('div.top-sp'),
-    iconBtn('comment', () => addTop('comment'), 'Comentário'),
-    iconBtn('group', () => addTop('group'), 'Grupo'),
+    searchBtn,
+    iconBtn('more', async () => {
+      const v = await choose('Adicionar', [
+        { value: 'comment', label: 'Comentário (anotação)', icon: 'comment' },
+        { value: 'group', label: 'Grupo de eventos', icon: 'group' },
+      ]);
+      if (v) addTop(v);
+    }, 'Mais'),
     clipboard && clipboard.kind === 'event' ? iconBtn('copy', () => pasteEvent(evList(), evList().length), 'Colar evento') : null,
+    btn('Receitas', () => recipesFlow(evList()), { icon: 'magic', cls: 'ghost' }),
     btn('Evento', () => addEventFlow(evList()), { icon: 'plus', cls: 'primary' })));
 
   const list = evList();
   if (!list.length) {
-    el.appendChild(h('div.empty', icon('events', 42),
-      h('p', 'Nenhum evento ainda. Eventos são as regras do jogo: QUANDO algo acontece, FAÇA alguma coisa.'),
-      h('p.muted', 'Exemplo: QUANDO Herói colide com Moeda, FAÇA somar 1 em moedas.'),
-      btn('Criar primeiro evento', () => addEventFlow(list), { icon: 'plus', cls: 'primary' })));
+    el.appendChild(h('div.empty', icon('events', 32),
+      h('p', 'Aqui você diz o que acontece no jogo: QUANDO algo acontecer, FAÇA alguma coisa.'),
+      btn('Usar uma receita pronta', () => recipesFlow(list), { icon: 'magic', cls: 'primary' }),
+      btn('Montar evento do zero', () => addEventFlow(list), { icon: 'plus', cls: 'ghost' })));
     return;
   }
+  if (searchOpen) {
+    const inp = h('input', { type: 'search', placeholder: 'Buscar em blocos, objetos, variáveis...', value: query, spellcheck: 'false' });
+    const info = h('small.ev-search-n');
+    inp.addEventListener('input', () => { query = inp.value; renderBox(); });
+    el.appendChild(h('div.ev-search', icon('search', 16), inp, info));
+  }
   const box = h('div.ev-list');
-  renderList(box, list, 0, { n: 0 });
   el.appendChild(box);
+  const renderBox = () => {
+    clear(box);
+    const counter = { n: 0, hits: 0 };
+    renderList(box, list, 0, counter);
+    const info = el.querySelector('.ev-search-n');
+    if (info) info.textContent = norm(query).trim() ? counter.hits + (counter.hits === 1 ? ' evento' : ' eventos') : '';
+    if (norm(query).trim() && !counter.hits) box.appendChild(h('p.help.ev-nohit', 'Nada encontrado.'));
+  };
+  renderBox();
   el.appendChild(h('div.ev-foot', btn('Novo evento', () => addEventFlow(list), { icon: 'plus', cls: 'ghost wide' })));
 }
 
 function countEvents(list) { let n = 0; for (const e of list) { if (e.kind === 'event') n++; if (e.subs) n += countEvents(e.subs); } return n; }
 
+/** Texto pesquisável de um bloco. */
+function blockText(node, def) {
+  if (!def) return node.type;
+  const p = app.project;
+  let t = def.label + ' ';
+  for (const sg of blockSegments(def, node, p)) t += (sg.t != null ? sg.t : sg.chip || '') + ' ';
+  return t;
+}
+function ownMatch(ev, q) {
+  if (ev.kind === 'comment') return norm(ev.text).includes(q);
+  if (ev.kind === 'group') return norm(ev.name).includes(q);
+  for (const c of ev.conds || []) if (norm(blockText(c, CONDS[c.type])).includes(q)) return true;
+  for (const a of ev.acts || []) if (norm(blockText(a, ACTS[a.type])).includes(q)) return true;
+  return false;
+}
+function deepMatch(ev, q) {
+  if (ownMatch(ev, q)) return true;
+  return !!(ev.subs && ev.subs.some((x) => deepMatch(x, q)));
+}
+
 function renderList(box, list, depth, counter) {
+  const q = norm(query).trim();
   list.forEach((ev, idx) => {
+    if (q && !deepMatch(ev, q)) { if (ev.kind === 'event') counter.n += 1 + countEvents(ev.subs || []); else if (ev.kind === 'group') counter.n += countEvents(ev.subs || []); return; }
+    if (q && ev.kind === 'event' && ownMatch(ev, q)) counter.hits++;
     if (ev.kind === 'comment') box.appendChild(renderComment(ev, list, idx));
     else if (ev.kind === 'group') box.appendChild(renderGroup(ev, list, idx, depth, counter));
     else box.appendChild(renderEvent(ev, list, idx, depth, counter));
@@ -82,7 +132,7 @@ function renderComment(ev, list, idx) {
 
 // ---------------------------------------------------------------- grupo
 function renderGroup(ev, list, idx, depth, counter) {
-  const open = ev.open !== false;
+  const open = ev.open !== false || !!norm(query).trim();
   const head = h('div.ev-group-head', { class: ev.disabled ? 'off' : '' },
     icon(open ? 'chevronDown' : 'chevronRight', 18),
     icon('group', 18),
@@ -122,33 +172,34 @@ async function groupMenu(ev, list, idx) {
 function renderEvent(ev, list, idx, depth, counter) {
   const p = app.project;
   const num = ++counter.n;
-  const card = h('div.ev', { class: (ev.disabled ? 'off ' : '') + (ev.else ? 'else ' : '') });
+  const q = norm(query).trim();
+  const card = h('div.ev', { class: (ev.disabled ? 'off ' : '') + (ev.else ? 'else ' : '') + (q && ownMatch(ev, q) ? 'hit ' : '') });
   const head = h('div.ev-top',
     h('span.ev-num', String(num)),
-    ev.else ? h('span.ev-badge.else', 'SENÃO') : null,
-    ev.mode === 'or' ? h('span.ev-badge.or', 'OU') : null,
-    ev.subs && ev.subs.length ? h('button.ev-fold', { type: 'button', title: 'Mostrar/ocultar sub-eventos' }, icon(collapsed.has(ev.id) ? 'chevronRight' : 'chevronDown', 16), h('span', ev.subs.length + ' sub')) : null,
+    ev.else ? h('span.ev-badge.else', 'senão') : null,
+    ev.mode === 'or' ? h('span.ev-badge.or', 'ou') : null,
+    ev.subs && ev.subs.length ? h('button.ev-fold', { type: 'button', title: 'Mostrar/ocultar sub-eventos' }, icon(collapsed.has(ev.id) ? 'chevronRight' : 'chevronDown', 16), h('span', String(ev.subs.length))) : null,
     h('div.top-sp'),
     iconBtn('more', () => eventMenu(ev, list, idx), 'Opções do evento'));
   const fold = head.querySelector('.ev-fold');
   if (fold) fold.addEventListener('click', () => { if (collapsed.has(ev.id)) collapsed.delete(ev.id); else collapsed.add(ev.id); render(); });
 
-  const conds = h('div.ev-conds', h('div.ev-label', ev.else && !ev.conds.length ? 'SENÃO' : 'QUANDO'));
-  if (!ev.conds.length) conds.appendChild(h('div.ev-always', icon('refresh', 16), ev.else ? 'nenhum evento anterior aconteceu' : 'sempre (a cada quadro)'));
+  const conds = h('div.ev-conds', h('div.ev-label', ev.else && !ev.conds.length ? 'senão' : 'condições'));
+  if (!ev.conds.length) conds.appendChild(h('div.ev-always', icon('refresh', 16), ev.else ? 'se o evento anterior não rodou' : 'a cada quadro'));
   ev.conds.forEach((c, ci) => {
     if (ci > 0) conds.appendChild(h('div.ev-join', ev.mode === 'or' ? 'ou' : 'e'));
     conds.appendChild(blockRow(c, CONDS[c.type], () => editBlock(ev, 'cond', ci)));
   });
-  conds.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'cond') }, icon('plus', 16), 'condição'));
+  conds.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'cond') }, icon('plus', 14), 'condição'));
 
-  const acts = h('div.ev-acts', h('div.ev-label', 'FAÇA'));
-  if (!ev.acts.length) acts.appendChild(h('div.ev-always.muted', 'nenhuma ação'));
+  const acts = h('div.ev-acts', h('div.ev-label', 'ações'));
+  if (!ev.acts.length) acts.appendChild(h('div.ev-always', '(nenhuma)'));
   ev.acts.forEach((a, ai) => acts.appendChild(blockRow(a, ACTS[a.type], () => editBlock(ev, 'act', ai))));
-  acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 16), 'ação'));
+  acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 14), 'ação'));
 
   card.append(head, h('div.ev-body', conds, acts));
   const wrap = h('div.ev-wrap', card);
-  if (ev.subs && ev.subs.length && !collapsed.has(ev.id)) {
+  if (ev.subs && ev.subs.length && (!collapsed.has(ev.id) || q)) {
     const subs = h('div.ev-subs');
     renderList(subs, ev.subs, depth + 1, counter);
     wrap.appendChild(subs);
@@ -278,8 +329,7 @@ function pickBlock(kind) {
       content(body, api) {
         const step1 = () => {
           clear(body);
-          api.setTitle(kind === 'cond' ? 'QUANDO... (condição)' : 'FAÇA... (ação)');
-          body.appendChild(h('p.help', kind === 'cond' ? 'Escolha o que precisa acontecer. Toque em um objeto para ver o que ele pode fazer, ou em uma categoria geral.' : 'Escolha o que vai acontecer. Toque em um objeto para mexer nele, ou em uma categoria geral.'));
+          api.setTitle(kind === 'cond' ? 'Nova condição' : 'Nova ação');
           const gen = h('div.cat-grid');
           for (const [id, cat] of Object.entries(CATEGORIES)) {
             const n = globalBlocks(table, id).length;

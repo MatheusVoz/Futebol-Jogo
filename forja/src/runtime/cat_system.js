@@ -5,6 +5,15 @@
 import { defCond, defAct, compare, COMPARE_OPS, DIRECTIONS, BUTTON_KEYS, KEYS } from './catalog.js';
 import { PARTICLE_PRESETS } from './particles.js';
 
+export const TRANSITIONS = [
+  { value: 'fade', label: 'Escurecer' },
+  { value: 'white', label: 'Clarão branco' },
+  { value: 'iris', label: 'Círculo (íris)' },
+  { value: 'wipe', label: 'Cortina' },
+  { value: 'blocks', label: 'Quadrados' },
+  { value: 'none', label: 'Nenhuma' },
+];
+
 const cmpParam = { id: 'op', label: 'comparação', type: 'compare', default: '=' };
 const particleOptions = Object.entries(PARTICLE_PRESETS).map(([value, p]) => ({ value, label: p.label }));
 export { particleOptions };
@@ -164,8 +173,16 @@ defCond('ctl.keyDown', {
 // ---------------------------------------------------------------- Sistema
 defAct('sys.goto', {
   cat: 'sys', label: 'Ir para cena', text: 'Ir para a cena {scene}', icon: 'scene',
-  params: [{ id: 'scene', label: 'cena', type: 'scene' }],
-  run: (rt, _, P) => { const sc = rt.findScene(P.raw('scene')); if (sc) rt.goto(sc.id); },
+  params: [
+    { id: 'scene', label: 'cena', type: 'scene' },
+    { id: 'trans', label: 'transição', type: 'choice', default: 'fade', options: TRANSITIONS },
+    { id: 'dur', label: 'duração (s)', type: 'number', default: 0.45, showIf: (v) => v.trans !== 'none' },
+  ],
+  run: (rt, _, P) => {
+    const sc = rt.findScene(P.raw('scene'));
+    const dur = P.raw('dur');
+    if (sc) rt.goto(sc.id, P.raw('trans') || 'fade', dur === undefined || dur === '' ? 0.45 : P.n('dur'));
+  },
 });
 defAct('sys.restart', {
   cat: 'sys', label: 'Reiniciar cena', text: 'Reiniciar a cena', icon: 'restart',
@@ -191,7 +208,7 @@ defAct('sys.message', {
   cat: 'sys', label: 'Mostrar mensagem', text: 'Mostrar mensagem "{text}"', icon: 'message',
   help: 'Caixa de diálogo. O jogo pausa até tocar na tela.',
   params: [{ id: 'text', label: 'texto', type: 'text', default: 'Olá!' }],
-  run: (rt, _, P) => { rt.msg = { text: P.s('text') }; },
+  run: (rt, _, P) => { rt.say({ text: P.s('text') }); },
 });
 defAct('sys.timeScale', {
   cat: 'sys', label: 'Velocidade do jogo', text: 'Velocidade do jogo: {v}%', icon: 'speed',

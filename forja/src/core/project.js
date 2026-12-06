@@ -85,6 +85,7 @@ export function newProject({ name = 'Meu Jogo', orientation = 'landscape', resol
       height: res.h,
       orientation,
       pixelArt: true,
+      artStyle: 'pixel',
       startScene: null,
       packageId: slugPackage(name),
       versionName: '1.0',

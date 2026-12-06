@@ -12,34 +12,53 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 
 | Recurso | Quantidade |
 |---|---|
-| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, vazio) | 5 |
+| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, corrida infinita, quebra-blocos, vazio) | 7 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
-| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada) | 22 |
-| Blocos de condição | 57 |
-| Blocos de ação | 73 |
+| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz) | 23 |
+| Blocos de condição | 61 |
+| Blocos de ação | 79 |
 | Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
 | Músicas prontas (em loop) | 7 |
+| Receitas prontas de eventos (pegar item, perigo, objetivo, vitória, tocar, gerar, mensagem, música) | 8 |
 
 **Controles prontos:** analógico virtual, botões de ação (pular, atirar, interagir...), barras de vida e texto de
 pontuação. É só arrastar para a cena. No PC, o teclado e o controle também funcionam.
+
+**Dois estilos de arte:** ao criar o jogo, escolha **Pixel art** (blocos nítidos, estilo retrô) ou **Desenho liso**
+(as mesmas artes com bordas suaves, sem quadradinhos).
+
+**Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
+Na aba Eventos, as **Receitas** montam regras completas em poucos toques, como "Pegar um item dá pontos" ou
+"Chegar no objetivo leva para outra fase". Errou? O botão desfazer volta, e tudo é salvo sozinho.
 
 ## Como usar
 
 1. **Novo jogo:** escolha um modelo pronto (já dá para jogar) ou comece do zero.
 2. **Cena:** toque num objeto da faixa de baixo e pinte na cena. Arraste, gire, redimensione, use camadas e grade.
+   A ferramenta **Área** seleciona vários objetos de uma vez; copie e cole entre cenas (Ctrl+C / Ctrl+V no teclado).
 3. **Objetos:** cada objeto tem aparência (animações), comportamentos e variáveis. Desenhe no **editor de pixel art**
-   (lápis, balde, linha, retângulo, círculo, espelho, quadros de animação, pele de cebola) ou importe uma imagem.
+   (lápis, balde, linha, retângulo, círculo, espelho, quadros de animação, pele de cebola) ou importe uma imagem
+   (o editor remove o fundo sólido de imagens importadas).
 4. **Eventos:** toque em **Evento**, escolha a condição (ex.: "Jogador encosta em Moeda") e a ação
    ("Destruir a moeda", "Somar 1 em pontos", "Tocar som"). Há subeventos, "senão", "ou", repetições, espera,
    grupos e eventos que valem para todas as cenas.
-5. **Sons:** gere efeitos com o sintetizador (pulo, moeda, explosão...), importe áudio e escolha a música.
+5. **Sons:** gere efeitos com o sintetizador (pulo, moeda, explosão...), **grave com o microfone** (com efeitos de voz
+   grave, aguda e robô), importe áudio e escolha a música.
+   Também há diálogos com nome, retrato e efeito de digitação, transições de cena (escurecer, íris, cortina,
+   quadrados, clarão), funções reutilizáveis (com argumentos e valor de retorno), escuridão com luzes e busca na
+   folha de eventos.
 6. **Testar:** o botão **Testar** roda o jogo em tela cheia, na orientação do jogo. O botão voltar do Android sai do teste.
+   O **depurador** mostra FPS, objetos, variáveis (dá para editar ao vivo), caixas de colisão, câmera lenta, pausa e
+   avanço quadro a quadro.
 7. **Jogo → Exportar:**
-   - **Gerar APK:** nome, ícone, ID do aplicativo e versão; depois **Instalar agora**, **Salvar em Arquivos** ou
+   - **Gerar APK:** nome, ícone, ID do aplicativo e versão; depois **Instalar**, **Salvar em Arquivos** ou
      **Compartilhar** (WhatsApp, Drive...). Na primeira vez o Android pede para permitir "instalar apps desta fonte".
    - **Arquivo HTML:** o jogo inteiro em um único arquivo que abre em qualquer navegador.
    - **Projeto .forja:** backup do projeto para continuar editando em outro aparelho.
+
+**Versões:** a Forja guarda uma cópia do projeto ao abrir (no máximo a cada 30 minutos) e você pode guardar versões
+com nome em **Jogo > Versões** e voltar para qualquer uma.
 
 Para atualizar um jogo já instalado, gere de novo: a Forja aumenta a versão sozinha e assina sempre com a mesma
 chave, então o Android instala por cima mantendo o progresso salvo. A chave é criada na primeira exportação e fica

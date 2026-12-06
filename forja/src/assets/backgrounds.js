@@ -2,7 +2,7 @@
 // assets/backgrounds.js — Fundos (cenários) em pixel art gerados por código.
 // renderBackground(key) -> { w, h, anims:[{ name:'fundo', frames:[dataURL] }] }
 // =============================================================================
-import { Pix, seeded, mixColor } from './pix.js';
+import { Pix, seeded, mixColor, artStyle } from './pix.js';
 
 const W = 320, H = 180;
 
@@ -150,13 +150,14 @@ export const BACKGROUNDS = {
 
 const cache = new Map();
 export function renderBackground(key) {
-  if (cache.has(key)) return cache.get(key);
+  const ck = key + '|' + artStyle();
+  if (cache.has(ck)) return cache.get(ck);
   const def = BACKGROUNDS[key];
   if (!def) return null;
   const [w, h] = def.size || [W, H];
   const p = new Pix(w, h);
   def.draw(p);
-  const out = { w, h, name: def.name, anims: [{ name: 'fundo', fps: 1, loop: true, frames: [p.toDataURL()] }], tile: !!def.tile };
-  cache.set(key, out);
+  const out = { w, h, name: def.name, anims: [{ name: 'fundo', fps: 1, loop: true, frames: [p.toDataURL(1)] }], tile: !!def.tile };
+  cache.set(ck, out);
   return out;
 }

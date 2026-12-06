@@ -3,7 +3,7 @@
 // Cada sprite: { name, cat, w, h, anims:{ nome:{fps,n,loop} }, draw(p, anim, f), outline? }
 // renderSprite(key) -> { w, h, anims:[{ name, fps, loop, frames:[dataURL] }] }
 // =============================================================================
-import { Pix, OUT, mixColor, seeded } from './pix.js';
+import { Pix, OUT, mixColor, seeded, artStyle } from './pix.js';
 
 const C = {
   skin: '#ffcf9e', skinD: '#e8a06e', white: '#ffffff', black: OUT, gray: '#9aa3b2', grayD: '#5b6475', grayL: '#d3d9e2',
@@ -485,7 +485,8 @@ export const ART_CATEGORIES = [
 const cache = new Map();
 /** Renderiza um sprite da biblioteca em dataURLs. */
 export function renderSprite(key) {
-  if (cache.has(key)) return cache.get(key);
+  const ck = key + '|' + artStyle();
+  if (cache.has(ck)) return cache.get(ck);
   const def = SPRITES[key];
   if (!def) return null;
   const anims = [];
@@ -500,6 +501,6 @@ export function renderSprite(key) {
     anims.push({ name, fps: a.fps, loop: a.loop !== false, frames });
   }
   const out = { w: def.w, h: def.h, anims, name: def.name };
-  cache.set(key, out);
+  cache.set(ck, out);
   return out;
 }

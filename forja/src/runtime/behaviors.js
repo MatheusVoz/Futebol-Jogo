@@ -305,7 +305,7 @@ defBehavior('bullet', {
       if (hx || r.floor || r.ceil) {
         if (p.onSolid === 'destroy') { rt.particles.emit('faiscas', inst.x, inst.y, { count: 6 }); rt.destroy(inst); return; }
         if (p.onSolid === 'stop') { st.vx = 0; st.vy = 0; }
-        if (p.onSolid === 'bounce') { if (hx) st.vx = -st.vx; if (r.floor || r.ceil) st.vy = -st.vy * 0.85; }
+        if (p.onSolid === 'bounce') { if (hx) st.vx = -st.vx; if (r.floor || r.ceil) st.vy = -st.vy * (p.gravity ? 0.85 : 1); }
       }
     }
     if (p.rotate && (st.vx || st.vy)) inst.angle = (Math.atan2(st.vy, st.vx) * 180) / Math.PI;

@@ -186,9 +186,13 @@ export async function openPixelEditor(project, imageId, opts = {}) {
       { value: 'flipV', label: 'Virar quadro na vertical', icon: 'flipV' },
       { value: 'flipAll', label: 'Espelhar todos os quadros', icon: 'mirror' },
       { value: 'outline', label: 'Contorno automático (cor atual)', icon: 'magic' },
+      { value: 'removeBg', label: 'Remover fundo deste quadro', icon: 'wand', desc: 'Apaga a cor das bordas (bom para imagens importadas)' },
+      { value: 'removeBgAll', label: 'Remover fundo de todos os quadros', icon: 'wand' },
       { value: 'import', label: 'Importar imagem neste quadro', icon: 'upload' },
       { value: 'clear', label: 'Limpar quadro', icon: 'eraser', danger: true },
     ]);
+    if (v === 'removeBg') { pushUndo(); const n = removeBg(frame()); st.dirty = true; updateThumb(); toast(n ? n + ' pixels apagados' : 'Nenhum fundo sólido encontrado nas bordas'); }
+    if (v === 'removeBgAll') { let n = 0; for (const a of anims) for (const f of a.frames) n += removeBg(f); st.undo = []; buildFrames(); st.dirty = true; toast(n ? n + ' pixels apagados' : 'Nenhum fundo sólido encontrado nas bordas'); }
     if (v === 'size') resizeDialog();
     if (v === 'flipH' || v === 'flipV') { pushUndo(); flip(frame(), v === 'flipH'); st.dirty = true; updateThumb(); }
     if (v === 'flipAll') { for (const a of anims) for (const f of a.frames) flip(f, true); st.undo = []; buildFrames(); st.dirty = true; }
@@ -225,6 +229,49 @@ export async function openPixelEditor(project, imageId, opts = {}) {
     }
     fg.putImageData(new ImageData(out, f.width, f.height), 0, 0);
   }
+  /** Apaga o fundo: a cor mais comum nas bordas, a partir das bordas (com tolerância). */
+  function removeBg(f, tol = 42) {
+    const W = f.width, H = f.height;
+    const fg = f.getContext('2d');
+    const d = fg.getImageData(0, 0, W, H);
+    const D = d.data;
+    const count = new Map();
+    const border = [];
+    for (let x = 0; x < W; x++) border.push([x, 0], [x, H - 1]);
+    for (let y = 1; y < H - 1; y++) border.push([0, y], [W - 1, y]);
+    for (const [x, y] of border) {
+      const i = (y * W + x) * 4;
+      if (D[i + 3] < 20) continue;
+      const key = (D[i] >> 3) << 10 | (D[i + 1] >> 3) << 5 | (D[i + 2] >> 3);
+      count.set(key, (count.get(key) || 0) + 1);
+    }
+    if (!count.size) return 0;
+    let best = 0, bestN = 0;
+    for (const [k, n] of count) if (n > bestN) { best = k; bestN = n; }
+    if (bestN < border.length * 0.15) return 0;
+    const br = ((best >> 10) & 31) * 8 + 4, bg = ((best >> 5) & 31) * 8 + 4, bb = (best & 31) * 8 + 4;
+    const near = (i) => D[i + 3] >= 20 && Math.abs(D[i] - br) + Math.abs(D[i + 1] - bg) + Math.abs(D[i + 2] - bb) <= tol * 1.5;
+    const seen = new Uint8Array(W * H);
+    const stack = [];
+    for (const [x, y] of border) stack.push(y * W + x);
+    let n = 0;
+    while (stack.length) {
+      const p = stack.pop();
+      if (seen[p]) continue;
+      seen[p] = 1;
+      const i = p * 4;
+      if (!near(i)) continue;
+      D[i + 3] = 0; n++;
+      const x = p % W, y = (p / W) | 0;
+      if (x > 0) stack.push(p - 1);
+      if (x < W - 1) stack.push(p + 1);
+      if (y > 0) stack.push(p - W);
+      if (y < H - 1) stack.push(p + W);
+    }
+    fg.putImageData(d, 0, 0);
+    return n;
+  }
+
   function resizeDialog() {
     let w = st.W, hh = st.H;
     sheet({

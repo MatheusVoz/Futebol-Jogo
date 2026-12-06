@@ -16,6 +16,7 @@ const TOOLS = [
   { id: 'select', icon: 'select', label: 'Mover' },
   { id: 'paint', icon: 'brush', label: 'Pincel' },
   { id: 'erase', icon: 'eraser', label: 'Borracha' },
+  { id: 'area', icon: 'rect', label: 'Área' },
   { id: 'pan', icon: 'hand', label: 'Câmera' },
 ];
 
@@ -31,11 +32,31 @@ const S = {
   act: null,
   dirty: true,
   raf: 0,
+  multi: [], // seleção múltipla (ids)
+  clip: null, // área de transferência (vale entre cenas)
+  cursor: null,
 };
 
 const T = () => 16 * pixelScale(app.project);
 const gridSize = () => app.scene.gridSize || T();
 const selInst = () => (app.sel ? app.scene.instances.find((i) => i.id === app.sel) : null);
+/** Instâncias selecionadas (uma ou várias). */
+function selList() {
+  const sc = app.scene;
+  if (!app.sel) { S.multi = []; return []; }
+  if (S.multi.length > 1) {
+    const l = sc.instances.filter((i) => S.multi.includes(i.id));
+    if (l.length) return l;
+  }
+  const i = selInst();
+  return i ? [i] : [];
+}
+function setSel(ids) {
+  S.multi = ids.length > 1 ? ids.slice() : [];
+  app.sel = ids[0] || null;
+  renderSelbar();
+  S.dirty = true;
+}
 
 function mount(el) {
   S.el = el;
@@ -54,11 +75,17 @@ function mount(el) {
     iconBtn('zoomIn', () => zoomBy(1.25), 'Aproximar'),
     iconBtn('zoomOut', () => zoomBy(0.8), 'Afastar'),
     iconBtn('scene', fitView, 'Ver tela inicial'));
+  const pasteBtn = iconBtn('paste', pasteClip, 'Colar');
+  pasteBtn.classList.add('paste-btn');
+  right.appendChild(pasteBtn);
+  S.pasteBtn = pasteBtn;
   const selbar = h('div.selbar');
+  const info = h('div.scene-info');
+  S.info = info;
   const strip = h('div.strip');
   const layerChip = h('button.layer-chip', { type: 'button' });
   layerChip.addEventListener('click', layersSheet);
-  el.append(h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar), strip);
+  el.append(h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar, info), strip);
   S.toolbar = toolbar; S.selbar = selbar; S.strip = strip; S.layerChip = layerChip;
 
   S.canvas.addEventListener('pointerdown', onDown);
@@ -76,16 +103,26 @@ function onKey(e) {
   if (app.tab !== 'scene' || !app.project) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  const i = selInst();
-  if ((e.key === 'Delete' || e.key === 'Backspace') && i) { e.preventDefault(); deleteSel(); }
-  if (i && e.key.startsWith('Arrow')) {
+  if (document.querySelector('.sheet-back, .preview')) return;
+  const list = selList();
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if ((e.key === 'Delete' || e.key === 'Backspace') && list.length) { e.preventDefault(); deleteSel(); }
+  if (list.length && e.key.startsWith('Arrow')) {
     e.preventDefault();
     const st = e.shiftKey ? gridSize() : 1;
-    if (e.key === 'ArrowLeft') i.x -= st; if (e.key === 'ArrowRight') i.x += st;
-    if (e.key === 'ArrowUp') i.y -= st; if (e.key === 'ArrowDown') i.y += st;
+    for (const i of list) {
+      if (e.key === 'ArrowLeft') i.x -= st; if (e.key === 'ArrowRight') i.x += st;
+      if (e.key === 'ArrowUp') i.y -= st; if (e.key === 'ArrowDown') i.y += st;
+    }
     app.commit({ render: false }); S.dirty = true;
   }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && i) { e.preventDefault(); duplicateSel(); }
+  if (mod && k === 'd' && list.length) { e.preventDefault(); duplicateSel(); }
+  if (mod && k === 'c' && list.length) { e.preventDefault(); copySel(); }
+  if (mod && k === 'x' && list.length) { e.preventDefault(); copySel(); deleteSel(); }
+  if (mod && k === 'v' && S.clip) { e.preventDefault(); pasteClip(); }
+  if (mod && k === 'a') { e.preventDefault(); selectAll(); }
+  if (e.key === 'Escape' && list.length) { setSel([]); }
 }
 
 function setTool(t) {
@@ -96,7 +133,7 @@ function setTool(t) {
     if (first) app.objSel = first.id;
     renderStrip();
   }
-  if (t !== 'select') { app.sel = null; renderSelbar(); }
+  if (t !== 'select' && t !== 'area') setSel([]);
   S.dirty = true;
 }
 
@@ -150,13 +187,27 @@ const kindIc = (k) => ({ text: 'text', shape: 'shape', tiled: 'tiled', joystick:
 
 function renderSelbar() {
   const bar = clear(S.selbar);
-  const i = selInst();
-  bar.classList.toggle('show', !!i);
-  if (!i) return;
+  if (S.pasteBtn) S.pasteBtn.style.display = S.clip ? '' : 'none';
+  const list = selList();
+  bar.classList.toggle('show', list.length > 0);
+  if (!list.length) return;
+  if (list.length > 1) {
+    bar.append(
+      h('div.selname', list.length + ' objetos'),
+      iconBtn('copy', duplicateSel, 'Duplicar'),
+      iconBtn('paste', copySel, 'Copiar'),
+      iconBtn('front', () => zOrder(1), 'Para frente'),
+      iconBtn('back2', () => zOrder(-1), 'Para trás'),
+      iconBtn('close', () => setSel([]), 'Limpar seleção'),
+      iconBtn('trash', deleteSel, 'Excluir', 'danger'));
+    return;
+  }
+  const i = list[0];
   const o = app.project.objects[i.obj];
   bar.append(
     h('div.selname', o ? o.name : ''),
     iconBtn('copy', duplicateSel, 'Duplicar'),
+    iconBtn('paste', copySel, 'Copiar'),
     iconBtn('flipH', () => { i.flip = !i.flip; app.commit({ render: false }); S.dirty = true; }, 'Espelhar'),
     iconBtn('front', () => zOrder(1), 'Para frente'),
     iconBtn('back2', () => zOrder(-1), 'Para trás'),
@@ -246,7 +297,18 @@ function draw() {
   g.font = `${12 / k}px system-ui, sans-serif`;
   g.fillText('Tela inicial', 4 / k, -6 / k);
   // seleção
-  const i = selInst();
+  const list = selList();
+  if (list.length > 1) {
+    g.strokeStyle = '#4c8dff';
+    g.lineWidth = 1.5 / k;
+    for (const it of list) {
+      const hw = Math.abs(it.w) / 2, hh = Math.abs(it.h) / 2;
+      g.save(); g.translate(it.x, it.y); g.rotate((it.angle || 0) * Math.PI / 180);
+      g.strokeRect(-hw, -hh, hw * 2, hh * 2);
+      g.restore();
+    }
+  }
+  const i = list.length === 1 ? list[0] : null;
   if (i) {
     const hw = Math.abs(i.w) / 2, hh = Math.abs(i.h) / 2;
     g.save();
@@ -263,6 +325,18 @@ function draw() {
     g.beginPath(); g.arc(0, -hh - 26 / k, r, 0, Math.PI * 2); g.fill(); g.stroke();
     g.restore();
   }
+  // retângulo da ferramenta Área
+  if (S.act && S.act.type === 'box') {
+    const a = S.act;
+    g.fillStyle = 'rgba(76,141,255,0.12)';
+    g.strokeStyle = '#4c8dff';
+    g.lineWidth = 1 / k;
+    g.setLineDash([4 / k, 3 / k]);
+    const x = Math.min(a.x0, a.x1), y = Math.min(a.y0, a.y1);
+    g.fillRect(x, y, Math.abs(a.x1 - a.x0), Math.abs(a.y1 - a.y0));
+    g.strokeRect(x, y, Math.abs(a.x1 - a.x0), Math.abs(a.y1 - a.y0));
+    g.setLineDash([]);
+  }
   // pré-visualização do pincel
   if (S.tool === 'paint' && S.hover && app.objSel) {
     const o = p.objects[app.objSel];
@@ -274,6 +348,23 @@ function draw() {
     }
   }
   g.restore();
+  updateInfo();
+}
+
+function updateInfo() {
+  if (!S.info) return;
+  const sc = app.scene, p = app.project;
+  const parts = [`${sc.width}×${sc.height}`, `${sc.instances.length} obj`];
+  const list = selList();
+  if (list.length > 1) parts.push(`${list.length} selecionados`);
+  else if (list.length === 1) {
+    const i = list[0];
+    const o = p.objects[i.obj];
+    parts.push(`${o ? o.name : '?'} x${Math.round(i.x)} y${Math.round(i.y)} ${Math.abs(Math.round(i.w))}×${Math.abs(Math.round(i.h))}${i.angle ? ' ' + Math.round(i.angle) + '°' : ''}`);
+  }
+  if (S.cursor) parts.push(`${Math.round(S.cursor.x)}, ${Math.round(S.cursor.y)}`);
+  const t = parts.join('  ·  ');
+  if (S.info.textContent !== t) S.info.textContent = t;
 }
 
 // ---------------------------------------------------------------- câmera
@@ -361,15 +452,25 @@ function onDown(e) {
     }
     const hit = hitInst(w.x, w.y);
     if (hit) {
-      app.sel = hit.id;
-      renderSelbar();
-      S.act = { type: 'move', inst: hit, ox: w.x - hit.x, oy: w.y - hit.y, sx: pt.sx, sy: pt.sy, moved: false };
+      const cur = selList();
+      if (e.shiftKey) {
+        const ids = cur.map((x) => x.id);
+        const at = ids.indexOf(hit.id);
+        if (at >= 0) ids.splice(at, 1); else ids.push(hit.id);
+        setSel(ids);
+        return;
+      }
+      const inGroup = cur.length > 1 && cur.includes(hit);
+      if (!inGroup) setSel([hit.id]);
+      const group = (inGroup ? cur : [hit]).map((x) => ({ inst: x, x: x.x, y: x.y }));
+      S.act = { type: 'move', inst: hit, ox: w.x - hit.x, oy: w.y - hit.y, sx: pt.sx, sy: pt.sy, moved: false, group, hx: hit.x, hy: hit.y };
       S.dirty = true;
       return;
     }
     S.act = { type: 'pan', sx: pt.sx, sy: pt.sy, vx: S.view.x, vy: S.view.y, moved: false, deselect: true };
     return;
   }
+  if (tool === 'area') { S.act = { type: 'box', x0: w.x, y0: w.y, x1: w.x, y1: w.y, add: e.shiftKey }; S.dirty = true; return; }
   if (tool === 'paint') { S.act = { type: 'paint', changed: false, last: null }; paintAt(w.x, w.y); return; }
   if (tool === 'erase') { S.act = { type: 'erase', changed: false }; eraseAt(w.x, w.y); return; }
   S.act = { type: 'pan', sx: pt.sx, sy: pt.sy, vx: S.view.x, vy: S.view.y, moved: false };
@@ -380,6 +481,7 @@ function onMove(e) {
   if (S.ptrs.has(e.pointerId)) S.ptrs.set(e.pointerId, pt);
   const w = toWorld(pt.sx, pt.sy);
   if (S.tool === 'paint' && e.pointerType === 'mouse') { S.hover = w; S.dirty = true; }
+  if (e.pointerType === 'mouse' || S.ptrs.has(e.pointerId)) { S.cursor = w; updateInfo(); }
   const a = S.act;
   if (!a) return;
   if (a.type === 'pinch' && S.ptrs.size >= 2) {
@@ -405,7 +507,8 @@ function onMove(e) {
     const L = app.scene.layers.find((l) => l.id === a.inst.layer);
     let nx = w.x - a.ox, ny = w.y - a.oy;
     if (S.snap && o && !(L && L.hud)) { const s = snapPos({ w: a.inst.w, h: a.inst.h }, nx, ny); nx = s.x; ny = s.y; }
-    a.inst.x = Math.round(nx); a.inst.y = Math.round(ny);
+    const dx = Math.round(nx) - a.hx, dy = Math.round(ny) - a.hy;
+    for (const it of a.group) { it.inst.x = it.x + dx; it.inst.y = it.y + dy; }
     S.dirty = true;
   } else if (a.type === 'resize') {
     const i = a.inst;
@@ -428,7 +531,8 @@ function onMove(e) {
     if (S.snap) ang = Math.round(ang / 15) * 15;
     i.angle = Math.round(((ang % 360) + 360) % 360);
     S.dirty = true;
-  } else if (a.type === 'paint') paintAt(w.x, w.y);
+  } else if (a.type === 'box') { a.x1 = w.x; a.y1 = w.y; S.dirty = true; }
+  else if (a.type === 'paint') paintAt(w.x, w.y);
   else if (a.type === 'erase') eraseAt(w.x, w.y);
 }
 
@@ -439,7 +543,9 @@ function onUp(e) {
   if (a.type === 'pinch') { if (S.ptrs.size === 0) S.act = null; return; }
   if (S.ptrs.size) return;
   S.act = null;
-  if (a.type === 'pan' && a.deselect && !a.moved) { app.sel = null; renderSelbar(); S.dirty = true; }
+  if (e.pointerType !== 'mouse') S.cursor = null;
+  if (a.type === 'pan' && a.deselect && !a.moved) setSel([]);
+  if (a.type === 'box') { finishBox(a); return; }
   if ((a.type === 'move' && a.moved) || a.type === 'resize' || a.type === 'rotate' || ((a.type === 'paint' || a.type === 'erase') && a.changed)) {
     app.commit({ render: false });
     S.dirty = true;
@@ -504,31 +610,99 @@ export function placeNew(o) {
   S.dirty = true;
 }
 
-function duplicateSel() {
-  const i = selInst();
-  if (!i) return;
-  const n = clone(i);
-  n.id = uid('in');
+function finishBox(a) {
+  const sc = app.scene;
+  const x0 = Math.min(a.x0, a.x1), x1 = Math.max(a.x0, a.x1), y0 = Math.min(a.y0, a.y1), y1 = Math.max(a.y0, a.y1);
+  const ids = a.add ? selList().map((i) => i.id) : [];
+  if (x1 - x0 > 2 || y1 - y0 > 2) {
+    for (const it of sc.instances) {
+      const L = sc.layers.find((l) => l.id === it.layer);
+      if (!L || !L.visible || L.locked) continue;
+      if (it.x >= x0 && it.x <= x1 && it.y >= y0 && it.y <= y1 && !ids.includes(it.id)) ids.push(it.id);
+    }
+  }
+  setSel(ids);
+  if (ids.length) { setTool('select'); toast(ids.length + (ids.length === 1 ? ' objeto selecionado' : ' objetos selecionados')); }
+}
+
+function selectAll() {
+  const sc = app.scene;
+  const ids = sc.instances.filter((it) => { const L = sc.layers.find((l) => l.id === it.layer); return L && L.visible && !L.locked && it.layer === S.layer; }).map((i) => i.id);
+  if (S.tool !== 'select') setTool('select');
+  setSel(ids);
+}
+
+function copySel() {
+  const list = selList();
+  if (!list.length) return;
+  const sc = app.scene;
+  const items = list.map((i) => ({ inst: clone(i), hud: !!sc.layers.find((l) => l.id === i.layer)?.hud }));
+  const world = items.filter((x) => !x.hud);
+  const cx = world.length ? world.reduce((a, x) => a + x.inst.x, 0) / world.length : 0;
+  const cy = world.length ? world.reduce((a, x) => a + x.inst.y, 0) / world.length : 0;
+  S.clip = { items, cx, cy };
+  renderSelbar();
+  toast(list.length === 1 ? 'Copiado. Cole em qualquer cena.' : list.length + ' objetos copiados. Cole em qualquer cena.');
+}
+
+function pasteClip() {
+  if (!S.clip) return;
+  const sc = app.scene, p = app.project;
   const G = gridSize();
-  n.x += G; n.y += 0;
-  app.scene.instances.push(n);
-  app.sel = n.id;
+  const c = toWorld(S.canvas.clientWidth / 2, S.canvas.clientHeight / 2);
+  let dx = Math.round((c.x - S.clip.cx) / G) * G, dy = Math.round((c.y - S.clip.cy) / G) * G;
+  // colar no mesmo lugar deslocado, se a origem ainda está visível
+  if (Math.abs(dx) < G && Math.abs(dy) < G) { dx = G; dy = G; }
+  const hudL = sc.layers.find((l) => l.hud);
+  const ids = [];
+  for (const it of S.clip.items) {
+    if (!p.objects[it.inst.obj]) continue;
+    const n = clone(it.inst);
+    n.id = uid('in');
+    if (it.hud) { if (hudL) n.layer = hudL.id; }
+    else {
+      n.x += dx; n.y += dy;
+      if (!sc.layers.find((l) => l.id === n.layer && !l.hud)) n.layer = sc.layers.find((l) => l.id === 'principal')?.id || sc.layers.find((l) => !l.hud)?.id || sc.layers[0].id;
+    }
+    sc.instances.push(n);
+    ids.push(n.id);
+  }
+  if (!ids.length) return;
+  if (S.tool !== 'select') setTool('select');
+  setSel(ids);
+  app.commit({ render: false });
+  S.dirty = true;
+}
+
+function duplicateSel() {
+  const list = selList();
+  if (!list.length) return;
+  const G = gridSize();
+  const ids = [];
+  for (const i of list) {
+    const n = clone(i);
+    n.id = uid('in');
+    n.x += G;
+    app.scene.instances.push(n);
+    ids.push(n.id);
+  }
+  setSel(ids);
   app.commit();
 }
 function deleteSel() {
-  const i = selInst();
-  if (!i) return;
+  const list = selList();
+  if (!list.length) return;
   const sc = app.scene;
-  sc.instances.splice(sc.instances.indexOf(i), 1);
-  app.sel = null;
+  sc.instances = sc.instances.filter((i) => !list.includes(i));
+  setSel([]);
   app.commit();
 }
 function zOrder(d) {
-  const i = selInst();
-  if (!i) return;
+  const list = selList();
+  if (!list.length) return;
   const arr = app.scene.instances;
-  arr.splice(arr.indexOf(i), 1);
-  if (d > 0) arr.push(i); else arr.unshift(i);
+  for (const i of list) arr.splice(arr.indexOf(i), 1);
+  if (d > 0) arr.push(...list); else arr.unshift(...list);
   app.commit({ render: false });
   S.dirty = true;
   toast(d > 0 ? 'Na frente de todos da camada' : 'Atrás de todos da camada');
@@ -586,7 +760,7 @@ function layersSheet() {
     content(body, api) {
       const draw = () => {
         clear(body);
-        body.appendChild(h('p.help', 'A camada marcada recebe os objetos do pincel. "Interface" fica parada na tela (pontos, botões).'));
+        body.appendChild(h('p.help', 'Novos objetos vão para a camada marcada. Camadas de interface não acompanham a câmera.'));
         for (let idx = sc.layers.length - 1; idx >= 0; idx--) {
           const L = sc.layers[idx];
           const row = h('div.layer-row', { class: L.id === S.layer ? 'on' : '' },
@@ -730,7 +904,12 @@ export function sceneProps() {
       body.append(grid,
         field('Modo do fundo', segmented(sc.background.mode || 'cover', [{ value: 'cover', label: 'Cobrir' }, { value: 'parallax', label: 'Parallax' }, { value: 'tile', label: 'Repetir' }], (v) => { sc.background.mode = v; ch(); }), 'Parallax: o fundo anda mais devagar que a câmera, dando profundidade.'),
         field('Velocidade do parallax', numberInput(sc.background.parallax ?? 0.2, (v) => { sc.background.parallax = Math.max(0, Math.min(1, v)); ch(); }, { step: 0.1, min: 0, max: 1 })),
-        field('Rolagem automática (px/s)', numberInput(sc.background.scrollX || 0, (v) => { sc.background.scrollX = v; ch(); }, { step: 5 }), 'Para nuvens passando ou nave voando.'));
+        field('Rolagem automática (px/s)', numberInput(sc.background.scrollX || 0, (v) => { sc.background.scrollX = v; ch(); }, { step: 5 }), 'Para nuvens passando ou nave voando.'),
+        h('h3', 'Escuridão'),
+        h('div.row2',
+          field('Quanto (0 a 100)', numberInput(sc.darkness || 0, (v) => { sc.darkness = Math.max(0, Math.min(100, Math.round(v))); ch(); }, { min: 0, max: 100, step: 5 })),
+          field('Cor', colorSwatch(sc.darkColor || '#05060f', (v) => { sc.darkColor = v; ch(); }))),
+        h('p.help', 'Objetos com o comportamento Luz iluminam ao redor. A escuridão aparece ao testar o jogo.'));
     },
   });
 }
@@ -747,5 +926,5 @@ export async function shrinkImage(src, max = 1024) {
   return c.toDataURL('image/png');
 }
 
-registerPanel('scene', { mount, render, show, hide, back: () => { if (app.sel) { app.sel = null; renderSelbar(); S.dirty = true; return true; } return false; } });
+registerPanel('scene', { mount, render, show, hide, back: () => { if (app.sel) { setSel([]); return true; } return false; } });
 export { S as sceneState };

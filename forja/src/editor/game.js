@@ -11,6 +11,8 @@ import { isNative, buildApk, installApk, saveApk, shareApk, saveTextFile, shareT
 import { safeFile } from './home.js';
 import { shrinkImage } from './scene.js';
 import { pickObject } from './params.js';
+import { listVersions, saveVersion, loadVersion, deleteVersion } from './versions.js';
+import { relTime } from './home.js';
 
 function mount(el) { el.classList.add('scroll'); }
 
@@ -20,12 +22,12 @@ function render() {
   const ch = (r = false) => app.commit({ render: r });
 
   // ---- exportar (no topo: é o objetivo final)
-  const ex = h('section.card.export',
-    h('h3', icon('share', 18), 'Exportar o jogo'),
-    h('div.export-grid',
-      exportCard('apk', 'Gerar APK', 'Instale no celular ou mande para os amigos', () => exportApk()),
-      exportCard('code', 'Arquivo HTML', 'Abre em qualquer navegador (PC ou celular)', () => exportHtmlFlow()),
-      exportCard('download', 'Projeto .forja', 'Backup para continuar editando depois', () => exportProject())));
+  const ex = h('section.card',
+    h('h3', 'Exportar'),
+    h('div.exp-list',
+      exportCard('apk', 'APK Android', 'v' + (s.versionName || '1.0') + ' · ' + s.packageId, () => exportApk()),
+      exportCard('code', 'HTML', 'um arquivo, abre no navegador', () => exportHtmlFlow()),
+      exportCard('download', 'Projeto .forja', 'backup editável', () => exportProject())));
   el.appendChild(ex);
 
   // ---- informações
@@ -37,17 +39,17 @@ function render() {
     s.packageId = v; ch();
   });
   const info = h('section.card',
-    h('h3', icon('gamepad', 18), 'Informações'),
+    h('h3', 'Aplicativo'),
     h('div.icon-row', iconPrev, h('div.icon-actions',
       btn('Ícone de um objeto', async () => { const id = await pickObject(p, { title: 'Objeto do ícone', filter: (o) => o.kind === 'sprite' }); if (id) { s.icon = id; s.iconImage = null; ch(true); } }, { icon: 'cube', cls: 'ghost' }),
       btn('Importar ícone', async () => { const f = await pickFile('image/*'); if (!f) return; s.iconImage = await shrinkImage(await readAsDataURL(f), 512); ch(true); }, { icon: 'upload', cls: 'ghost' }),
-      h('div.field.inline', h('span.fl', 'Cor de fundo'), colorSwatch(s.iconBg || '#ff8a3d', (v) => { s.iconBg = v; s.iconImage = null; ch(true); })))),
-    field('Nome do jogo', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })),
-    field('Autor', textInput(p.author || '', (v) => { p.author = v.slice(0, 40); ch(); }, { placeholder: 'Seu nome ou estúdio' })),
-    field('ID do aplicativo (pacote)', pkgIn, 'Identifica o app no Android. Mudar o ID cria outro app; mantenha o mesmo para atualizar o jogo.'),
+      h('div.field.inline', h('span.fl', 'Fundo'), colorSwatch(s.iconBg || '#ff8a3d', (v) => { s.iconBg = v; s.iconImage = null; ch(true); })))),
+    field('Nome', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })),
+    field('Autor', textInput(p.author || '', (v) => { p.author = v.slice(0, 40); ch(); }, { placeholder: 'nome ou estúdio' })),
+    field('ID do pacote', pkgIn, 'Mudar o ID instala como outro app.'),
     h('div.row2',
       field('Versão', textInput(s.versionName || '1.0', (v) => { s.versionName = v.trim().slice(0, 20) || '1.0'; ch(); })),
-      field('Número da versão', numberInput(s.versionCode || 1, (v) => { s.versionCode = Math.max(1, Math.round(v)); ch(); }, { min: 1 }), 'Sobe sozinho a cada APK gerado.')));
+      field('Código (versionCode)', numberInput(s.versionCode || 1, (v) => { s.versionCode = Math.max(1, Math.round(v)); ch(); }, { min: 1 }), 'Sobe a cada APK.')));
   el.appendChild(info);
 
   // ---- tela
@@ -56,31 +58,32 @@ function render() {
   const cur = s.width + 'x' + s.height;
   if (!resOpts.some((o) => o.value === cur)) resOpts.push({ value: cur, label: `Personalizada (${s.width}×${s.height})` });
   const screen = h('section.card',
-    h('h3', icon('phone', 18), 'Tela'),
-    field('Orientação', segmented(s.orientation, [{ value: 'landscape', label: 'Deitado' }, { value: 'portrait', label: 'Em pé' }], async (v) => {
+    h('h3', 'Tela'),
+    field('Orientação', segmented(s.orientation, [{ value: 'landscape', label: 'Paisagem' }, { value: 'portrait', label: 'Retrato' }], async (v) => {
       if (v === s.orientation) return;
-      const ok = await confirmDlg('Trocar a orientação inverte largura e altura da tela. As cenas não são reorganizadas automaticamente. Continuar?', { ok: 'Trocar' });
+      const ok = await confirmDlg('Largura e altura da tela serão invertidas. Os objetos das cenas não mudam de lugar.', { ok: 'Trocar', title: 'Trocar orientação' });
       if (!ok) { render(); return; }
       s.orientation = v; [s.width, s.height] = [s.height, s.width];
       for (const sc of p.scenes) { sc.width = Math.max(sc.width, s.width); sc.height = Math.max(sc.height, s.height); }
       ch(true);
     })),
-    field('Resolução', select(cur, resOpts, (v) => { const [w, hh] = v.split('x').map(Number); s.width = w; s.height = hh; for (const sc of p.scenes) { sc.width = Math.max(sc.width, w); sc.height = Math.max(sc.height, hh); } ch(true); }), 'Quanto do mundo aparece na tela. Pixel = visual retrô grande.'),
-    field('Ajuste em telas diferentes', segmented(s.scaleMode === 'fit' ? 'fit' : 'expand', [{ value: 'expand', label: 'Mostrar mais' }, { value: 'fit', label: 'Faixas pretas' }], (v) => { s.scaleMode = v; ch(); }), '"Mostrar mais" usa a tela toda; "Faixas pretas" mostra exatamente a mesma área em todo celular.'),
-    h('div.tgl-row', h('span', 'Pixel art nítida (sem borrar)'), toggle(s.pixelArt !== false, (v) => { s.pixelArt = v; ch(); })),
-    field('Controles na tela (analógico e botões)', segmented(s.touch || 'auto', [{ value: 'auto', label: 'Automático' }, { value: 'always', label: 'Sempre' }, { value: 'never', label: 'Nunca' }], (v) => { s.touch = v; ch(); }), 'Automático: aparecem no celular e somem no computador (teclado e controle funcionam sempre).'));
+    field('Resolução', select(cur, resOpts, (v) => { const [w, hh] = v.split('x').map(Number); s.width = w; s.height = hh; for (const sc of p.scenes) { sc.width = Math.max(sc.width, w); sc.height = Math.max(sc.height, hh); } ch(true); })),
+    field('Outras proporções de tela', segmented(s.scaleMode === 'fit' ? 'fit' : 'expand', [{ value: 'expand', label: 'Expandir' }, { value: 'fit', label: 'Faixas pretas' }], (v) => { s.scaleMode = v; ch(); })),
+    h('div.tgl-row', h('span', 'Pixels nítidos'), toggle(s.pixelArt !== false, (v) => { s.pixelArt = v; ch(); })),
+    field('Controles de toque', segmented(s.touch || 'auto', [{ value: 'auto', label: 'Auto' }, { value: 'always', label: 'Sempre' }, { value: 'never', label: 'Nunca' }], (v) => { s.touch = v; ch(); }), 'Auto: só em telas de toque.'));
   el.appendChild(screen);
 
   // ---- variáveis
-  const vars = h('section.card', h('h3', icon('variable', 18), 'Variáveis do jogo'), h('p.help', 'Guardam números ou textos do jogo inteiro: pontos, vidas, fase... Marque "salvar" para lembrar entre uma partida e outra (ex.: recorde).'));
+  const vars = h('section.card', h('h3', 'Variáveis globais'));
+  if (p.globals.length) vars.appendChild(h('div.var-row.var-head', h('small', 'nome'), h('small', 'valor inicial'), h('small', 'salvar'), h('span')));
   p.globals.forEach((g, i) => {
     vars.appendChild(h('div.var-row',
       textInput(g.name, (v) => { const n = v.trim().replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_]/gu, ''); if (n && !p.globals.some((x) => x !== g && x.name.toLowerCase() === n.toLowerCase())) { renameVar(g.name, n); g.name = n; } ch(true); }),
       textInput(String(g.value), (v) => { const n = Number(v.replace(',', '.')); g.value = v.trim() !== '' && !isNaN(n) ? n : v; ch(); }, { placeholder: 'valor inicial' }),
-      h('label.var-persist', toggle(!!g.persist, (v) => { g.persist = v; ch(); }), h('span', 'salvar')),
+      h('label.var-persist', toggle(!!g.persist, (v) => { g.persist = v; ch(); })),
       iconBtn('trash', async () => { if (await confirmDlg(`Excluir a variável "${g.name}"?`, { danger: true, ok: 'Excluir' })) { p.globals.splice(i, 1); ch(true); } }, 'Excluir')));
   });
-  vars.appendChild(btn('Nova variável', async () => {
+  vars.appendChild(btn('Variável', async () => {
     const n = await promptDlg('Nome da variável', '', { placeholder: 'ex.: pontos, recorde, fase' });
     if (!n) return;
     const name = n.trim().replace(/\s+/g, '_').replace(/[^\p{L}\p{N}_]/gu, '');
@@ -90,11 +93,54 @@ function render() {
   }, { icon: 'plus', cls: 'ghost wide' }));
   el.appendChild(vars);
 
-  el.appendChild(h('p.muted.center', 'Dica: os botões do teclado também funcionam ao testar no computador: setas para andar, Espaço/Z para A, X para B.'));
+  // ---- versões
+  const vlist = h('div.hist-list');
+  const vcard = h('section.card', h('h3', 'Versões'), vlist,
+    btn('Guardar versão agora', async () => {
+      const n = await promptDlg('Nome da versão', 'Versão ' + new Date().toLocaleDateString('pt-BR'), { placeholder: 'ex.: antes da fase 3' });
+      if (n == null) return;
+      await app.saveNow();
+      try { await saveVersion(app.project, n.trim().slice(0, 40)); toast('Versão guardada'); } catch (e) { toast('Não foi possível guardar: ' + (e.message || e), 'err'); }
+      fillVersions(vlist);
+    }, { icon: 'plus', cls: 'ghost wide' }));
+  el.appendChild(vcard);
+  fillVersions(vlist);
+}
+
+async function fillVersions(box) {
+  const list = await listVersions(app.project.id);
+  clear(box);
+  if (!list.length) { box.appendChild(h('p.help', 'Nenhuma versão guardada. Uma cópia automática é feita ao abrir o projeto.')); return; }
+  for (const v of list) {
+    const row = h('div.hist-row',
+      h('div.hist-tx', h('b', v.label || 'Versão'), h('small', relTime(v.updatedAt) + ' · ' + v.scenes + ' cena(s) · ' + v.objects + ' objeto(s) · ' + Math.max(1, Math.round((v.size || 0) / 1024)) + ' KB')),
+      iconBtn('more', async () => {
+        const a = await choose(v.label || 'Versão', [
+          { value: 'restore', label: 'Restaurar esta versão', icon: 'undo', desc: 'O estado atual vira uma versão antes' },
+          { value: 'del', label: 'Excluir versão', icon: 'trash', danger: true },
+        ]);
+        if (a === 'restore') {
+          if (!(await confirmDlg(`Voltar o projeto para "${v.label}"? O estado atual será guardado como versão.`, { ok: 'Restaurar', title: 'Restaurar versão' }))) return;
+          const old = await loadVersion(v.id);
+          if (!old) { toast('Versão não encontrada', 'err'); return; }
+          await app.saveNow();
+          await saveVersion(app.project, 'Antes de restaurar');
+          old.id = app.project.id;
+          old.updatedAt = Date.now();
+          const tab = app.tab;
+          app.open(old);
+          await app.saveNow();
+          app.showTab(tab);
+          toast('Versão restaurada');
+        }
+        if (a === 'del') { await deleteVersion(v.id); fillVersions(box); }
+      }, 'Opções'));
+    box.appendChild(row);
+  }
 }
 
 function exportCard(ic, title, desc, fn) {
-  const b = h('button.export-it', { type: 'button' }, h('span.export-ic', icon(ic, 28)), h('b', title), h('small', desc));
+  const b = h('button.export-it', { type: 'button' }, h('span.export-ic', icon(ic, 22)), h('span.export-tx', h('b', title), h('small', desc)), h('span.chev', icon('chevronRight', 16)));
   b.addEventListener('click', fn);
   return b;
 }
@@ -129,9 +175,7 @@ async function exportApk() {
     sheet({
       title: 'Gerar APK',
       content(body) {
-        body.append(
-          h('p', 'O APK é gerado dentro do app Forja instalado no Android (sem internet e sem computador).'),
-          h('p.muted', 'Aqui no navegador você pode exportar o jogo em HTML ou salvar o projeto (.forja) e abrir no app Forja do celular para gerar o APK.'));
+        body.append(h('p', 'O APK é montado pelo app Forja no Android. No navegador, exporte em HTML ou leve o arquivo .forja para o celular.'));
       },
       actions: [
         { label: 'Fechar', onClick: (x) => x.close() },
@@ -147,11 +191,11 @@ async function exportApk() {
   app.commit({ render: false });
   let bar, msg, api2;
   const prog = sheet({
-    title: 'Gerando APK...',
+    title: 'Gerando APK',
     content(body, api) {
       api2 = api;
       bar = h('div.prog-fill');
-      msg = h('p.muted', 'Preparando...');
+      msg = h('p.prog-msg', 'preparando');
       body.append(h('div.prog', bar), msg);
     },
   });
@@ -159,12 +203,12 @@ async function exportApk() {
     const iconB64 = await makeIcon(p, 512);
     const info = { name: p.name, packageId: s.packageId, versionName: String(s.versionName || '1.0'), versionCode: s.versionCode, orientation: s.orientation, file: safeFile(p.name) };
     info.adaptiveIcon = await makeIcon(p, 432, true);
-    const res = await buildApk(info, gameDataJs(p), iconB64, (pct, m) => { bar.style.width = Math.round(pct) + '%'; if (m) msg.textContent = m; });
+    const res = await buildApk(info, gameDataJs(p), iconB64, (pct, m) => { bar.style.width = Math.round(pct) + '%'; if (m) msg.textContent = m.toLowerCase(); });
     prog.close();
     apkDone(res, info);
   } catch (e) {
     prog.close();
-    sheet({ title: 'Não foi possível gerar o APK', content(body) { body.append(h('p', String(e.message || e))); } });
+    sheet({ title: 'Falha ao gerar o APK', content(body) { body.append(h('p.prog-msg', String(e.message || e))); } });
   }
 }
 
@@ -172,14 +216,16 @@ function apkDone(res, info) {
   const mb = (res.size / 1024 / 1024).toFixed(1);
   const name = info.file + '-' + info.versionName + '.apk';
   sheet({
-    title: 'APK pronto!',
+    title: 'APK gerado',
     content(body) {
       body.append(
-        h('div.done-ic', icon('check', 40)),
-        h('p.center', h('b', info.name), ' · versão ' + info.versionName + ' · ' + mb + ' MB'),
-        h('p.help.center', 'Na primeira instalação o Android pede para permitir "instalar apps desta fonte" para a Forja.'),
+        h('div.kv',
+          h('span', 'Arquivo'), h('span', name),
+          h('span', 'Tamanho'), h('span', mb + ' MB'),
+          h('span', 'Pacote'), h('span', info.packageId),
+          h('span', 'Versão'), h('span', info.versionName + ' (' + info.versionCode + ')')),
         h('div.btn-col',
-          btn('Instalar agora', () => installApk(res.path).catch((e) => toast(e.message, 'err')), { icon: 'download', cls: 'primary wide' }),
+          btn('Instalar', () => installApk(res.path).catch((e) => toast(e.message, 'err')), { icon: 'download', cls: 'primary wide' }),
           btn('Salvar em Arquivos', () => saveApk(res.path, name).then(() => toast('APK salvo')).catch((e) => e && e.message && toast(e.message, 'err')), { icon: 'folder', cls: 'ghost wide' }),
           btn('Compartilhar', () => shareApk(res.path, name).catch((e) => toast(e.message, 'err')), { icon: 'share', cls: 'ghost wide' })));
     },
@@ -190,8 +236,8 @@ async function exportHtmlFlow() {
   const p = app.project;
   const html = exportHtml(p);
   const name = safeFile(p.name) + '.html';
-  const v = await choose('Exportar HTML (' + (html.length / 1024 / 1024).toFixed(1) + ' MB)', [
-    { value: 'save', label: 'Salvar arquivo', icon: 'download', desc: 'Abra no navegador para jogar' },
+  const v = await choose('HTML · ' + (html.length / 1024 / 1024).toFixed(1) + ' MB', [
+    { value: 'save', label: 'Salvar arquivo', icon: 'download' },
     { value: 'share', label: 'Compartilhar', icon: 'share' },
   ]);
   try {
@@ -204,8 +250,8 @@ async function exportProject() {
   const p = app.project;
   await app.saveNow();
   const v = await choose('Projeto .forja', [
-    { value: 'save', label: 'Salvar arquivo', icon: 'download', desc: 'Backup do projeto' },
-    { value: 'share', label: 'Compartilhar', icon: 'share', desc: 'Mande para outra pessoa editar' },
+    { value: 'save', label: 'Salvar arquivo', icon: 'download' },
+    { value: 'share', label: 'Compartilhar', icon: 'share' },
   ]);
   const txt = JSON.stringify(p);
   try {

@@ -7,6 +7,9 @@ import { storage } from './native.js';
 import { normalizeProject, sceneById } from '../core/project.js';
 import { sceneThumb } from './images.js';
 import { debounce } from '../core/util.js';
+import { autoVersion } from './versions.js';
+import { showGuide, maybeShowGuide } from './guide.js';
+import { setArtStyle } from '../assets/pix.js';
 
 const TABS = [
   { id: 'scene', label: 'Cena', icon: 'scene' },
@@ -44,13 +47,16 @@ export const app = {
   // ------------------------------------------------------------ abrir/fechar
   open(project) {
     this.project = normalizeProject(project);
+    setArtStyle(this.project.settings.artStyle);
     this.sceneId = this.project.settings.startScene || this.project.scenes[0].id;
     this.undoStack = []; this.redoStack = [];
     this.lastSnap = this.snap();
+    autoVersion(this.project);
     this.sel = null; this.objSel = null;
     this.tab = 'scene';
     this.buildShell();
     this.showTab('scene');
+    maybeShowGuide();
   },
   async close() {
     await this.saveNow();
@@ -140,6 +146,7 @@ export const app = {
       iconBtn('home', () => this.close(), 'Meus jogos'),
       title, saved,
       h('div.top-sp'),
+      iconBtn('info', showGuide, 'Como fazer seu jogo'),
       undo, redo, play);
     const tabs = h('nav.tabs');
     for (const t of TABS) {

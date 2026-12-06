@@ -6,6 +6,30 @@ import { hexToRgb, rgbToHex, mixColor } from '../core/util.js';
 
 export const OUT = '#1a1423';
 
+// Estilo da arte gerada: 'pixel' (blocos nítidos) ou 'smooth' (desenho liso:
+// o grid é ampliado com Scale2x, que arredonda as bordas, e o jogo desenha suavizado).
+let STYLE = 'pixel';
+export function setArtStyle(s) { STYLE = s === 'smooth' ? 'smooth' : 'pixel'; }
+export function artStyle() { return STYLE; }
+
+/** Scale2x (EPX) sobre uma grade de cores: dobra o tamanho arredondando diagonais. */
+function scale2x(d, w, h) {
+  const o = new Array(w * h * 4).fill(null);
+  const W2 = w * 2;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? d[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))] : d[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const P = d[y * w + x], A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+    let e0 = P, e1 = P, e2 = P, e3 = P;
+    if (C === A && C !== D && A !== B) e0 = A;
+    if (A === B && A !== C && B !== D) e1 = B;
+    if (D === C && D !== B && C !== A) e2 = C;
+    if (B === D && B !== A && D !== C) e3 = D;
+    const i = (y * 2) * W2 + x * 2;
+    o[i] = e0; o[i + 1] = e1; o[i + W2] = e2; o[i + W2 + 1] = e3;
+  }
+  return o;
+}
+
 export class Pix {
   constructor(w, h) {
     this.w = w; this.h = h;
@@ -113,7 +137,15 @@ export class Pix {
     ctx.putImageData(img, 0, 0);
     return c;
   }
-  toDataURL() { return this.toCanvas().toDataURL('image/png'); }
+  /** passes: quantas vezes aplicar Scale2x no estilo liso (2 = 4x). */
+  toDataURL(passes = 2) {
+    if (STYLE !== 'smooth' || passes <= 0) return this.toCanvas().toDataURL('image/png');
+    let d = this.d, w = this.w, h = this.h;
+    for (let k = 0; k < passes; k++) { d = scale2x(d, w, h); w *= 2; h *= 2; }
+    const big = new Pix(w, h);
+    big.d = d;
+    return big.toCanvas().toDataURL('image/png');
+  }
 }
 
 export function seeded(seed) {

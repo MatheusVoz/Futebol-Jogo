@@ -75,6 +75,12 @@ export const SYS_VALUES = {
   cameray: 'Y do centro da câmera',
   analogicox: 'analógico horizontal (-1 a 1)',
   analogicoy: 'analógico vertical (-1 a 1)',
+  fps: 'quadros por segundo',
+  objetos: 'quantidade de objetos na cena',
+  escuridao: 'escuridão da cena (0 a 100)',
+  arg1: 'primeiro argumento da função',
+  arg2: 'segundo argumento da função',
+  retorno: 'valor devolvido pela última função',
   pi: '3,14159…',
 };
 
