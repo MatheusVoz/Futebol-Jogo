@@ -73,8 +73,6 @@ function mount(el) {
     iconBtn('map', scenesMenu, 'Cenas'),
     iconBtn('layers', layersSheet, 'Camadas'),
     iconBtn('grid', gridMenu, 'Grade'),
-    iconBtn('zoomIn', () => zoomBy(1.25), 'Aproximar'),
-    iconBtn('zoomOut', () => zoomBy(0.8), 'Afastar'),
     iconBtn('scene', fitView, 'Ver tela inicial'));
   const pasteBtn = iconBtn('paste', pasteClip, 'Colar');
   pasteBtn.classList.add('paste-btn');
@@ -148,6 +146,8 @@ function render() {
   const L = sc.layers.find((l) => l.id === S.layer);
   S.layerChip.innerHTML = '';
   S.layerChip.append(icon('layers', 16), h('span', 'Camada: ' + (L ? L.name : '')));
+  // só aparece quando não é a camada de sempre
+  S.layerChip.style.display = L && L.id !== 'principal' ? '' : 'none';
   renderStrip();
   renderSelbar();
   S.dirty = true;

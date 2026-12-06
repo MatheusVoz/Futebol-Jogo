@@ -25,9 +25,9 @@ function render() {
   const ex = h('section.card',
     h('h3', 'Exportar'),
     h('div.exp-list',
-      exportCard('apk', 'APK Android', 'v' + (s.versionName || '1.0') + ' · ' + s.packageId, () => exportApk()),
-      exportCard('code', 'HTML', 'um arquivo, abre no navegador', () => exportHtmlFlow()),
-      exportCard('download', 'Projeto .forja', 'backup editável', () => exportProject())));
+      exportCard('apk', 'App para Android', 'instala no celular', () => exportApk()),
+      exportCard('code', 'Página da web', 'abre no navegador', () => exportHtmlFlow()),
+      exportCard('download', 'Cópia do projeto', 'para guardar ou continuar em outro aparelho', () => exportProject())));
   el.appendChild(ex);
 
   // ---- informações
@@ -44,13 +44,22 @@ function render() {
       btn('Ícone de um objeto', async () => { const id = await pickObject(p, { title: 'Objeto do ícone', filter: (o) => o.kind === 'sprite' }); if (id) { s.icon = id; s.iconImage = null; ch(true); } }, { icon: 'cube', cls: 'ghost' }),
       btn('Importar ícone', async () => { const f = await pickFile('image/*'); if (!f) return; s.iconImage = await shrinkImage(await readAsDataURL(f), 512); ch(true); }, { icon: 'upload', cls: 'ghost' }),
       h('div.field.inline', h('span.fl', 'Fundo'), colorSwatch(s.iconBg || '#ff8a3d', (v) => { s.iconBg = v; s.iconImage = null; ch(true); })))),
-    field('Nome', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })),
+    field('Nome', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })));
+  el.appendChild(info);
+
+  // ---- o resto fica guardado em "Avançado"
+  const advBtn = h('button.adv-toggle', { type: 'button' }, h('span', 'Avançado'), icon(advOpen ? 'chevronUp' : 'chevronDown', 16));
+  advBtn.addEventListener('click', () => { advOpen = !advOpen; render(); });
+  el.appendChild(advBtn);
+  if (!advOpen) return;
+  const pkg = h('section.card',
+    h('h3', 'Pacote'),
     field('Autor', textInput(p.author || '', (v) => { p.author = v.slice(0, 40); ch(); }, { placeholder: 'nome ou estúdio' })),
     field('ID do pacote', pkgIn, 'Mudar o ID instala como outro app.'),
     h('div.row2',
       field('Versão', textInput(s.versionName || '1.0', (v) => { s.versionName = v.trim().slice(0, 20) || '1.0'; ch(); })),
       field('Código (versionCode)', numberInput(s.versionCode || 1, (v) => { s.versionCode = Math.max(1, Math.round(v)); ch(); }, { min: 1 }), 'Sobe a cada APK.')));
-  el.appendChild(info);
+  el.appendChild(pkg);
 
   // ---- tela
   const port = s.orientation === 'portrait';
@@ -260,5 +269,6 @@ async function exportProject() {
   } catch (e) { if (e && e.message) toast(e.message, 'err'); }
 }
 
+let advOpen = false;
 const GP = { mount, render };
 registerPanel('game', GP);

@@ -39,9 +39,8 @@ function render() {
     const uses = p.scenes.reduce((n, s) => n + s.instances.filter((i) => i.obj === o.id).length, 0);
     const card = h('button.obj-card', { type: 'button' },
       h('div.obj-th', t ? h('img', { src: t, alt: '' }) : kindPreview(o)),
-      h('b', o.name),
-      h('small', o.behaviors.length ? o.behaviors.map((b) => BEHAVIORS[b.type]?.label).filter(Boolean).slice(0, 2).join(', ') : kindName(o.kind)),
-      h('small.uses', uses + (uses === 1 ? ' na cena' : ' nas cenas')));
+      h('b', o.name));
+    void uses;
     card.addEventListener('click', () => openObject(o.id));
     grid.appendChild(card);
   }

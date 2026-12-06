@@ -52,14 +52,16 @@ function render() {
   const searchBtn = iconBtn('search', () => { searchOpen = !searchOpen; if (!searchOpen) query = ''; render(); if (searchOpen) setTimeout(() => EV.el.querySelector('.ev-search input')?.focus(), 30); }, 'Buscar');
   if (searchOpen) searchBtn.classList.add('on');
   el.appendChild(h('div.panel-head.ev-head', scopeBtn, h('div.top-sp'),
-    searchBtn,
+    searchOpen ? searchBtn : null,
     iconBtn('more', async () => {
       const v = await choose('Adicionar', [
+        { value: 'search', label: 'Buscar nos eventos', icon: 'search' },
         { value: 'recipe', label: 'Receitas prontas', icon: 'magic', desc: 'Eventos comuns já montados' },
         { value: 'comment', label: 'Comentário (anotação)', icon: 'comment' },
         { value: 'group', label: 'Grupo de eventos', icon: 'group' },
       ]);
-      if (v === 'recipe') recipesFlow(evList());
+      if (v === 'search') searchBtn.click();
+      else if (v === 'recipe') recipesFlow(evList());
       else if (v) addTop(v);
     }, 'Mais'),
     clipboard && clipboard.kind === 'event' ? iconBtn('copy', () => pasteEvent(evList(), evList().length), 'Colar evento') : null,

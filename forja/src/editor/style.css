@@ -580,25 +580,13 @@ body.previewing #app { visibility: hidden; }
 .beh-search { width: 100%; margin-bottom: 6px; }
 .blk-pick.off { opacity: .45; }
 
-/* abas coloridas: cada parte do app tem sua cor */
-.tab[data-tab=scene] { --tc: #4c8dff; }
-.tab[data-tab=objects] { --tc: #ff9f1c; }
-.tab[data-tab=events] { --tc: #3fd18a; }
-.tab[data-tab=sounds] { --tc: #ff5d8f; }
-.tab[data-tab=game] { --tc: #b28cff; }
+/* abas: uma cor só, discreta */
 .tab .icw { border-radius: 999px; transition: background .15s, color .15s; }
-.tab.on { color: var(--tc); font-weight: 600; }
-.tab.on .icw { background: color-mix(in srgb, var(--tc) 22%, transparent); color: var(--tc); }
-.tab.on::before { background: var(--tc); left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; }
+.tab.on { color: var(--text); font-weight: 600; }
+.tab.on .icw { background: #ffffff14; color: #e8823a; }
+.tab.on::before { display: none; }
 .tab:active .icw { transform: scale(.92); }
-/* títulos dos cartões com a cor da aba */
-.panel[data-panel=scene] { --tc: #4c8dff; }
-.panel[data-panel=objects] { --tc: #ff9f1c; }
-.panel[data-panel=events] { --tc: #3fd18a; }
-.panel[data-panel=sounds] { --tc: #ff5d8f; }
-.panel[data-panel=game] { --tc: #b28cff; }
-.panel .card > h3:first-child { color: var(--tc); }
-.panel .card > h3:first-child::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--tc); }
+.panel .card > h3:first-child { color: var(--muted); }
 
 /* ================================================================ tela inicial (simples) */
 .home { height: 100%; overflow-y: auto; padding-bottom: calc(24px + var(--safe-b)); background: var(--bg); }
@@ -638,3 +626,10 @@ body.previewing #app { visibility: hidden; }
 .rw-prob { color: #ffb44d; font-size: 12.5px; margin-top: 6px; }
 .home .tpl-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; overflow: visible; }
 .home .tpl { width: auto; }
+
+/* ---- minimalista ---- */
+.scene-info { display: none; }
+.obj-card { padding: 10px 6px 8px; gap: 6px; }
+.adv-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 24px); margin: 4px 12px 16px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line2); background: transparent; color: var(--muted); font: inherit; font-size: 14px; }
+.ev-label { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+.ev-add { color: var(--dim) !important; font-weight: 500; font-size: 12px; opacity: .8; }
