@@ -14,9 +14,10 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 |---|---|
 | Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, corrida infinita, quebra-blocos, vazio) | 7 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
-| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz) | 23 |
+| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás) | 24 |
 | Blocos de condição | 61 |
-| Blocos de ação | 79 |
+| Blocos de ação | 81 |
+| Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 18 |
 | Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
 | Músicas prontas (em loop) | 7 |
@@ -27,6 +28,11 @@ pontuação. É só arrastar para a cena. No PC, o teclado e o controle também 
 
 **Dois estilos de arte:** ao criar o jogo, escolha **Pixel art** (blocos nítidos, estilo retrô) ou **Desenho liso**
 (as mesmas artes com bordas suaves, sem quadradinhos).
+
+**"O que é isto?":** no topo dos comportamentos de cada objeto há uma caixinha. Escreva o que o objeto é
+(por exemplo "bola") e ele já sai funcionando: a bola quica, rola e qualquer personagem chuta; "adversário" corre
+atrás da bola sozinho; "moeda" some e soma pontos; "chão" vira sólido; "gol" conta gols e devolve a bola ao meio;
+"chegada" leva para a próxima fase. Não precisa escrever fórmula nenhuma.
 
 **Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
 Na aba Eventos, as **Receitas** montam regras completas em poucos toques, como "Pegar um item dá pontos" ou

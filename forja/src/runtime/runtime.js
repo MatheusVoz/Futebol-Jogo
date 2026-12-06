@@ -19,7 +19,7 @@ import { Input } from './input.js';
 import { audio } from './audio.js';
 import { Particles } from './particles.js';
 import { drawKind, drawBackground } from './render.js';
-import { drawPixelText } from './pixelfont.js';
+import { drawPixelText, setSmoothText } from './pixelfont.js';
 import { Ease, loadImage, clamp } from '../core/util.js';
 import { SONGS } from '../assets/sounds.js';
 
@@ -110,6 +110,7 @@ export class Runtime {
     this.project = project;
     this.opts = opts;
     this.set = project.settings;
+    setSmoothText(project.settings.artStyle === 'smooth');
     this.images = {};
     this.instances = [];
     this.byType = new Map();

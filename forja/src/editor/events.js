@@ -49,7 +49,7 @@ function render() {
       if (v) addTop(v);
     }, 'Mais'),
     clipboard && clipboard.kind === 'event' ? iconBtn('copy', () => pasteEvent(evList(), evList().length), 'Colar evento') : null,
-    btn('Receitas', () => recipesFlow(evList()), { icon: 'magic', cls: 'ghost' }),
+    btn('Receitas', () => recipesFlow(evList()), { icon: 'magic', cls: 'ghost ev-rec' }),
     btn('Evento', () => addEventFlow(evList()), { icon: 'plus', cls: 'primary' })));
 
   const list = evList();

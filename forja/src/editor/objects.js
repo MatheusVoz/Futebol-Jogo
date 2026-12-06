@@ -14,6 +14,7 @@ import { paramsForm, kindIcon } from './params.js';
 import { openPixelEditor } from './pixel.js';
 import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
+import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 
 let current = null; // id do objeto aberto
 
@@ -145,6 +146,7 @@ function renderDetail(el, o) {
   // ---- comportamentos
   if (o.kind !== 'joystick' && o.kind !== 'button') {
     const bs = h('section.card', h('h3', 'Comportamentos'));
+    bs.appendChild(identityBox(o, p));
     o.behaviors.forEach((b, idx) => {
       const def = BEHAVIORS[b.type];
       if (!def) return;
@@ -386,6 +388,32 @@ function splitDialog(im) {
 }
 
 // ---------------------------------------------------------------- comportamentos
+// ---------------------------------------------------------------- O que é isto?
+function identityBox(o, p) {
+  const cur = IDENTITIES.find((i) => i.id === o.identity);
+  const result = h('div.idt-result', cur ? h('span', h('b', 'É ' + (o.identityText || cur.label).toLowerCase() + ': '), cur.says) : h('span', 'Escreva o que o objeto é (bola, jogador, moeda, chão...) e ele já sai funcionando.'));
+  const input = h('input.idt-input', { type: 'text', value: o.identityText || '', placeholder: 'Ex.: ' + ((matchIdentity(o.name) || {}).label || 'bola').toLowerCase(), enterkeyhint: 'done', maxlength: 40 });
+  const run = (text) => {
+    const idt = matchIdentity(text);
+    if (!idt) {
+      clear(result);
+      result.append(h('span.idt-miss', 'Não conheço "' + text.trim() + '". Tente uma das sugestões abaixo.'));
+      return;
+    }
+    const msg = applyIdentity(p, o, idt, text, app.scene);
+    toast('Agora ' + o.name + ' é ' + idt.label.toLowerCase() + ': ' + msg);
+    app.commit({ render: true });
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim()) run(input.value); } });
+  const go = btn('Pronto', () => { if (input.value.trim()) run(input.value); }, { cls: 'primary' });
+  const chips = h('div.idt-chips', IDENTITIES.filter((i) => i.chip).map((i) =>
+    h('button.idt-chip', { type: 'button', class: i.id === o.identity ? 'on' : '', onclick: () => { input.value = i.label; run(i.label); } }, i.label)));
+  return h('div.idt',
+    h('label.idt-label', 'O que é isto?'),
+    h('div.idt-row', input, go),
+    chips, result);
+}
+
 async function addBehavior(o) {
   const groups = {};
   for (const def of Object.values(BEHAVIORS)) {

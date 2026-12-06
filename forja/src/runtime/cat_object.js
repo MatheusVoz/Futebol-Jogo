@@ -240,6 +240,19 @@ defAct('obj.moveToObj', {
   params: [{ id: 'other', label: 'objeto', type: 'object' }],
   run: (rt, inst, P, ctx) => { const o = rt.picked(ctx, P.raw('other'))[0]; if (o) { inst.x = o.x; inst.y = o.y; } },
 });
+defAct('obj.followTouch', {
+  cat: 'move', scope: 'object', label: 'Seguir o dedo', text: '{obj} segue o dedo ({axis})', icon: 'touch', kinds: ALL,
+  help: 'Use com "Enquanto toca a tela". O objeto não sai da cena.',
+  params: [{ id: 'axis', label: 'direção', type: 'choice', default: 'x', options: [{ value: 'x', label: 'só para os lados' }, { value: 'y', label: 'só para cima e baixo' }, { value: 'xy', label: 'para todo lado' }] }],
+  run: (rt, inst, P) => {
+    const p = rt.screenToWorld(rt.input.lastX, rt.input.lastY);
+    const ax = P.raw('axis');
+    const hw = Math.abs(inst.w) / 2, hh = Math.abs(inst.h) / 2;
+    const W = rt.scene.width, H = rt.scene.height;
+    if (ax !== 'y') inst.x = Math.max(hw, Math.min(W - hw, p.x));
+    if (ax !== 'x') inst.y = Math.max(hh, Math.min(H - hh, p.y));
+  },
+});
 defAct('obj.moveToward', {
   cat: 'move', scope: 'object', label: 'Andar em direção a', text: 'Mover {obj} {d} px em direção a {other}', icon: 'near', kinds: VISUAL,
   params: [{ id: 'd', label: 'pixels por quadro', type: 'number', default: 2 }, { id: 'other', label: 'objeto', type: 'object' }],

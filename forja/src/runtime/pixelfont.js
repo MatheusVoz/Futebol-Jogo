@@ -194,7 +194,21 @@ function getAtlas(color) {
 
 export const PIXEL_LINE = 10;
 
+// Modo "desenho liso": o mesmo texto é desenhado com uma fonte normal, no mesmo
+// tamanho e posição da fonte de pixel (assim nada sai do lugar).
+let SMOOTH = false;
+export function setSmoothText(on) { SMOOTH = !!on; }
+export function smoothText() { return SMOOTH; }
+const SM_FONT = '600 8.6px system-ui, -apple-system, Roboto, "Segoe UI", sans-serif';
+let mctx = null;
+function smoothWidth(line) {
+  if (!mctx) { const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(4, 4) : document.createElement('canvas'); mctx = c.getContext('2d'); }
+  mctx.font = SM_FONT;
+  return Math.ceil(mctx.measureText(line).width);
+}
+
 export function measureLine(line) {
+  if (SMOOTH) return smoothWidth(line);
   let w = 0;
   for (const ch of line) w += glyphOf(ch).w + 1;
   return w > 0 ? w - 1 : 0;
@@ -224,6 +238,23 @@ export function drawPixelText(ctx, text, x, y, opts = {}) {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(scale, scale);
+  if (SMOOTH) {
+    ctx.font = SM_FONT;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = opts.align === 'center' ? 'center' : opts.align === 'right' ? 'right' : 'left';
+    ctx.lineJoin = 'round';
+    lines.forEach((line, i) => {
+      const ly = i * PIXEL_LINE - 0.6;
+      if (opts.outline) { ctx.lineWidth = 2.2; ctx.strokeStyle = opts.outline; ctx.strokeText(line, 0, ly); }
+      else if (opts.shadow) { ctx.fillStyle = opts.shadow; ctx.fillText(line, 0.7, ly + 0.7); }
+      ctx.fillStyle = opts.color || '#ffffff';
+      ctx.fillText(line, 0, ly);
+    });
+    ctx.restore();
+    return;
+  }
+  // sem suavização: senão o atlas "vaza" e aparecem riscos embaixo das letras
+  ctx.imageSmoothingEnabled = false;
   const passes = [];
   if (opts.outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) passes.push([dx, dy, opts.outline]);
   else if (opts.shadow) passes.push([1, 1, opts.shadow]);

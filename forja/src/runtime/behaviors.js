@@ -5,6 +5,8 @@
 import { defBehavior } from './catalog.js';
 
 const VISUAL = ['sprite', 'shape', 'tiled', 'text'];
+/** Comportamentos que fazem de um objeto um "personagem" (anda sozinho ou pelo jogador). */
+const CHARACTER = new Set(['platform', 'eight', 'chaser', 'patrol', 'follow']);
 const AUTO_ANIMS = {
   idle: ['parado', 'idle', 'parada'],
   walk: ['andar', 'andando', 'walk', 'correr', 'run'],
@@ -315,6 +317,42 @@ defBehavior('bullet', {
       run: (rt, inst, st, P) => { const len = Math.hypot(st.vx, st.vy) || 1; const v = P.n('v'); st.params.speed = v; st.vx = (st.vx / len) * v; st.vy = (st.vy / len) * v; } },
     setAngle: { label: 'Mudar direção', text: 'Direção do projétil {obj} = {a}°', icon: 'rotate', params: [{ id: 'a', label: 'graus', type: 'number', default: 0 }],
       run: (rt, inst, st, P) => { st.angle = P.n('a'); st.inited = false; } },
+    bounceOff: {
+      label: 'Rebater em', text: '{obj} rebate em {other} ({mode})', icon: 'bullet',
+      help: 'Use junto com "Ao colidir". "Como raquete": a bola sai para o lado em que bateu.',
+      params: [
+        { id: 'other', label: 'em quem', type: 'object', default: '' },
+        { id: 'mode', label: 'como', type: 'choice', default: 'normal', options: [{ value: 'normal', label: 'quicar normal' }, { value: 'paddle', label: 'como raquete' }] },
+      ],
+      run: (rt, inst, st, P, ctx) => {
+        const id = P.raw('other');
+        if (!id) return;
+        const a = inst.box(), ax = a.l + a.w / 2, ay = a.t + a.h / 2;
+        let best = null, bd = Infinity;
+        for (const o of rt.picked(ctx, id)) {
+          if (o === inst) continue;
+          const b = o.box();
+          const d = Math.hypot(b.l + b.w / 2 - ax, b.t + b.h / 2 - ay);
+          if (d < bd) { bd = d; best = o; }
+        }
+        if (!best) return;
+        if (!st.inited) { const r = (st.angle * Math.PI) / 180; st.vx = Math.cos(r) * st.params.speed; st.vy = Math.sin(r) * st.params.speed; st.inited = true; }
+        const b = best.box(), bx = b.l + b.w / 2, by = b.t + b.h / 2;
+        const spd = Math.hypot(st.vx, st.vy) || st.params.speed;
+        if (P.raw('mode') === 'paddle') {
+          const above = ay <= by;
+          const k = Math.max(-1, Math.min(1, (ax - bx) / (b.w / 2 || 1)));
+          const ang = ((above ? -90 : 90) + k * 60 * (above ? 1 : -1)) * Math.PI / 180;
+          st.vx = Math.cos(ang) * spd; st.vy = Math.sin(ang) * spd;
+          inst.y += above ? (b.t - (a.t + a.h)) - 1 : (b.t + b.h - a.t) + 1;
+        } else {
+          const ox = Math.min(a.l + a.w, b.l + b.w) - Math.max(a.l, b.l);
+          const oy = Math.min(a.t + a.h, b.t + b.h) - Math.max(a.t, b.t);
+          if (ox < oy) { st.vx = (ax < bx ? -1 : 1) * Math.abs(st.vx); inst.x += (ax < bx ? -ox : ox); }
+          else { st.vy = (ay < by ? -1 : 1) * Math.abs(st.vy); inst.y += (ay < by ? -oy : oy); }
+        }
+        st.angle = Math.atan2(st.vy, st.vx) * 180 / Math.PI;
+      } },
   },
   exprs: { velocidadex: (i, st) => st.vx, velocidadey: (i, st) => st.vy },
 });
@@ -732,14 +770,19 @@ defBehavior('physics', {
     { id: 'roll', label: 'Rolar (girar ao andar)', type: 'bool', default: true },
     { id: 'pushBy', label: 'Empurrado por', type: 'object', default: '' },
     { id: 'pushBy2', label: 'Também empurrado por', type: 'object', default: '' },
+    { id: 'pushAll', label: 'Chutável por qualquer personagem', type: 'bool', default: false },
   ],
   init(rt, inst, st) { st.vx = 0; st.vy = 0; },
   tick(rt, inst, st, dt) {
     const p = st.params;
     st.vy += p.gravity * dt;
-    for (const pid of [p.pushBy, p.pushBy2]) {
-      if (!pid) continue;
-      for (const o of rt.instancesOf(pid)) {
+    const pushers = [];
+    for (const pid of [p.pushBy, p.pushBy2]) if (pid) pushers.push(...rt.instancesOf(pid));
+    if (p.pushAll === true || p.pushAll === 'true') {
+      for (const o of rt.instances) if (!o.dead && o !== inst && o.behs.some((b) => b.enabled && CHARACTER.has(b.type)) && !pushers.includes(o)) pushers.push(o);
+    }
+    {
+      for (const o of pushers) {
         if (o === inst || !rt.overlap(inst, o)) continue;
         const dx = inst.x - o.x, dy = inst.y - o.y, len = Math.hypot(dx, dy) || 1;
         const ov = (o.x - o.prevX) / dt;
@@ -769,6 +812,50 @@ defBehavior('physics', {
       run: (rt, inst, st, P) => { st.vx = P.n('vx'); st.vy = P.n('vy'); } },
   },
   exprs: { velocidadex: (i, st) => st.vx, velocidadey: (i, st) => st.vy },
+});
+
+// ============================================================ CORRER ATRÁS (inteligência simples)
+defBehavior('chaser', {
+  label: 'Correr atrás', group: 'Inimigos', icon: 'follow', kinds: VISUAL,
+  desc: 'Vai atrás de um objeto sozinho (ex.: o robô corre atrás da bola). Com Plataforma, também pula.',
+  params: [
+    { id: 'target', label: 'Correr atrás de', type: 'object', default: '' },
+    { id: 'speed', label: 'Velocidade (sem Plataforma)', type: 'number', default: 120 },
+    { id: 'jump', label: 'Pular quando o alvo está perto e no alto', type: 'bool', default: true },
+    { id: 'gap', label: 'Distância para parar', type: 'number', default: 6 },
+  ],
+  init(rt, inst, st) { st.cool = 0; },
+  tick(rt, inst, st, dt) {
+    const p = st.params;
+    if (!p.target) return;
+    let best = null, bd = Infinity;
+    for (const o of rt.instancesOf(p.target)) {
+      if (o.dead || o === inst) continue;
+      const d = Math.abs(o.x - inst.x) + Math.abs(o.y - inst.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    if (!best) return;
+    const dx = best.x - inst.x, dy = best.y - inst.y;
+    const gap = Math.max(1, Number(p.gap) || 6);
+    const plat = rt.behState(inst, 'platform');
+    st.cool -= dt;
+    if (plat) {
+      if (dx < -gap) plat.simL = true;
+      else if (dx > gap) plat.simR = true;
+      if ((p.jump === true || p.jump === 'true') && plat.onFloor && st.cool <= 0 && dy < -Math.abs(inst.h) * 0.6 && Math.abs(dx) < Math.abs(inst.w) * 3) {
+        plat.simJ = true; st.cool = 0.8;
+      }
+      return;
+    }
+    const eight = rt.behState(inst, 'eight');
+    const len = Math.hypot(dx, dy);
+    if (len <= gap) return;
+    if (eight) { eight.sim = { x: dx / len, y: dy / len }; return; }
+    const v = Math.max(0, Number(p.speed) || 0) * dt;
+    inst.x += (dx / len) * Math.min(v, len);
+    inst.y += (dy / len) * Math.min(v, len);
+    if (Math.abs(dx) > 1) inst.flip = dx < 0;
+  },
 });
 
 // ============================================================ TEMPORIZADOR DE VIDA

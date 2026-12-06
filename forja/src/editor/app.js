@@ -10,6 +10,7 @@ import { debounce } from '../core/util.js';
 import { autoVersion } from './versions.js';
 import { showGuide, maybeShowGuide } from './guide.js';
 import { setArtStyle } from '../assets/pix.js';
+import { setSmoothText } from '../runtime/pixelfont.js';
 
 const TABS = [
   { id: 'scene', label: 'Cena', icon: 'scene' },
@@ -48,6 +49,7 @@ export const app = {
   open(project) {
     this.project = normalizeProject(project);
     setArtStyle(this.project.settings.artStyle);
+    setSmoothText(this.project.settings.artStyle === 'smooth');
     this.sceneId = this.project.settings.startScene || this.project.scenes[0].id;
     this.undoStack = []; this.redoStack = [];
     this.lastSnap = this.snap();
@@ -146,7 +148,7 @@ export const app = {
       iconBtn('home', () => this.close(), 'Meus jogos'),
       title, saved,
       h('div.top-sp'),
-      iconBtn('info', showGuide, 'Como fazer seu jogo'),
+      iconBtn('info', showGuide, 'Como fazer seu jogo', 'top-guide'),
       undo, redo, play);
     const tabs = h('nav.tabs');
     for (const t of TABS) {

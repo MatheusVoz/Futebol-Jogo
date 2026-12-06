@@ -325,8 +325,9 @@ function buildAdventure(p) {
     E([c('b:health:onHurt', heroi.id)], [a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 4, s: 0.2 })]),
     E([c('obj.count', gema.id, { op: '=', n: 0 }), c('sys.once')], [
       a('snd.play', null, { sound: snd(p, 'vitoria') }), a('sys.particles', null, { preset: 'confete', x: `${heroi.name}.x`, y: `${heroi.name}.y - 20` }),
-      a('sys.message', null, { text: 'Incrível! Você pegou todas as gemas! Pontos: {pontos}' }), a('sys.wait', null, { s: 0.3 }), a('sys.restart'),
+      a('sys.dialog', null, { text: 'Incrível! Você pegou todas as gemas! Pontos: {pontos}', name: '', portrait: heroi.id, pos: 'bottom', speed: 40, tag: 'fim' }),
     ]),
+    E([c('sys.dialogClosed', null, { tag: 'fim' })], [a('sys.restart')]),
   ];
 }
 
@@ -347,16 +348,21 @@ function buildSoccer(p) {
   jogador.behaviors = jogador.behaviors.filter((b) => b.type !== 'camera' && b.type !== 'health');
   jogador.behaviors.push({ id: 'bnd1', type: 'bound', enabled: true, params: { mode: 'scene' } });
   const robo = addFromLibrary(p, 'robo', {}, { reuse: false, move: 'platform' });
-  robo.role = null;
-  robo.behaviors = [
-    { id: 'rb1', type: 'platform', enabled: true, params: { speed: 120, jump: 400, gravity: 1200, accel: 1400, maxFall: 700, doubleJump: false, control: false, jumpOnUp: false, autoFlip: true, autoAnim: true } },
-    { id: 'rb2', type: 'bound', enabled: true, params: { mode: 'scene' } },
-  ];
   const bola = h.lib('bola');
+  // "O que é isto?": cada objeto já sabe o que é, sem fórmulas nos eventos
+  bola.identity = 'bola'; bola.identityText = 'bola';
   bola.behaviors = [
-    { id: 'bl1', type: 'physics', enabled: true, params: { gravity: 900, bounce: 0.7, friction: 0.35, roll: true, pushBy: jogador.id, pushBy2: robo.id } },
+    { id: 'bl1', type: 'physics', enabled: true, params: { gravity: 900, bounce: 0.7, friction: 0.35, roll: true, pushAll: true } },
     { id: 'bl2', type: 'bound', enabled: true, params: { mode: 'scene' } },
   ];
+  robo.role = null;
+  robo.identity = 'adversario'; robo.identityText = 'adversário';
+  robo.behaviors = [
+    { id: 'rb1', type: 'platform', enabled: true, params: { speed: 120, jump: 400, gravity: 1200, accel: 1400, maxFall: 700, doubleJump: false, control: false, jumpOnUp: false, autoFlip: true, autoAnim: true } },
+    { id: 'rb3', type: 'chaser', enabled: true, params: { target: bola.id, speed: 120, jump: true, gap: 6 } },
+    { id: 'rb2', type: 'bound', enabled: true, params: { mode: 'scene' } },
+  ];
+  jogador.identity = 'jogador'; jogador.identityText = 'jogador';
   const grama = h.lib('grama'), terra = h.lib('terra'), gol = h.lib('gol');
   const zona = h.lib('zona');
   const zonaR = addFromLibrary(p, 'zona', {}, { reuse: false }); zonaR.name = 'Gol_do_robô';
@@ -382,13 +388,14 @@ function buildSoccer(p) {
   golTxt.name = 'Texto_GOL'; golTxt.props.text = 'GOOOL!'; golTxt.props.size = 48;
   h.put(sc, golTxt, W / 2, H * 0.4, { layer: 'hud', visible: false });
 
-  const N = (o) => o.name;
   const reset = [
-    a('obj.setPos', bola.id, { x: 'cenaLargura / 2', y: '80' }), a('b:physics:setVel', bola.id, { vx: 0, vy: 0 }),
-    a('obj.setPos', jogador.id, { x: 'cenaLargura * 0.3', y: `${N(jogador)}.y` }), a('obj.setPos', robo.id, { x: 'cenaLargura * 0.7', y: `${N(robo)}.y` }),
+    a('obj.setPos', bola.id, { x: Math.round(W / 2), y: 80 }), a('b:physics:setVel', bola.id, { vx: 0, vy: 0 }),
+    a('obj.setPos', jogador.id, { x: Math.round(W * 0.3), y: Math.round(groundY - jogador.h / 2) }),
+    a('obj.setPos', robo.id, { x: Math.round(W * 0.7), y: Math.round(groundY - robo.h / 2) }),
   ];
+  const zerar = [a('var.set', null, { var: 'gols', value: '0' }), a('var.set', null, { var: 'golsRobo', value: '0' }), a('sys.restart')];
   sc.events = [
-    newComment('O robô é controlado só por eventos! Veja como ele segue a bola e pula às vezes.'),
+    newComment('O robô corre atrás da bola sozinho: veja o comportamento "Correr atrás" nele. A bola é chutável por qualquer personagem.'),
     E([c('sys.start')], [a('snd.music', null, { music: mus(p, 'festa') })]),
     E([c('obj.collides', bola.id, { other: zonaR.id })], [
       a('var.add', null, { var: 'gols', value: 1 }), a('snd.play', null, { sound: snd(p, 'vitoria') }), a('obj.particles', bola.id, { preset: 'confete' }),
@@ -398,12 +405,10 @@ function buildSoccer(p) {
       a('var.add', null, { var: 'golsRobo', value: 1 }), a('snd.play', null, { sound: snd(p, 'derrota') }), a('cam.shake', null, { f: 4, s: 0.3 }), a('sys.wait', null, { s: 1 }), ...reset,
     ]),
     E([c('b:platform:onJump', jogador.id)], [a('snd.play', null, { sound: snd(p, 'pulo') })]),
-    newComment('Inteligência do robô:'),
-    E([c('sys.compare', null, { a: `${N(bola)}.x`, op: '<', b: `${N(robo)}.x - 6` })], [a('b:platform:simulate', robo.id, { what: 'left' })]),
-    E([c('sys.compare', null, { a: `${N(bola)}.x`, op: '>', b: `${N(robo)}.x + 6` })], [a('b:platform:simulate', robo.id, { what: 'right' })]),
-    E([c('b:platform:onFloor', robo.id), c('sys.chance', null, { p: 2 }), c('obj.near', robo.id, { d: 90, other: bola.id })], [a('b:platform:simulate', robo.id, { what: 'jump' })]),
-    E([c('var.compare', null, { var: 'gols', op: '>=', value: '5' }), c('sys.once')], [a('sys.message', null, { text: 'VOCÊ VENCEU O ROBÔ! {gols} x {golsRobo}' }), a('var.set', null, { var: 'gols', value: '0' }), a('var.set', null, { var: 'golsRobo', value: '0' }), a('sys.restart')]),
-    E([c('var.compare', null, { var: 'golsRobo', op: '>=', value: '5' }), c('sys.once')], [a('sys.message', null, { text: 'O robô venceu... {golsRobo} x {gols}. Tente de novo!' }), a('var.set', null, { var: 'gols', value: '0' }), a('var.set', null, { var: 'golsRobo', value: '0' }), a('sys.restart')]),
+    newComment('Quem fizer 5 gols primeiro vence.'),
+    E([c('var.compare', null, { var: 'gols', op: '>=', value: '5' }), c('sys.once')], [a('snd.play', null, { sound: snd(p, 'vitoria') }), a('sys.dialog', null, { text: 'Você venceu o robô! {gols} x {golsRobo}', name: '', portrait: jogador.id, pos: 'bottom', speed: 40, tag: 'fim' })]),
+    E([c('var.compare', null, { var: 'golsRobo', op: '>=', value: '5' }), c('sys.once')], [a('sys.dialog', null, { text: 'O robô venceu... {golsRobo} x {gols}. Tente de novo!', name: 'Robô', portrait: robo.id, pos: 'bottom', speed: 40, tag: 'fim' })]),
+    E([c('sys.dialogClosed', null, { tag: 'fim' })], zerar),
   ];
 }
 
@@ -517,21 +522,20 @@ function buildBreakout(p) {
   sc.events = [
     newComment('Arraste o dedo na tela para mover a raquete. Quebre todos os tijolos!'),
     E([c('sys.start')], [a('var.set', null, { var: 'pontos', value: '0' }), a('var.set', null, { var: 'vidas', value: '3' }), a('snd.music', null, { music: mus(p, 'festa') })]),
-    E([c('touch.holding')], [a('obj.setPos', raquete.id, { x: `limitar(toquex, ${raquete.w / 2}, ${W - raquete.w / 2})`, y: String(ry) })]),
+    E([c('touch.holding')], [a('obj.followTouch', raquete.id, { axis: 'x' })]),
     newComment('A bola sai para o lado em que bateu na raquete.'),
     E([c('obj.collides', bola.id, { other: raquete.id })], [
-      a('b:bullet:setAngle', bola.id, { a: `-90 + (Bola.x - Raquete.x) * ${(110 / raquete.w).toFixed(2)}` }),
-      a('obj.setPos', bola.id, { x: 'Bola.x', y: String(ry - raquete.h / 2 - bola.h / 2 - 1) }),
+      a('b:bullet:bounceOff', bola.id, { other: raquete.id, mode: 'paddle' }),
       a('snd.play', null, { sound: snd(p, 'clique'), vol: 70 }),
     ]),
     E([c('obj.collides', bola.id, { other: tijolo.id })], [
-      a('b:bullet:setAngle', bola.id, { a: 'angulo(0, 0, Bola.velocidadex, -Bola.velocidadey)' }),
+      a('b:bullet:bounceOff', bola.id, { other: tijolo.id, mode: 'normal' }),
       a('obj.particles', tijolo.id, { preset: 'faiscas' }),
       a('obj.destroy', tijolo.id), a('var.add', null, { var: 'pontos', value: 10 }), a('snd.play', null, { sound: snd(p, 'quebrar'), vol: 70 }),
     ]),
     E([c('obj.comparePos', bola.id, { axis: 'y', op: '>', value: String(H + 20) })], [
       a('var.sub', null, { var: 'vidas', value: 1 }), a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 5, s: 0.25 }),
-      a('obj.setPos', bola.id, { x: 'Raquete.x', y: String(ry - T * 2) }), a('b:bullet:setAngle', bola.id, { a: '-60' }),
+      a('obj.setPos', bola.id, { x: Math.round(W / 2), y: Math.round(ry - T * 2) }), a('b:bullet:setAngle', bola.id, { a: -60 }),
     ]),
     E([c('var.compare', null, { var: 'vidas', op: '<=', value: '0' }), c('sys.once')], [
       a('snd.play', null, { sound: snd(p, 'derrota') }),

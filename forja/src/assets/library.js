@@ -235,4 +235,12 @@ export function addFromLibrary(project, key, ctx = {}, opts = {}) {
   return o;
 }
 
+/** Comportamentos de um item da biblioteca já resolvidos para o projeto (usado por "O que é isto?"). */
+export function libraryBehaviors(project, key, ctx = {}) {
+  const item = libByKey(key);
+  if (!item) return [];
+  const c = { player: ctx.player || findPlayer(project) };
+  return (item.behaviors || []).map((b) => ({ id: uid('bh'), type: b.type, enabled: true, params: resolveParams(project, b.params || {}, c) }));
+}
+
 export { SONGS };
