@@ -12,8 +12,6 @@ import { deleteAllVersions } from './versions.js';
 import { setArtStyle, artStyle } from '../assets/pix.js';
 import { renderSprite, SPRITES } from '../assets/art.js';
 import { LOGO } from '../assets/logo.js';
-import { LESSONS, playLesson } from './lessons.js';
-import { iconSvg } from './icons.js';
 
 const thumbs = new Map(); // template id -> dataURL
 const tplProjects = new Map();
@@ -44,14 +42,6 @@ function brand() {
 const TAGS = { plataforma: 'Plataforma 2D', nave: 'Tiro vertical', aventura: 'Visão de cima', futebol: 'Esporte', corredor: 'Corrida infinita', blocos: 'Arcade', vazio: 'Em branco' };
 const TAG_COLORS = { plataforma: '#4c8dff', nave: '#b28cff', aventura: '#3fd18a', futebol: '#2fc28a', corredor: '#ff9f1c', blocos: '#ff5d8f' };
 
-const TIPS = [
-  { color: '#4c8dff', icon: 'magic', t: 'Escreva "bola" em O que é isto? e o objeto já quica e rola.' },
-  { color: '#ff5d8f', icon: 'clock', t: 'Use "Contagem 3, 2, 1, VAI!" para começar a fase com emoção.' },
-  { color: '#3fd18a', icon: 'upload', t: 'Importou uma foto com fundo branco? A Forja tira o fundo sozinha.' },
-  { color: '#ff9f1c', icon: 'undo', t: 'Errou? O botão de desfazer lá em cima volta o que você fez.' },
-  { color: '#b28cff', icon: 'scene', t: 'Crie uma cena do tipo Menu para ter uma tela de começo com botão JOGAR.' },
-];
-
 /** "agora", "há 5 min", "há 3 h", "ontem", "12 mar" */
 export function relTime(ts) {
   const d = (Date.now() - ts) / 1000;
@@ -64,37 +54,12 @@ export function relTime(ts) {
   return dt.getDate() + ' ' + mes + (dt.getFullYear() !== new Date().getFullYear() ? ' ' + dt.getFullYear() : '');
 }
 
-const sprite = (key) => { const r = renderSprite(key); return r ? r.anims[0].frames[0] : ''; };
 
 export async function showHome() {
   const root = clear(app.root);
   const top = h('header.home-top', brand(), h('div.top-sp'),
     iconBtn('upload', importProject, 'Importar projeto (.forja)'),
     iconBtn('more', homeMenu, 'Mais'));
-
-  // faixa principal
-  const hero = h('section.hero',
-    h('div.hero-tx',
-      h('h1', 'Vamos criar um jogo?'),
-      h('p', 'Escolha um modelo pronto ou comece do zero. Sem escrever código.'),
-      h('div.hero-btns',
-        h('button.hero-btn.main', { type: 'button', onclick: () => newProjectDialog('vazio') }, icon('plus', 22), h('span', 'Criar jogo')),
-        h('button.hero-btn', { type: 'button', onclick: () => playLesson('evento') }, icon('play', 20), h('span', 'Aprender')))),
-    h('div.hero-art',
-      h('img.ha.a1', { src: sprite('heroi'), alt: '' }),
-      h('img.ha.a2', { src: sprite('moeda'), alt: '' }),
-      h('img.ha.a3', { src: sprite('slime'), alt: '' }),
-      h('img.ha.a4', { src: sprite('estrela'), alt: '' })));
-
-  // aulas
-  const lessonRow = h('div.lesson-row');
-  for (const L of LESSONS) {
-    const c = h('button.lesson', { type: 'button', style: { '--c': L.color } },
-      h('div.lesson-top', h('span.lesson-ic', { html: iconSvg(L.icon, 26) }), h('span.lesson-play', icon('play', 14), String(Math.round(L.steps.length * 3.6)) + ' s')),
-      h('b', L.title), h('small', L.desc));
-    c.addEventListener('click', () => playLesson(L.id));
-    lessonRow.appendChild(c);
-  }
 
   // projetos
   const grid = h('div.proj-grid');
@@ -128,14 +93,9 @@ export async function showHome() {
     setTimeout(() => tplThumb(t, img), 30);
   }
 
-  // dicas
-  const tips = h('div.tip-row', TIPS.map((x) => h('div.tip', { style: { '--c': x.color } }, h('span.tip-ic', { html: iconSvg(x.icon, 20) }), h('p', x.t))));
-
-  root.append(h('div.home', top, hero,
-    h('section.home-sec', h('div.sec-head', h('h3', 'Aulas rápidas'), h('small', 'veja como fazer cada coisa')), lessonRow),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos'), h('small', metas.length ? String(metas.length) : '')), grid),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Comece com um modelo'), h('small', 'já dá para jogar')), tplRow),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Você sabia?')), tips)));
+  root.append(h('div.home', top,
+    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos')), grid),
+    h('section.home-sec', h('div.sec-head', h('h3', 'Modelos')), tplRow)));
 }
 
 async function homeMenu() {

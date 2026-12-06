@@ -12,18 +12,6 @@ import { showGuide, maybeShowGuide } from './guide.js';
 import { setArtStyle } from '../assets/pix.js';
 import { setSmoothText } from '../runtime/pixelfont.js';
 
-async function helpMenu() {
-  const { LESSONS, playLesson } = await import('./lessons.js');
-  const { choose } = await import('./ui.js');
-  const v = await choose('Ajuda', [
-    { value: '__guide', label: 'Como fazer seu jogo (4 passos)', icon: 'info' },
-    { header: 'Aulas rápidas' },
-    ...LESSONS.map((l) => ({ value: l.id, label: l.title, desc: l.desc, icon: l.icon })),
-  ]);
-  if (v === '__guide') showGuide();
-  else if (v) playLesson(v);
-}
-
 const TABS = [
   { id: 'scene', label: 'Cena', icon: 'scene' },
   { id: 'objects', label: 'Objetos', icon: 'cube' },
@@ -160,7 +148,7 @@ export const app = {
       iconBtn('home', () => this.close(), 'Meus jogos'),
       title, saved,
       h('div.top-sp'),
-      iconBtn('info', helpMenu, 'Ajuda e aulas', 'top-guide'),
+      iconBtn('info', () => showGuide(), 'Como fazer seu jogo', 'top-guide'),
       undo, redo, play);
     const tabs = h('nav.tabs');
     for (const t of TABS) {

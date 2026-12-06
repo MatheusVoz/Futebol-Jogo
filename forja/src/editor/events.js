@@ -11,6 +11,7 @@ import { paramsForm, blockSegments, pickObject } from './params.js';
 import { recipesFlow } from './recipes.js';
 import { iconSvg } from './icons.js';
 import { ensureVar } from '../assets/library.js';
+import { parseRules, RULE_EXAMPLES } from './rules.js';
 
 const FAV_CONDS = [
   ['sys.start', 'Quando a cena começar'], ['obj.collides', 'Quando um encostar no outro'], ['obj.tapped', 'Quando tocar no objeto'],
@@ -54,21 +55,24 @@ function render() {
     searchBtn,
     iconBtn('more', async () => {
       const v = await choose('Adicionar', [
+        { value: 'recipe', label: 'Receitas prontas', icon: 'magic', desc: 'Eventos comuns já montados' },
         { value: 'comment', label: 'Comentário (anotação)', icon: 'comment' },
         { value: 'group', label: 'Grupo de eventos', icon: 'group' },
       ]);
-      if (v) addTop(v);
+      if (v === 'recipe') recipesFlow(evList());
+      else if (v) addTop(v);
     }, 'Mais'),
     clipboard && clipboard.kind === 'event' ? iconBtn('copy', () => pasteEvent(evList(), evList().length), 'Colar evento') : null,
-    btn('Receitas', () => recipesFlow(evList()), { icon: 'magic', cls: 'ghost ev-rec' }),
+    btn('Escrever', () => writeFlow(evList()), { icon: 'edit', cls: 'ghost ev-write' }),
     btn('Evento', () => addEventFlow(evList()), { icon: 'plus', cls: 'primary' })));
 
   const list = evList();
   if (!list.length) {
     el.appendChild(h('div.empty', icon('events', 32),
       h('p', 'Aqui você diz o que acontece no jogo: QUANDO algo acontecer, FAÇA alguma coisa.'),
-      btn('Usar uma receita pronta', () => recipesFlow(list), { icon: 'magic', cls: 'primary' }),
-      btn('Montar evento do zero', () => addEventFlow(list), { icon: 'plus', cls: 'ghost' })));
+      btn('Escrever com minhas palavras', () => writeFlow(list), { icon: 'edit', cls: 'primary' }),
+      btn('Montar com blocos', () => addEventFlow(list), { icon: 'plus', cls: 'ghost' }),
+      btn('Usar uma receita pronta', () => recipesFlow(list), { icon: 'magic', cls: 'ghost' })));
     return;
   }
   if (searchOpen) {
@@ -208,7 +212,9 @@ function renderEvent(ev, list, idx, depth, counter) {
   ev.acts.forEach((a, ai) => acts.appendChild(blockRow(a, ACTS[a.type], () => editBlock(ev, 'act', ai))));
   acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 14), 'fazer...'));
 
-  card.append(head, h('div.ev-body', conds, acts));
+  card.append(head);
+  if (ev.say) card.appendChild(h('div.ev-say', icon('edit', 13), h('span', ev.say)));
+  card.append(h('div.ev-body', conds, acts));
   const wrap = h('div.ev-wrap', card);
   if (ev.subs && ev.subs.length && (!collapsed.has(ev.id) || q)) {
     const subs = h('div.ev-subs');
@@ -233,6 +239,52 @@ function blockRow(node, def, onClick) {
     })));
   row.addEventListener('click', onClick);
   return row;
+}
+
+// ---- escrever o evento com as próprias palavras --------------------------
+function writeFlow(list) {
+  const p = app.project, sc = app.scene;
+  let parsed = [];
+  const ta = h('textarea.rw-in', { rows: 3, spellcheck: 'true', placeholder: 'Ex.: Toda vez que o jogador pular em cima do inimigo, ele morre' });
+  const prev = h('div.rw-prev');
+  const ex = h('div.rw-ex', h('small', 'Exemplos (toque para usar):'),
+    ...RULE_EXAMPLES.map((t) => h('button.rw-chip', { type: 'button', onclick: () => { ta.value = ta.value.trim() ? ta.value.trim() + '\n' + t : t; update(); ta.focus(); } }, t)));
+  let timer = 0;
+  const update = () => {
+    clear(prev);
+    parsed = parseRules(p, sc, ta.value);
+    if (!parsed.length) { prev.appendChild(h('p.rw-hint', 'Escreva QUANDO algo acontece e O QUE o jogo faz. Uma regra por linha.')); return; }
+    for (const r of parsed) {
+      const card = h('div.rw-card', { class: r.ev ? 'ok' : 'bad' }, h('div.rw-say', icon(r.ev ? 'check' : 'warning', 15), h('span', r.text)));
+      if (r.ev) {
+        const conds = h('div.ev-conds', h('div.ev-label', icon('flag', 13), 'quando isto acontecer'));
+        r.ev.conds.forEach((c, i) => { if (i) conds.appendChild(h('div.ev-join', 'e')); conds.appendChild(blockRow(c, CONDS[c.type], () => {})); });
+        const acts = h('div.ev-acts', h('div.ev-label', icon('play', 13), 'o jogo faz'));
+        r.ev.acts.forEach((a) => acts.appendChild(blockRow(a, ACTS[a.type], () => {})));
+        card.appendChild(h('div.ev-body', conds, acts));
+      }
+      for (const pr of r.problems) card.appendChild(h('div.rw-prob', pr));
+      prev.appendChild(card);
+    }
+  };
+  ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 250); });
+  sheet({
+    title: 'Escrever o que acontece', full: true, cls: 'rw',
+    content: (body) => {
+      body.append(h('p.rw-lead', 'Escreva do seu jeito. A Forja transforma em blocos que funcionam de verdade.'), ta, ex, prev);
+      update();
+      setTimeout(() => ta.focus(), 60);
+    },
+    actions: [{ label: 'Criar', icon: 'check', primary: true, onClick: (api) => {
+      update();
+      const good = parsed.filter((r) => r.ev);
+      if (!good.length) { toast(parsed.length ? 'Ainda não entendi nenhuma regra. Veja as dicas em laranja.' : 'Escreva uma regra primeiro.', 'err'); return; }
+      for (const r of good) { if (r.setup) r.setup(); list.push(r.ev); }
+      api.close();
+      app.commit();
+      toast(good.length === 1 ? 'Evento criado.' : good.length + ' eventos criados.' + (good.length < parsed.length ? ' Algumas frases não foram entendidas.' : ''));
+    } }],
+  });
 }
 
 async function eventMenu(ev, list, idx) {

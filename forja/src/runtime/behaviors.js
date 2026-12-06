@@ -581,7 +581,7 @@ export function damage(rt, inst, st, n, src) {
     rt.particles.emit('explosao', inst.x, inst.y, { scale: 0.7 });
     const od = st.params.onDeath;
     if (od === 'restart') { inst.visible = false; inst.behs.forEach((b) => { if (b.type !== 'health') b.enabled = false; }); rt.waits.push({ at: rt.time + 0.6, ev: { acts: [{ type: 'sys.restart', params: {} }], subs: [] }, start: 0, ctx: { sol: new Map() } }); }
-    else if (od === 'destroy') rt.destroy(inst);
+    else if (od === 'destroy') rt.destroySoon(inst);
   }
   return true;
 }
@@ -613,7 +613,7 @@ defBehavior('hazard', {
           rt.particles.emit('poeira', inst.x, ib.t, { count: 10 });
           rt.particles.emit('brilho', inst.x, inst.y, { count: 6 });
           const hp = rt.behState(inst, 'health');
-          if (hp) damage(rt, inst, hp, 1, null); else rt.destroy(inst);
+          if (hp) damage(rt, inst, hp, 1, null); else rt.destroySoon(inst);
           continue;
         }
       }
@@ -643,7 +643,7 @@ defBehavior('collect', {
   init(rt, inst, st) { st.gotF = -1; },
   tick(rt, inst, st) {
     const p = st.params;
-    if (!p.by || inst.dead) return;
+    if (!p.by || inst.dead || inst.dying) return;
     for (const t of rt.instancesOf(p.by)) {
       if (!rt.overlap(inst, t)) continue;
       if (p.var) rt.setVar(p.var, (Number(rt.getVar(p.var)) || 0) + p.amount);
@@ -651,9 +651,12 @@ defBehavior('collect', {
       if (p.sound) rt.playSound(p.sound);
       if (p.effect) rt.particles.emit(p.effect, inst.x, inst.y);
       st.gotF = rt.frame;
-      rt.destroy(inst);
+      rt.destroySoon(inst);
       break;
     }
+  },
+  conds: {
+    collected: { label: 'Ao ser pego', text: 'Quando {obj} é pego', trigger: true, icon: 'coin', pick: (rt, inst, st) => st.gotF >= rt.frame - 1 },
   },
 });
 

@@ -388,6 +388,14 @@ export class Runtime {
     if (this.cam.follow === inst) this.cam.follow = null;
   }
 
+  /** Destrói depois dos eventos deste quadro: assim um evento ainda consegue
+   *  reagir (ao ser pisado, ao ser pego, quando a vida acabar). Já não encosta em nada. */
+  destroySoon(inst) {
+    if (inst.dead || inst.dying) return;
+    inst.dying = true;
+    (this.doomed || (this.doomed = [])).push(inst);
+  }
+
   instancesOf(objId) { return (this.byType.get(objId) || []).filter((i) => !i.dead); }
   behState(inst, type) { return inst.behs.find((b) => b.type === type && b.enabled) || null; }
   behStateAny(inst, type) { return inst.behs.find((b) => b.type === type) || null; }
@@ -647,6 +655,7 @@ export class Runtime {
 
   // ------------------------------------------------------------ colisão
   overlap(a, b) {
+    if (a.dying || b.dying) return false;
     const A = a.box(), B = b.box();
     return A.l < B.l + B.w && A.l + A.w > B.l && A.t < B.t + B.h && A.t + A.h > B.t;
   }
@@ -831,6 +840,7 @@ export class Runtime {
     }
     this.runList(this.scene.events, new Map());
     this.firstTick = false;
+    if (this.doomed && this.doomed.length) { const d = this.doomed; this.doomed = []; for (const i of d) this.destroy(i); }
 
     // esperas
     if (this.waits.length) {

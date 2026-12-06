@@ -123,3 +123,13 @@ defCond('obj.hasPower', {
   params: [{ id: 'power', label: 'poder', type: 'choice', default: 'speed', options: Object.entries(POWERS).map(([value, p]) => ({ value, label: p.label })) }],
   pick: (rt, inst, P) => !!(inst.powers && inst.powers[P.raw('power')]),
 });
+
+import { defAct } from './catalog.js';
+defAct('obj.givePower', {
+  cat: 'obj', scope: 'object', label: 'Dar poder', text: '{obj} ganha {power} por {secs} s', icon: 'magic',
+  params: [
+    { id: 'power', label: 'poder', type: 'choice', default: 'speed', options: Object.entries(POWERS).map(([value, p]) => ({ value, label: p.label })) },
+    { id: 'secs', label: 'segundos', type: 'number', default: 5, step: 1, quick: [3, 5, 10] },
+  ],
+  run: (rt, inst, P) => givePower(rt, inst, P.raw('power'), Math.max(0.5, P.n('secs')), 1.8),
+});

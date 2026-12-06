@@ -15,8 +15,8 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 | Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, corrida infinita, quebra-blocos, vazio) | 7 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
 | Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás, dar poder) | 25 |
-| Blocos de condição | 65 |
-| Blocos de ação | 86 |
+| Blocos de condição | 66 |
+| Blocos de ação | 87 |
 | Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 23 |
 | Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
@@ -43,14 +43,17 @@ poder quando encosta no item ou quando o item é destruído por um evento.
 **Imagens importadas:** a Forja tira o fundo liso sozinha, começando pelas bordas e parando nos contornos. O branco de
 dentro de uma bola de futebol continua; só o fundo some.
 
-**Aulas rápidas:** na tela inicial (e no botão de ajuda do editor) há 8 aulas animadas: o que é um evento, contagem
-regressiva, tela de começo, mudar de cena, criar uma fase, importar imagem, dar vida a um objeto e exportar.
+**Escreva com suas palavras:** na aba Eventos, toque em **Escrever** e digite, por exemplo, "Toda vez que o jogador
+pular em cima do inimigo, ele morre". A Forja mostra na hora os blocos que vai criar e o evento funciona de verdade no
+jogo. Ela entende tocar, encostar, pegar, pular em cima, cair no buraco, pontos chegarem a 10, a cada 3 segundos e
+contagem. Do lado do "faz", entende morrer, sumir, ganhar pontos, perder vida, ir para a próxima fase, mostrar
+mensagem, tremer a tela, ficar super rápido e outros. Quando não entende uma frase, avisa em laranja o que falta.
 
 **Tipos de cena:** ao criar uma cena, escolha Fase, Menu (já vem com o nome do jogo e o botão JOGAR) ou Cutscene
 (personagens falam e depois o jogo segue sozinho).
 
 **Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
-Na aba Eventos, as **Receitas** montam regras completas em poucos toques, como "Pegar um item dá pontos" ou
+Na aba Eventos, as **Receitas** (no menu de três pontos) montam regras completas em poucos toques, como "Pegar um item dá pontos" ou
 "Chegar no objetivo leva para outra fase". Errou? O botão desfazer volta, e tudo é salvo sozinho.
 
 ## Como usar
