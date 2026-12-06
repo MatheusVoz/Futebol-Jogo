@@ -74,8 +74,53 @@ export const IDENTITIES = [
     },
   },
   {
+    id: 'velocidade', label: 'Poção de velocidade', strong: true,
+    words: ['velocidade', 'rapido', 'rapida', 'turbo', 'correr mais', 'acelerar', 'tenis'],
+    says: 'quando o jogador encosta ou quando ela é destruída, o jogador fica super rápido por 5 segundos',
+    build: ({ p, o }) => {
+      const pl = playerFor(p, o);
+      return { behaviors: [B('power', { power: 'speed', target: pl ? pl.id : '', secs: 5, when: 'both', mult: 1.8, sound: ensureSound(p, 'powerup') })] };
+    },
+  },
+  {
+    id: 'superpulo', label: 'Super pulo', strong: true,
+    words: ['super pulo', 'pulo alto', 'pular mais', 'pocao de pulo'],
+    says: 'quando o jogador encosta ou quando ela é destruída, o jogador pula mais alto por 5 segundos',
+    build: ({ p, o }) => {
+      const pl = playerFor(p, o);
+      return { behaviors: [B('power', { power: 'jump', target: pl ? pl.id : '', secs: 5, when: 'both', mult: 1.8, sound: ensureSound(p, 'powerup') })] };
+    },
+  },
+  {
+    id: 'invencivel', label: 'Invencível', strong: true,
+    words: ['invencivel', 'invencibilidade', 'escudo', 'protecao', 'super estrela'],
+    says: 'quando o jogador encosta ou quando é destruído, o jogador fica invencível por 5 segundos',
+    build: ({ p, o }) => {
+      const pl = playerFor(p, o);
+      return { behaviors: [B('power', { power: 'invincible', target: pl ? pl.id : '', secs: 5, when: 'both', mult: 1.8, sound: ensureSound(p, 'powerup') })] };
+    },
+  },
+  {
+    id: 'gigante', label: 'Ficar gigante', strong: true,
+    words: ['gigante', 'crescer', 'grande', 'aumentar'],
+    says: 'quando o jogador encosta ou quando é destruído, o jogador fica gigante por 5 segundos',
+    build: ({ p, o }) => {
+      const pl = playerFor(p, o);
+      return { behaviors: [B('power', { power: 'giant', target: pl ? pl.id : '', secs: 5, when: 'both', mult: 1.8, sound: ensureSound(p, 'powerup') })] };
+    },
+  },
+  {
+    id: 'pequeno', label: 'Ficar pequeno', strong: true,
+    words: ['encolher', 'pequeno', 'diminuir', 'mini'],
+    says: 'quando o jogador encosta ou quando é destruído, o jogador fica pequeno por 5 segundos',
+    build: ({ p, o }) => {
+      const pl = playerFor(p, o);
+      return { behaviors: [B('power', { power: 'tiny', target: pl ? pl.id : '', secs: 5, when: 'both', mult: 1.8, sound: ensureSound(p, 'powerup') })] };
+    },
+  },
+  {
     id: 'vida', label: 'Vida extra',
-    words: ['coracao', 'vida', 'cura', 'pocao', 'remedio', 'kit medico'],
+    words: ['coracao', 'vida', 'cura', 'pocao', 'porcao', 'remedio', 'kit medico'],
     says: 'devolve 1 de vida ao jogador quando ele pega',
     build: ({ p, o }) => ({ behaviors: libraryBehaviors(p, 'coracao', { player: playerFor(p, o) }) }),
   },
@@ -182,6 +227,11 @@ export function findByIdentity(p, id, except) {
 export function matchIdentity(text) {
   const t = ' ' + norm(text) + ' ';
   if (!t.trim()) return null;
+  // poderes ganham sempre: "poção de velocidade" é velocidade, não vida
+  for (const idt of IDENTITIES) {
+    if (!idt.strong) continue;
+    for (const w of idt.words) if (new RegExp('(^|\\s)' + w.replace(/ /g, '\\s+') + '(s|es)?(?=\\s|$)').test(t)) return idt;
+  }
   // vale a primeira coisa citada ("o gol do robô" = gol); empate: a palavra mais longa
   let best = null, bestPos = Infinity, bestLen = 0;
   for (const idt of IDENTITIES) {

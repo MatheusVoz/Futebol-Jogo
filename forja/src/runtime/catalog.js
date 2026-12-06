@@ -19,6 +19,7 @@ export const BEHAVIORS = {};
 
 export const CATEGORIES = {
   sys: { label: 'Sistema', color: '#8b6cff', icon: 'gear' },
+  time: { label: 'Tempo', color: '#ff5d8f', icon: 'clock' },
   var: { label: 'Variáveis', color: '#f5a524', icon: 'variable' },
   touch: { label: 'Toque', color: '#2fc28a', icon: 'touch' },
   ctl: { label: 'Controles', color: '#18b5c9', icon: 'gamepad' },

@@ -141,7 +141,7 @@ function buildPlatform(p) {
       a('snd.stopMusic'), a('snd.play', null, { sound: snd(p, 'vitoria') }),
       a('obj.particles', bandeira.id, { preset: 'confete' }),
       a('obj.behEnable', heroi.id, { on: 'off', beh: 'platform' }),
-      a('sys.wait', null, { s: 1.6 }),
+      a('sys.wait', null, { s: 2 }),
       a('sys.goto', null, { scene: 'Vitória' }),
     ]),
   ];
@@ -242,7 +242,7 @@ function buildShooter(p) {
     E([c('b:health:onDeath', nave.id)], [
       a('obj.spawn', nave.id, { object: explosao.id, dx: 0, dy: 0, aim: false }), a('obj.setVisible', nave.id, { show: 'hide' }), a('obj.behEnable', nave.id, { on: 'off', beh: 'eight' }),
       a('snd.stopMusic'), a('snd.play', null, { sound: snd(p, 'explosao') }), a('var.record', null, { var: 'recorde', value: 'pontos' }),
-      a('sys.wait', null, { s: 1.5 }), a('sys.goto', null, { scene: 'Fim' }),
+      a('sys.wait', null, { s: 2 }), a('sys.goto', null, { scene: 'Fim' }),
     ]),
   ];
 
@@ -399,7 +399,7 @@ function buildSoccer(p) {
     E([c('sys.start')], [a('snd.music', null, { music: mus(p, 'festa') })]),
     E([c('obj.collides', bola.id, { other: zonaR.id })], [
       a('var.add', null, { var: 'gols', value: 1 }), a('snd.play', null, { sound: snd(p, 'vitoria') }), a('obj.particles', bola.id, { preset: 'confete' }),
-      a('obj.setVisible', golTxt.id, { show: 'show' }), a('sys.wait', null, { s: 1.2 }), a('obj.setVisible', golTxt.id, { show: 'hide' }), ...reset,
+      a('obj.setVisible', golTxt.id, { show: 'show' }), a('sys.wait', null, { s: 1 }), a('obj.setVisible', golTxt.id, { show: 'hide' }), ...reset,
     ]),
     E([c('obj.collides', bola.id, { other: zona.id })], [
       a('var.add', null, { var: 'golsRobo', value: 1 }), a('snd.play', null, { sound: snd(p, 'derrota') }), a('cam.shake', null, { f: 4, s: 0.3 }), a('sys.wait', null, { s: 1 }), ...reset,

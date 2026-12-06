@@ -183,8 +183,36 @@ export function paramControl(param, value, onChange, ctx) {
         const r = await exprEditor(inp.value, ctx, { title: param.label });
         if (r != null) { inp.value = r; commit(); }
       }, 'Fórmula', 'fx');
-      wrap.append(inp, fx);
-      return wrap;
+      if (t !== 'number') { wrap.append(inp, fx); return wrap; }
+      // número: botões - e + que andam de 1 em 1 (ou o passo do parâmetro) e atalhos
+      const step = param.step || (Number.isInteger(Number(param.default ?? 0)) ? 1 : 0.1);
+      const fmt = (n) => String(Math.round(n * 1000) / 1000);
+      const bump = (d) => {
+        const cur = Number(String(inp.value).replace(',', '.'));
+        let n = (isNaN(cur) ? Number(param.default) || 0 : cur) + d * step;
+        if (param.min != null) n = Math.max(param.min, n);
+        if (param.max != null) n = Math.min(param.max, n);
+        inp.value = fmt(n); commit(); markQuick();
+      };
+      const minus = h('button.stp', { type: 'button', 'aria-label': 'Menos' }, '−');
+      const plus = h('button.stp', { type: 'button', 'aria-label': 'Mais' }, '+');
+      minus.addEventListener('click', () => bump(-1));
+      plus.addEventListener('click', () => bump(1));
+      wrap.classList.add('num');
+      wrap.append(minus, inp, plus, fx);
+      let quick = null;
+      const markQuick = () => { if (quick) for (const b of quick.children) b.classList.toggle('on', b.dataset.v === String(inp.value).trim()); };
+      inp.addEventListener('input', () => markQuick());
+      if (!param.quick) return wrap;
+      quick = h('div.quick');
+      const unit = /segundo/.test(param.label || '') || param.id === 's' ? ' s' : '';
+      for (const q of param.quick) {
+        const b = h('button.qk', { type: 'button', dataset: { v: String(q) } }, q + unit);
+        b.addEventListener('click', () => { inp.value = String(q); commit(); markQuick(); });
+        quick.appendChild(b);
+      }
+      markQuick();
+      return h('div.numbox', wrap, quick);
     }
     case 'text': {
       const wrap = h('div.exprin');

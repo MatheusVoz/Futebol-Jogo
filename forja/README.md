@@ -14,10 +14,10 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 |---|---|
 | Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, corrida infinita, quebra-blocos, vazio) | 7 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
-| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás) | 24 |
-| Blocos de condição | 61 |
-| Blocos de ação | 81 |
-| Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 18 |
+| Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás, dar poder) | 25 |
+| Blocos de condição | 65 |
+| Blocos de ação | 86 |
+| Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 23 |
 | Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
 | Músicas prontas (em loop) | 7 |
@@ -33,6 +33,21 @@ pontuação. É só arrastar para a cena. No PC, o teclado e o controle também 
 (por exemplo "bola") e ele já sai funcionando: a bola quica, rola e qualquer personagem chuta; "adversário" corre
 atrás da bola sozinho; "moeda" some e soma pontos; "chão" vira sólido; "gol" conta gols e devolve a bola ao meio;
 "chegada" leva para a próxima fase. Não precisa escrever fórmula nenhuma.
+
+**Tempo sem complicação:** "Esperar" conta segundos de verdade (1, 2, 3...), mesmo com o jogo parado.
+"Contagem 3, 2, 1, VAI!" mostra os números bem grandes, e o "Cronômetro" faz o tempo de uma fase cair até 0.
+
+**Poderes:** escreva "poção de velocidade" (ou super pulo, invencível, gigante) em "O que é isto?". O jogador ganha o
+poder quando encosta no item ou quando o item é destruído por um evento.
+
+**Imagens importadas:** a Forja tira o fundo liso sozinha, começando pelas bordas e parando nos contornos. O branco de
+dentro de uma bola de futebol continua; só o fundo some.
+
+**Aulas rápidas:** na tela inicial (e no botão de ajuda do editor) há 8 aulas animadas: o que é um evento, contagem
+regressiva, tela de começo, mudar de cena, criar uma fase, importar imagem, dar vida a um objeto e exportar.
+
+**Tipos de cena:** ao criar uma cena, escolha Fase, Menu (já vem com o nome do jogo e o botão JOGAR) ou Cutscene
+(personagens falam e depois o jogo segue sozinho).
 
 **Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
 Na aba Eventos, as **Receitas** montam regras completas em poucos toques, como "Pegar um item dá pontos" ou

@@ -6,6 +6,7 @@ import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toa
 import { app, registerPanel } from './app.js';
 import { drawInstance, imgFromData, onImagesLoaded, objFrame } from './images.js';
 import { drawBackground } from '../runtime/render.js';
+import { newSceneFlow } from './sceneKinds.js';
 import { newInstance, newScene, objList, objThumb, isHudKind, addImage } from '../core/project.js';
 import { pixelScale, imageFromBackground } from '../assets/library.js';
 import { BACKGROUNDS, renderBackground } from '../assets/backgrounds.js';
@@ -827,17 +828,7 @@ async function scenesMenu() {
   if (!v) return;
   const sc = app.scene;
   if (v === '__new') {
-    const n = await promptDlg('Nome da nova cena', uniqueName('Fase ' + (p.scenes.length + 1), p.scenes.map((s) => s.name)));
-    if (!n) return;
-    const ns = newScene(p, n.trim().slice(0, 30));
-    // copia os controles da tela (analógico/botões/textos da interface) da cena atual
-    const hudL = sc.layers.find((l) => l.hud);
-    if (hudL) for (const i of sc.instances) if (i.layer === hudL.id) { const c = clone(i); c.id = uid('in'); c.layer = ns.layers.find((l) => l.hud).id; ns.instances.push(c); }
-    ns.bgColor = sc.bgColor; ns.background = clone(sc.background); ns.gridSize = sc.gridSize;
-    p.scenes.push(ns);
-    app.commit({ render: false });
-    app.setScene(ns.id);
-    toast('Cena criada. Os controles da tela foram copiados.');
+    await newSceneFlow();
   } else if (v === '__props') sceneProps();
   else if (v === '__start') { p.settings.startScene = sc.id; app.commit(); toast('"' + sc.name + '" é a cena inicial'); }
   else if (v === '__rename') { const n = await promptDlg('Nome da cena', sc.name); if (n && n.trim()) { sc.name = n.trim().slice(0, 30); app.commit(); } }

@@ -14,6 +14,8 @@ import './cat_system.js';
 import './cat_object.js';
 import './behaviors.js';
 import './cat_extra.js';
+import './cat_time.js';
+import { tickPowers } from './cat_power.js';
 import { compile, fmt } from '../core/expr.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
@@ -123,6 +125,8 @@ export class Runtime {
     this.particles = new Particles();
     this.tweens = [];
     this.waits = [];
+    this.countdown = null; this.cdEnded = false;
+    this.timers = new Map(); this.timerEnded = new Set(); this.timerEndNow = new Set();
     this.condMem = new Map();
     this.collMem = new Map();
     this.zCounter = 0;
@@ -262,6 +266,8 @@ export class Runtime {
     this.byType = new Map();
     this.tweens = [];
     this.waits = [];
+    this.countdown = null; this.cdEnded = false;
+    this.timers = new Map(); this.timerEnded = new Set(); this.timerEndNow = new Set();
     this.condMem.clear();
     this.collMem.clear();
     this.particles.clear();
@@ -373,6 +379,11 @@ export class Runtime {
   destroy(inst) {
     if (inst.dead) return;
     inst.dead = true;
+    for (const b of inst.behs) {
+      if (!b.enabled) continue;
+      const def = BEHAVIORS[b.type];
+      if (def && def.onDestroy) { try { def.onDestroy(this, inst, b); } catch (e) { this.errors.push(String(e.message || e)); } }
+    }
     this.anyDead = true;
     if (this.cam.follow === inst) this.cam.follow = null;
   }
@@ -747,7 +758,17 @@ export class Runtime {
       } else if (tr.phase === 'in' && tr.t >= tr.dur) this.trans = null;
       if (tr.phase === 'out') return;
     }
-    const dt = rawDt * this.timeScale;
+    if (this.countdown) {
+      const cd = this.countdown;
+      cd.t += rawDt;
+      if (cd.t >= 1) {
+        cd.t -= 1;
+        if (cd.n > 0) { cd.n--; if (cd.n === 0) { this._cdBeep(true); this.cdEnded = true; } else this._cdBeep(false); }
+        else this.countdown = null;
+      }
+    }
+    const frozen = this.countdown && this.countdown.freeze && this.countdown.n > 0;
+    const dt = frozen ? 0 : rawDt * this.timeScale;
     this.dt = dt;
     this.input.update();
     this._grids = new Map();
@@ -770,6 +791,14 @@ export class Runtime {
     this.time += dt;
     this.totalTime += rawDt;
     this.frame++;
+    if (this.timers.size && dt > 0) {
+      for (const [k, tm] of this.timers) {
+        tm.left -= dt;
+        const v = Math.max(0, Math.ceil(tm.left - 1e-6));
+        if (this.getVar(tm.name) !== v) this.setVar(tm.name, v);
+        if (tm.left <= 0) { this.timers.delete(k); this.timerEnded.add(k); }
+      }
+    }
 
     for (const inst of this.instances) { inst.prevX = inst.x; inst.prevY = inst.y; }
 
@@ -786,10 +815,13 @@ export class Runtime {
         }
       }
     }
+    if (dt > 0) tickPowers(this, dt);
     this._grids = new Map();
     this._solids = null;
 
     // eventos: primeiro os globais (valem em todas as cenas), depois os da cena
+    this.cdEndNow = !!this.cdEnded; this.cdEnded = false;
+    this.timerEndNow = this.timerEnded; this.timerEnded = new Set();
     this.closedNow = this.closedTags.size ? this.closedTags : null;
     if (this.closedNow) this.closedTags = new Set();
     if (this.project.globalEvents && this.project.globalEvents.length) {
@@ -802,9 +834,9 @@ export class Runtime {
 
     // esperas
     if (this.waits.length) {
-      const due = this.waits.filter((w) => w.at <= this.time);
+      const due = this.waits.filter((w) => w.at <= this.totalTime + 1e-6);
       if (due.length) {
-        this.waits = this.waits.filter((w) => w.at > this.time);
+        this.waits = this.waits.filter((w) => w.at > this.totalTime + 1e-6);
         for (const w of due) this.runActions(w.ev, w.start, w.ctx);
       }
     }
@@ -949,7 +981,17 @@ export class Runtime {
       if (a.type === 'sys.wait') {
         const secs = this.eval(a.params?.s ?? 1, null, ctx);
         const snap = { sol: new Map([...ctx.sol].map(([k, v]) => [k, v.slice()])) };
-        this.waits.push({ at: this.time + Math.max(0, Number(secs) || 0), ev, start: i + 1, ctx: snap });
+        this.waits.push({ at: this.totalTime + Math.max(0, Number(secs) || 0), ev, start: i + 1, ctx: snap });
+        return;
+      }
+      if (a.type === 'sys.countdown') {
+        // a contagem também segura as ações seguintes até terminar
+        const from = Math.max(1, Math.min(10, Math.round(Number(this.eval(a.params?.from ?? 3, null, ctx)) || 3)));
+        const fin = String(a.params?.final ?? 'VAI!');
+        this.countdown = { n: from, t: 0, fin, freeze: a.params?.freeze !== false, color: a.params?.color || '#ffd166', done: false };
+        this._cdBeep(false);
+        const snap = { sol: new Map([...ctx.sol].map(([k, v]) => [k, v.slice()])) };
+        this.waits.push({ at: this.totalTime + from, ev, start: i + 1, ctx: snap });
         return;
       }
       this._pDepth++;
@@ -1112,9 +1154,40 @@ export class Runtime {
       g.fillRect(0, 0, cw, ch);
       g.globalAlpha = 1;
     }
+    if (this.countdown) this._drawCountdown(g, cw, ch);
     if (this.msg) this._drawMessage(g, cw, ch);
     if (v.clip) g.restore();
     if (this.trans) this._drawTrans(g, cw, ch);
+  }
+
+  _cdBeep(last) {
+    audio.play({ id: last ? '__cd_go' : '__cd', synth: last
+      ? { wave: 'square', freq: 1046, dur: 0.45, vol: 0.22, sustain: 0.4, duty: 0.5 }
+      : { wave: 'square', freq: 523, dur: 0.18, vol: 0.2, sustain: 0.3, duty: 0.5 } });
+  }
+
+  _drawCountdown(g, cw, ch) {
+    const cd = this.countdown;
+    const txt = cd.n > 0 ? String(cd.n) : cd.fin;
+    if (!txt) return;
+    const k = Math.min(cw, ch);
+    const pop = 1 + Math.max(0, 0.35 - cd.t) * 1.6; // cresce e assenta a cada número
+    const alpha = cd.n > 0 ? 1 : Math.max(0, 1 - cd.t * 1.4);
+    if (cd.freeze && cd.n > 0) { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, cw, ch); }
+    g.save();
+    g.globalAlpha = alpha;
+    g.translate(cw / 2, ch / 2);
+    g.scale(pop, pop);
+    const size = Math.round(k * (txt.length > 2 ? 0.16 : 0.3));
+    g.font = `900 ${size}px system-ui, -apple-system, Roboto, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(4, size * 0.12);
+    g.strokeStyle = '#1b1530';
+    g.strokeText(txt, 0, 0);
+    g.fillStyle = cd.n > 0 ? '#ffffff' : cd.color;
+    g.fillText(txt, 0, 0);
+    g.restore();
   }
 
   _drawTrans(g, cw, ch) {

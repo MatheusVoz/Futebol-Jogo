@@ -3,6 +3,7 @@
 // linha, retângulo, círculo, mover, espelho, quadros de animação com papel
 // vegetal (onion skin), tamanho da tela, importar imagem, desfazer.
 // =============================================================================
+import { removeBackground } from './bgremove.js';
 import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toast, PALETTE, pickColor, pickFile, readAsDataURL, segmented, numberInput, field } from './ui.js';
 import { hexToRgb, rgbToHex, loadImage } from '../core/util.js';
 
@@ -229,48 +230,8 @@ export async function openPixelEditor(project, imageId, opts = {}) {
     }
     fg.putImageData(new ImageData(out, f.width, f.height), 0, 0);
   }
-  /** Apaga o fundo: a cor mais comum nas bordas, a partir das bordas (com tolerância). */
-  function removeBg(f, tol = 42) {
-    const W = f.width, H = f.height;
-    const fg = f.getContext('2d');
-    const d = fg.getImageData(0, 0, W, H);
-    const D = d.data;
-    const count = new Map();
-    const border = [];
-    for (let x = 0; x < W; x++) border.push([x, 0], [x, H - 1]);
-    for (let y = 1; y < H - 1; y++) border.push([0, y], [W - 1, y]);
-    for (const [x, y] of border) {
-      const i = (y * W + x) * 4;
-      if (D[i + 3] < 20) continue;
-      const key = (D[i] >> 3) << 10 | (D[i + 1] >> 3) << 5 | (D[i + 2] >> 3);
-      count.set(key, (count.get(key) || 0) + 1);
-    }
-    if (!count.size) return 0;
-    let best = 0, bestN = 0;
-    for (const [k, n] of count) if (n > bestN) { best = k; bestN = n; }
-    if (bestN < border.length * 0.15) return 0;
-    const br = ((best >> 10) & 31) * 8 + 4, bg = ((best >> 5) & 31) * 8 + 4, bb = (best & 31) * 8 + 4;
-    const near = (i) => D[i + 3] >= 20 && Math.abs(D[i] - br) + Math.abs(D[i + 1] - bg) + Math.abs(D[i + 2] - bb) <= tol * 1.5;
-    const seen = new Uint8Array(W * H);
-    const stack = [];
-    for (const [x, y] of border) stack.push(y * W + x);
-    let n = 0;
-    while (stack.length) {
-      const p = stack.pop();
-      if (seen[p]) continue;
-      seen[p] = 1;
-      const i = p * 4;
-      if (!near(i)) continue;
-      D[i + 3] = 0; n++;
-      const x = p % W, y = (p / W) | 0;
-      if (x > 0) stack.push(p - 1);
-      if (x < W - 1) stack.push(p + 1);
-      if (y > 0) stack.push(p - W);
-      if (y < H - 1) stack.push(p + W);
-    }
-    fg.putImageData(d, 0, 0);
-    return n;
-  }
+  /** Apaga o fundo a partir das bordas, parando nos contornos. */
+  function removeBg(f) { return removeBackground(f, { soft: false }); }
 
   function resizeDialog() {
     let w = st.W, hh = st.H;

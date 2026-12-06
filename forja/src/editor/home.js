@@ -11,7 +11,9 @@ import { uid, clone } from '../core/util.js';
 import { deleteAllVersions } from './versions.js';
 import { setArtStyle, artStyle } from '../assets/pix.js';
 import { renderSprite, SPRITES } from '../assets/art.js';
-import { drawPixelText, measurePixelText } from '../runtime/pixelfont.js';
+import { LOGO } from '../assets/logo.js';
+import { LESSONS, playLesson } from './lessons.js';
+import { iconSvg } from './icons.js';
 
 const thumbs = new Map(); // template id -> dataURL
 const tplProjects = new Map();
@@ -34,22 +36,21 @@ function tplThumb(t, img) {
   setTimeout(() => { const d = render(); if (d) thumbs.set(t.id, d); off(); }, 1500);
 }
 
-/** Logotipo em pixel art, desenhado com a mesma fonte dos jogos. */
-function pixelLogo() {
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const css = 3; // escala em px CSS
-  const k = Math.round(css * dpr);
-  const m = measurePixelText('FORJA', 1);
-  const c = h('canvas.logo-px', { width: (m.w + 2) * k, height: 9 * k });
-  c.style.width = ((m.w + 2) * css) + 'px';
-  c.style.height = (9 * css) + 'px';
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
-  drawPixelText(g, 'FORJA', 0, 0, { scale: k, color: '#e8823a', shadow: '#7a3c12' });
-  return c;
+/** Logotipo: o ícone da Forja e o nome. */
+function brand() {
+  return h('div.brand', h('img.brand-ic', { src: LOGO, alt: '' }), h('div.brand-tx', h('b', 'Forja'), h('small', 'Crie jogos sem programar')));
 }
 
 const TAGS = { plataforma: 'Plataforma 2D', nave: 'Tiro vertical', aventura: 'Visão de cima', futebol: 'Esporte', corredor: 'Corrida infinita', blocos: 'Arcade', vazio: 'Em branco' };
+const TAG_COLORS = { plataforma: '#4c8dff', nave: '#b28cff', aventura: '#3fd18a', futebol: '#2fc28a', corredor: '#ff9f1c', blocos: '#ff5d8f' };
+
+const TIPS = [
+  { color: '#4c8dff', icon: 'magic', t: 'Escreva "bola" em O que é isto? e o objeto já quica e rola.' },
+  { color: '#ff5d8f', icon: 'clock', t: 'Use "Contagem 3, 2, 1, VAI!" para começar a fase com emoção.' },
+  { color: '#3fd18a', icon: 'upload', t: 'Importou uma foto com fundo branco? A Forja tira o fundo sozinha.' },
+  { color: '#ff9f1c', icon: 'undo', t: 'Errou? O botão de desfazer lá em cima volta o que você fez.' },
+  { color: '#b28cff', icon: 'scene', t: 'Crie uma cena do tipo Menu para ter uma tela de começo com botão JOGAR.' },
+];
 
 /** "agora", "há 5 min", "há 3 h", "ontem", "12 mar" */
 export function relTime(ts) {
@@ -63,28 +64,43 @@ export function relTime(ts) {
   return dt.getDate() + ' ' + mes + (dt.getFullYear() !== new Date().getFullYear() ? ' ' + dt.getFullYear() : '');
 }
 
+const sprite = (key) => { const r = renderSprite(key); return r ? r.anims[0].frames[0] : ''; };
+
 export async function showHome() {
   const root = clear(app.root);
-  const grid = h('div.proj-grid');
-  const top = h('header.home-top', pixelLogo(), h('span.ver', 'v' + appVersion().replace(/^web$/, '1.0')), h('div.top-sp'),
+  const top = h('header.home-top', brand(), h('div.top-sp'),
     iconBtn('upload', importProject, 'Importar projeto (.forja)'),
     iconBtn('more', homeMenu, 'Mais'));
 
-  const tplRow = h('div.tpl-row');
-  for (const t of TEMPLATES) {
-    if (t.id === 'vazio') continue;
-    const img = h('img.tpl-img', { alt: '' });
-    const card = h('button.tpl', { type: 'button', class: t.orientation === 'portrait' ? 'port' : '' },
-      h('div.tpl-thumb', img),
-      h('div.tpl-tx', h('b', t.name), h('small', TAGS[t.id] || '')));
-    card.addEventListener('click', () => newProjectDialog(t.id));
-    tplRow.appendChild(card);
-    setTimeout(() => tplThumb(t, img), 30);
+  // faixa principal
+  const hero = h('section.hero',
+    h('div.hero-tx',
+      h('h1', 'Vamos criar um jogo?'),
+      h('p', 'Escolha um modelo pronto ou comece do zero. Sem escrever código.'),
+      h('div.hero-btns',
+        h('button.hero-btn.main', { type: 'button', onclick: () => newProjectDialog('vazio') }, icon('plus', 22), h('span', 'Criar jogo')),
+        h('button.hero-btn', { type: 'button', onclick: () => playLesson('evento') }, icon('play', 20), h('span', 'Aprender')))),
+    h('div.hero-art',
+      h('img.ha.a1', { src: sprite('heroi'), alt: '' }),
+      h('img.ha.a2', { src: sprite('moeda'), alt: '' }),
+      h('img.ha.a3', { src: sprite('slime'), alt: '' }),
+      h('img.ha.a4', { src: sprite('estrela'), alt: '' })));
+
+  // aulas
+  const lessonRow = h('div.lesson-row');
+  for (const L of LESSONS) {
+    const c = h('button.lesson', { type: 'button', style: { '--c': L.color } },
+      h('div.lesson-top', h('span.lesson-ic', { html: iconSvg(L.icon, 26) }), h('span.lesson-play', icon('play', 14), String(Math.round(L.steps.length * 3.6)) + ' s')),
+      h('b', L.title), h('small', L.desc));
+    c.addEventListener('click', () => playLesson(L.id));
+    lessonRow.appendChild(c);
   }
 
+  // projetos
+  const grid = h('div.proj-grid');
   const metas = await storage.list();
   const newTile = h('button.proj.proj-new', { type: 'button' },
-    h('div.proj-thumb', icon('plus', 26), 'Novo projeto'),
+    h('div.proj-thumb', h('span.new-ic', icon('plus', 26)), h('b', 'Novo jogo')),
     h('div.proj-row', h('div.proj-tx', h('b', ' '))));
   newTile.addEventListener('click', () => newProjectDialog('vazio'));
   grid.appendChild(newTile);
@@ -99,9 +115,27 @@ export async function showHome() {
     grid.appendChild(card);
   }
 
-  root.append(h('div.home', top,
-    h('section.home-sec', h('div.sec-head', h('h3', 'Projetos'), h('small', metas.length ? String(metas.length) : '')), grid),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Modelos')), tplRow)));
+  // modelos
+  const tplRow = h('div.tpl-row');
+  for (const t of TEMPLATES) {
+    if (t.id === 'vazio') continue;
+    const img = h('img.tpl-img', { alt: '' });
+    const card = h('button.tpl', { type: 'button', class: t.orientation === 'portrait' ? 'port' : '', style: { '--c': TAG_COLORS[t.id] || '#e8823a' } },
+      h('div.tpl-thumb', img),
+      h('div.tpl-tx', h('b', t.name), h('small.tag', TAGS[t.id] || '')));
+    card.addEventListener('click', () => newProjectDialog(t.id));
+    tplRow.appendChild(card);
+    setTimeout(() => tplThumb(t, img), 30);
+  }
+
+  // dicas
+  const tips = h('div.tip-row', TIPS.map((x) => h('div.tip', { style: { '--c': x.color } }, h('span.tip-ic', { html: iconSvg(x.icon, 20) }), h('p', x.t))));
+
+  root.append(h('div.home', top, hero,
+    h('section.home-sec', h('div.sec-head', h('h3', 'Aulas rápidas'), h('small', 'veja como fazer cada coisa')), lessonRow),
+    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos'), h('small', metas.length ? String(metas.length) : '')), grid),
+    h('section.home-sec', h('div.sec-head', h('h3', 'Comece com um modelo'), h('small', 'já dá para jogar')), tplRow),
+    h('section.home-sec', h('div.sec-head', h('h3', 'Você sabia?')), tips)));
 }
 
 async function homeMenu() {

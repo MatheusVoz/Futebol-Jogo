@@ -14,6 +14,7 @@ import { paramsForm, kindIcon } from './params.js';
 import { openPixelEditor } from './pixel.js';
 import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
+import { removeBackground, checker } from './bgremove.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 
 let current = null; // id do objeto aberto
@@ -146,7 +147,7 @@ function renderDetail(el, o) {
   // ---- comportamentos
   if (o.kind !== 'joystick' && o.kind !== 'button') {
     const bs = h('section.card', h('h3', 'Comportamentos'));
-    bs.appendChild(identityBox(o, p));
+    bs.appendChild(identitySummary(o));
     o.behaviors.forEach((b, idx) => {
       const def = BEHAVIORS[b.type];
       if (!def) return;
@@ -164,7 +165,7 @@ function renderDetail(el, o) {
       body.appendChild(paramsForm(def.params, values, { project: p, obj: o, scene: app.scene }, (id, v) => { b.params[id] = v; ch(); }));
       bs.appendChild(card);
     });
-    bs.appendChild(btn('Adicionar comportamento', () => addBehavior(o), { icon: 'plus', cls: 'ghost wide' }));
+    bs.appendChild(btn('Adicionar comportamento', () => addBehavior(o), { icon: 'plus', cls: 'primary wide' }));
     el.appendChild(bs);
   }
 
@@ -343,42 +344,67 @@ function splitDialog(im) {
   return new Promise((resolve) => {
     let res = null;
     let cols = 1, rows = 1;
+    let cut = true; // tirar o fundo
+    // cópia reduzida (o mesmo tamanho que vai ser importado) para a prévia
+    const k0 = Math.min(1, 512 / Math.max(im.width, im.height));
+    const base = document.createElement('canvas');
+    base.width = Math.max(1, Math.round(im.width * k0)); base.height = Math.max(1, Math.round(im.height * k0));
+    const bgx = base.getContext('2d'); bgx.imageSmoothingEnabled = k0 < 1; bgx.drawImage(im, 0, 0, base.width, base.height);
+    let cutCache = null;
+    const processed = () => {
+      if (!cut) return base;
+      if (cutCache && cutCache.key === cols + 'x' + rows) return cutCache.cv;
+      const out = document.createElement('canvas');
+      out.width = base.width; out.height = base.height;
+      const og = out.getContext('2d');
+      const fw = Math.floor(base.width / cols), fh = Math.floor(base.height / rows);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const fr = document.createElement('canvas'); fr.width = fw; fr.height = fh;
+        fr.getContext('2d').drawImage(base, c * fw, r * fh, fw, fh, 0, 0, fw, fh);
+        removeBackground(fr);
+        og.drawImage(fr, c * fw, r * fh);
+      }
+      cutCache = { key: cols + 'x' + rows, cv: out };
+      return out;
+    };
     sheet({
       title: 'Importar imagem',
       onClose: () => resolve(res),
       content(body) {
         const cv = h('canvas.split-cv');
         const drawPv = () => {
-          const k = Math.min(280 / im.width, 200 / im.height, 8);
-          cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+          const src = processed();
+          const k = Math.min(300 / src.width, 220 / src.height, 8);
+          cv.width = Math.round(src.width * k); cv.height = Math.round(src.height * k);
           const g = cv.getContext('2d');
-          g.imageSmoothingEnabled = false;
-          g.drawImage(im, 0, 0, cv.width, cv.height);
+          checker(g, cv.width, cv.height, 10);
+          g.imageSmoothingEnabled = src.width < cv.width / 2 ? false : true;
+          g.drawImage(src, 0, 0, cv.width, cv.height);
           g.strokeStyle = '#ff8a3d'; g.lineWidth = 2;
           for (let c = 1; c < cols; c++) { const x = (cv.width / cols) * c; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, cv.height); g.stroke(); }
           for (let r = 1; r < rows; r++) { const y = (cv.height / rows) * r; g.beginPath(); g.moveTo(0, y); g.lineTo(cv.width, y); g.stroke(); }
         };
-        body.append(h('p.help', `Imagem de ${im.width}×${im.height} px. Se for uma folha de sprites (vários quadros de animação lado a lado), informe colunas e linhas.`), cv,
-          h('div.row2', field('Colunas', numberInput(1, (v) => { cols = Math.max(1, Math.round(v)); drawPv(); }, { min: 1, max: 32 })), field('Linhas', numberInput(1, (v) => { rows = Math.max(1, Math.round(v)); drawPv(); }, { min: 1, max: 32 }))));
+        body.append(
+          h('div.tgl-row.cut-row', h('span', h('b', 'Tirar o fundo'), h('small', 'O xadrez mostra o que ficou transparente. O branco de dentro do desenho continua.')), toggle(cut, (v) => { cut = v; drawPv(); })),
+          cv,
+          h('p.help', `Imagem de ${im.width}×${im.height} px. É uma folha com vários quadros de animação? Diga quantas colunas e linhas.`),
+          h('div.row2', field('Colunas', numberInput(1, (v) => { cols = Math.max(1, Math.round(v)); cutCache = null; drawPv(); }, { min: 1, max: 32 })), field('Linhas', numberInput(1, (v) => { rows = Math.max(1, Math.round(v)); cutCache = null; drawPv(); }, { min: 1, max: 32 }))));
         drawPv();
       },
       actions: [
         { label: 'Cancelar', onClick: (s) => s.close() },
         {
           label: 'Importar', primary: true, onClick: (s) => {
-            const fw = Math.floor(im.width / cols), fh = Math.floor(im.height / rows);
+            const src = processed();
+            const fw = Math.floor(src.width / cols), fh = Math.floor(src.height / rows);
             const list = [];
-            const maxSide = 512;
-            const k = Math.min(1, maxSide / Math.max(fw, fh));
             for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-              const cv = document.createElement('canvas');
-              cv.width = Math.round(fw * k); cv.height = Math.round(fh * k);
-              const g = cv.getContext('2d');
-              g.imageSmoothingEnabled = k < 1;
-              g.drawImage(im, c * fw, r * fh, fw, fh, 0, 0, cv.width, cv.height);
-              list.push(cv.toDataURL('image/png'));
+              const fr = document.createElement('canvas');
+              fr.width = fw; fr.height = fh;
+              fr.getContext('2d').drawImage(src, c * fw, r * fh, fw, fh, 0, 0, fw, fh);
+              list.push(fr.toDataURL('image/png'));
             }
-            res = { list, w: Math.round(fw * k), h: Math.round(fh * k) };
+            res = { list, w: fw, h: fh };
             s.close();
           },
         },
@@ -389,20 +415,34 @@ function splitDialog(im) {
 
 // ---------------------------------------------------------------- comportamentos
 // ---------------------------------------------------------------- O que é isto?
-function identityBox(o, p) {
+/** Linha no topo dos comportamentos: o que o objeto é (ou um convite para dizer). */
+function identitySummary(o) {
   const cur = IDENTITIES.find((i) => i.id === o.identity);
-  const result = h('div.idt-result', cur ? h('span', h('b', 'É ' + (o.identityText || cur.label).toLowerCase() + ': '), cur.says) : h('span', 'Escreva o que o objeto é (bola, jogador, moeda, chão...) e ele já sai funcionando.'));
+  const b = h('button.idt-sum', { type: 'button', class: cur ? 'set' : '' },
+    h('span.idt-sum-ic', { html: iconSvg('magic', 20) }),
+    cur ? h('span', h('b', 'É ' + (o.identityText || cur.label).toLowerCase()), h('small', cur.says))
+      : h('span', h('b', 'O que é isto?'), h('small', 'Diga o que o objeto é (bola, jogador, moeda...) e ele já sai funcionando')),
+    icon('chevronRight', 18));
+  b.addEventListener('click', () => addBehavior(o, true));
+  return b;
+}
+
+/** Caixinha "O que é isto?": escrever a palavra aplica tudo e fecha. */
+function identityBox(o, p, done) {
+  const cur = IDENTITIES.find((i) => i.id === o.identity);
+  const result = h('div.idt-result', cur ? h('span', h('b', 'Agora é ' + (o.identityText || cur.label).toLowerCase() + ': '), cur.says) : h('span', 'Escreva o que o objeto é e toque em Pronto. Ex.: bola, jogador, moeda, chão, poção de velocidade.'));
   const input = h('input.idt-input', { type: 'text', value: o.identityText || '', placeholder: 'Ex.: ' + ((matchIdentity(o.name) || {}).label || 'bola').toLowerCase(), enterkeyhint: 'done', maxlength: 40 });
   const run = (text) => {
     const idt = matchIdentity(text);
     if (!idt) {
       clear(result);
-      result.append(h('span.idt-miss', 'Não conheço "' + text.trim() + '". Tente uma das sugestões abaixo.'));
+      result.append(h('span.idt-miss', 'Não conheço "' + text.trim() + '". Toque numa das ideias abaixo ou escolha um comportamento na lista.'));
       return;
     }
     const msg = applyIdentity(p, o, idt, text, app.scene);
     toast('Agora ' + o.name + ' é ' + idt.label.toLowerCase() + ': ' + msg);
     app.commit({ render: true });
+    done && done();
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim()) run(input.value); } });
   const go = btn('Pronto', () => { if (input.value.trim()) run(input.value); }, { cls: 'primary' });
@@ -414,30 +454,62 @@ function identityBox(o, p) {
     chips, result);
 }
 
-async function addBehavior(o) {
+/** Adicionar comportamento: primeiro a caixinha "O que é isto?", depois a lista completa. */
+function addBehavior(o, focusIdentity = false) {
+  const p = app.project;
   const groups = {};
   for (const def of Object.values(BEHAVIORS)) {
     if (def.hidden) continue;
     if (def.kinds && !def.kinds.includes(o.kind)) continue;
     (groups[def.group || 'Outros'] = groups[def.group || 'Outros'] || []).push(def);
   }
-  const opts = [];
-  for (const [g, list] of Object.entries(groups)) {
-    opts.push({ header: g });
-    for (const d of list) opts.push({ value: d.type, label: d.label, desc: d.desc, icon: d.icon || 'magic', color: '#ff9f1c33', danger: false });
-  }
-  const type = await choose('Adicionar comportamento', opts, { search: true });
-  if (!type) return;
-  if (o.behaviors.some((b) => b.type === type)) { toast('Este objeto já tem esse comportamento'); return; }
-  const params = {};
-  const player = findPlayer(app.project);
-  for (const prm of BEHAVIORS[type].params) {
-    if (prm.type === 'object' && (prm.id === 'target' || prm.id === 'by') && player && player !== o) params[prm.id] = player.id;
-  }
-  o.behaviors.push({ id: uid('bh'), type, enabled: true, params });
-  app.commit();
-  toast(BEHAVIORS[type].label + ' adicionado');
+  sheet({
+    title: 'Adicionar comportamento',
+    full: true,
+    content(body, api) {
+      body.appendChild(identityBox(o, p, () => api.close()));
+      body.appendChild(h('h3', 'Ou escolha um comportamento'));
+      const search = h('input.inp.beh-search', { type: 'search', placeholder: 'Buscar (pular, atirar, seguir...)' });
+      body.appendChild(search);
+      const list = h('div');
+      body.appendChild(list);
+      const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const draw = () => {
+        clear(list);
+        const q = norm(search.value.trim());
+        for (const [g, defs] of Object.entries(groups)) {
+          const vis = defs.filter((d) => !q || norm(d.label + ' ' + (d.desc || '')).includes(q));
+          if (!vis.length) continue;
+          list.appendChild(h('h4', g));
+          const l = h('div.blk-list');
+          for (const d of vis) {
+            const has = o.behaviors.some((b) => b.type === d.type);
+            const b = h('button.blk-pick', { type: 'button', class: has ? 'off' : '', style: { '--c': GROUP_COLORS[g] || '#ff9f1c' } },
+              h('span.blk-ic', { html: iconSvg(d.icon || 'magic', 20) }),
+              h('span.blk-pick-tx', h('b', d.label, has ? h('span.beh-tag', 'já tem') : null), d.desc ? h('small', d.desc) : null));
+            b.addEventListener('click', () => {
+              if (has) { toast('Este objeto já tem esse comportamento'); return; }
+              const params = {};
+              const player = findPlayer(p);
+              for (const prm of d.params) if (prm.type === 'object' && (prm.id === 'target' || prm.id === 'by') && player && player !== o) params[prm.id] = player.id;
+              o.behaviors.push({ id: uid('bh'), type: d.type, enabled: true, params });
+              api.close();
+              app.commit();
+              toast(d.label + ' adicionado');
+            });
+            l.appendChild(b);
+          }
+          list.appendChild(l);
+        }
+      };
+      search.addEventListener('input', draw);
+      draw();
+      if (focusIdentity) setTimeout(() => body.querySelector('.idt-input')?.focus(), 250);
+    },
+  });
 }
+
+const GROUP_COLORS = { Movimento: '#4c8dff', Inimigos: '#e5484d', Jogo: '#3fae6a', Efeitos: '#8e7cf0', 'Colisão': '#ff7a3d', 'Câmera': '#18b5c9', Toque: '#2fc28a', Outros: '#ff9f1c' };
 
 // ---------------------------------------------------------------- colisão
 function collisionCard(o, ch) {

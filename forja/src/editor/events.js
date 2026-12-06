@@ -10,6 +10,17 @@ import { newEvent, newCond, newAct, newComment, newGroup, objList, objThumb } fr
 import { paramsForm, blockSegments, pickObject } from './params.js';
 import { recipesFlow } from './recipes.js';
 import { iconSvg } from './icons.js';
+import { ensureVar } from '../assets/library.js';
+
+const FAV_CONDS = [
+  ['sys.start', 'Quando a cena começar'], ['obj.collides', 'Quando um encostar no outro'], ['obj.tapped', 'Quando tocar no objeto'],
+  ['sys.every', 'A cada X segundos'], ['ctl.pressed', 'Quando apertar um botão'], ['time.timerEnd', 'Quando o tempo acabar'],
+];
+const FAV_ACTS = [
+  ['sys.wait', 'Esperar segundos'], ['sys.countdown', 'Contagem 3, 2, 1, VAI!'], ['time.timer', 'Cronômetro'],
+  ['sys.timeScale', 'Velocidade do jogo'], ['obj.destroy', 'Destruir objeto'], ['var.add', 'Somar pontos'],
+  ['sys.goto', 'Ir para outra cena'], ['snd.play', 'Tocar som'], ['sys.dialog', 'Personagem fala'],
+];
 import { uid, clone } from '../core/util.js';
 
 let clipboard = null; // { kind:'event'|'cond'|'act', data }
@@ -184,18 +195,18 @@ function renderEvent(ev, list, idx, depth, counter) {
   const fold = head.querySelector('.ev-fold');
   if (fold) fold.addEventListener('click', () => { if (collapsed.has(ev.id)) collapsed.delete(ev.id); else collapsed.add(ev.id); render(); });
 
-  const conds = h('div.ev-conds', h('div.ev-label', ev.else && !ev.conds.length ? 'senão' : 'condições'));
-  if (!ev.conds.length) conds.appendChild(h('div.ev-always', icon('refresh', 16), ev.else ? 'se o evento anterior não rodou' : 'a cada quadro'));
+  const conds = h('div.ev-conds', h('div.ev-label', icon('flag', 13), ev.else && !ev.conds.length ? 'senão' : 'quando isto acontecer'));
+  if (!ev.conds.length) conds.appendChild(h('div.ev-always', icon('refresh', 16), ev.else ? 'se o evento anterior não rodou' : 'o tempo todo'));
   ev.conds.forEach((c, ci) => {
     if (ci > 0) conds.appendChild(h('div.ev-join', ev.mode === 'or' ? 'ou' : 'e'));
     conds.appendChild(blockRow(c, CONDS[c.type], () => editBlock(ev, 'cond', ci)));
   });
-  conds.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'cond') }, icon('plus', 14), 'condição'));
+  conds.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'cond') }, icon('plus', 14), 'quando...'));
 
-  const acts = h('div.ev-acts', h('div.ev-label', 'ações'));
-  if (!ev.acts.length) acts.appendChild(h('div.ev-always', '(nenhuma)'));
+  const acts = h('div.ev-acts', h('div.ev-label', icon('play', 13), 'o jogo faz'));
+  if (!ev.acts.length) acts.appendChild(h('div.ev-always', 'nada ainda: toque em "+ fazer..."'));
   ev.acts.forEach((a, ai) => acts.appendChild(blockRow(a, ACTS[a.type], () => editBlock(ev, 'act', ai))));
-  acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 14), 'ação'));
+  acts.appendChild(h('button.ev-add', { type: 'button', onclick: () => addBlockFlow(ev, 'act') }, icon('plus', 14), 'fazer...'));
 
   card.append(head, h('div.ev-body', conds, acts));
   const wrap = h('div.ev-wrap', card);
@@ -338,7 +349,24 @@ function pickBlock(kind) {
             b.addEventListener('click', () => step2({ cat: id }));
             gen.appendChild(b);
           }
-          body.append(h('h3', 'Geral'), gen);
+          const fav = kind === 'cond' ? FAV_CONDS : FAV_ACTS;
+          const fg = h('div.fav-grid');
+          for (const [type, txt] of fav) {
+            const d = table[type];
+            if (!d) continue;
+            const cat = CATEGORIES[d.cat] || CATEGORIES.sys;
+            const b = h('button.fav-it', { type: 'button', style: { '--c': cat.color } }, h('span.fav-ic', { html: iconSvg(d.icon || cat.icon, 22) }), h('span', txt));
+            b.addEventListener('click', () => {
+              // blocos de objeto: escolhe o objeto primeiro
+              if (d.scope === 'object' || d.objectCond) {
+                const objs = objList(p).filter((o) => blocksForObject(table, o).includes(d));
+                if (!objs.length) { toast('Crie um objeto primeiro'); return; }
+                pickObject(p, { title: 'Com qual objeto?', filter: (o) => objs.includes(o) }).then((id) => { if (id) step3(d, p.objects[id]); });
+              } else step3(d, null);
+            });
+            fg.appendChild(b);
+          }
+          body.append(h('h3', 'Mais usados'), fg, h('h3', 'Todos os blocos'), gen);
           const objs = objList(p);
           if (objs.length) {
             const og = h('div.cat-grid.objs');
@@ -394,7 +422,10 @@ function pickBlock(kind) {
           upd();
           body.append(pv, def.help ? h('p.help', def.help) : null);
           body.appendChild(paramsForm(def.params, node.params, { project: p, obj, scene: app.scene }, upd));
-          body.appendChild(btn(kind === 'cond' ? 'Adicionar condição' : 'Adicionar ação', () => { res = node; api.close(); }, { icon: 'check', cls: 'primary wide' }));
+          body.appendChild(btn(kind === 'cond' ? 'Adicionar condição' : 'Adicionar ação', () => {
+            for (const prm of def.params) if (prm.type === 'var' && node.params[prm.id] && !p.globals.some((g) => g.name === node.params[prm.id])) ensureVar(p, node.params[prm.id], 0);
+            res = node; api.close();
+          }, { icon: 'check', cls: 'primary wide' }));
         };
         step1();
       },

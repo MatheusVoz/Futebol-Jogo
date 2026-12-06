@@ -6,8 +6,9 @@
 // Também pode gerar um PNG solto: node android/make_icons.mjs --png saida.png forja 512
 // =============================================================================
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright'); // instalado globalmente ou em node_modules
@@ -88,7 +89,30 @@ const args = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.setContent('<!doctype html><body></body>');
-const render = (kind, size, mode) => page.evaluate(`(${draw.toString()})(${JSON.stringify(kind)}, ${size}, ${JSON.stringify(mode)})`);
+// ícone da Forja: a arte em android/forja_icon.png (cantos já transparentes)
+const ART = join(dirname(fileURLToPath(import.meta.url)), 'forja_icon.png');
+const artUrl = existsSync(ART) ? 'data:image/png;base64,' + readFileSync(ART).toString('base64') : null;
+async function drawArt(url, size, mode) {
+  const im = new Image();
+  await new Promise((r) => { im.onload = r; im.src = url; });
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  if (mode === 'full') {
+    // ícone adaptável: fundo escuro sangrado e a arte dentro da zona visível
+    g.fillStyle = '#140f10'; g.fillRect(0, 0, size, size);
+    const k = 0.8 * size, o = (size - k) / 2;
+    g.drawImage(im, o, o, k, k);
+  } else if (mode === 'legacy') {
+    const m = size * 0.03;
+    g.drawImage(im, m, m, size - 2 * m, size - 2 * m);
+  } else g.drawImage(im, 0, 0, size, size);
+  return c.toDataURL('image/png').split(',')[1];
+}
+const render = (kind, size, mode) => (kind === 'forja' && artUrl)
+  ? page.evaluate(`(${drawArt.toString()})(${JSON.stringify(artUrl)}, ${size}, ${JSON.stringify(mode)})`)
+  : page.evaluate(`(${draw.toString()})(${JSON.stringify(kind)}, ${size}, ${JSON.stringify(mode)})`);
 
 if (args[0] === '--png') {
   const [, out, kind = 'forja', size = '512'] = args;
