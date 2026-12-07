@@ -866,10 +866,10 @@ export class Runtime {
       const tr = this.trans;
       tr.t += rawDt;
       if (tr.phase === 'out' && tr.t >= tr.dur) {
-        this.loadScene(tr.target);
+        if (tr.target) this.loadScene(tr.target); // sem destino: só o efeito na tela
         tr.phase = 'in'; tr.t = 0;
       } else if (tr.phase === 'in' && tr.t >= tr.dur) this.trans = null;
-      if (tr.phase === 'out') return;
+      if (tr.phase === 'out' && tr.target) return;
     }
     if (this.countdown) {
       const cd = this.countdown;
@@ -1441,6 +1441,8 @@ export class Runtime {
   _drawInst(g, inst, x, y) {
     const obj = inst.obj;
     if (inst.blinkT > 0 && Math.floor(inst.blinkT * 12) % 2 === 0) return;
+    // vídeo ainda carregando: não mostra nada (nem a foto guardada), para começar direto do início
+    if (inst.video && !(inst.video.readyState >= 2 && inst.video.videoWidth)) return;
     let text = null, ratio = null;
     if (obj.kind === 'text') text = this.interp(inst.text, inst, null);
     let value = null, max = null;

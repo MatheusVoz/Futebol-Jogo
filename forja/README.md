@@ -73,7 +73,8 @@ dentro de uma bola de futebol continua; só o fundo some.
 pular em cima do inimigo, ele morre". A Forja mostra na hora os blocos que vai criar e o evento funciona de verdade no
 jogo. Ela entende tocar, encostar, pegar, pular em cima, cair no buraco, pontos chegarem a 10, a cada 3 segundos e
 contagem. Do lado do "faz", entende morrer, sumir, ganhar pontos, perder vida, ir para a próxima fase, mostrar
-mensagem, tremer a tela, ficar super rápido e outros. Quando não entende uma frase, avisa em laranja o que falta.
+mensagem, tremer ou piscar a tela, efeitos de cortina, escurecer, clarão e círculo, parar a música, ficar super rápido e
+outros. Também entende "quando o vídeo acabar". Quando não entende uma frase, avisa em laranja o que falta.
 
 **Tipos de cena:** ao criar uma cena, escolha Fase, Menu ou carregamento, ou Cutscene. Toda cena nova começa vazia:
 sem objetos e sem eventos prontos, só com o que você colocar.

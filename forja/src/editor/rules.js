@@ -85,6 +85,12 @@ function findMentions(p, t) {
 // cada uma: re (no texto sem acento) e build(m, ctx) -> { conds, kind, A, B } | { error }
 const COND_RULES = [
   { re: /(cena|fase|jogo|partida) (comecar|comeca|iniciar|inicia|abrir|abre|carregar)|^comecar|^iniciar|no inicio|no comeco/, build: () => ({ conds: [newCond('sys.start')], kind: 'start' }) },
+  { re: /(video|animacao|filme|gif) (acabar|terminar|acaba|termina|parar|chegar ao fim)|(acabar|terminar) o (video|filme)/, build: (m, c) => {
+    const vids = objList(c.p).filter((o) => o.image && c.p.images[o.image] && c.p.images[o.image].video);
+    const A = c.before(m)[0]?.o || c.after(m)[0]?.o || vids[0] || null;
+    if (!A) return { error: 'Não achei nenhum vídeo neste jogo. Importe um vídeo num objeto primeiro.' };
+    return { conds: [newCond('obj.animEnded', A.id)], kind: 'animend', A };
+  } },
   { re: /contagem (regressiva )?(acabar|terminar|acaba|termina)/, build: () => ({ conds: [newCond('sys.countdownEnd')], kind: 'cdend' }) },
   { re: /(tempo|cronometro) (acabar|terminar|acaba|termina|zerar|zera|esgotar|chegar a 0)/, build: (m, c) => { ensureVar(c.p, 'tempo', 0); return { conds: [newCond('time.timerEnd', null, { var: 'tempo' })], kind: 'timer' }; } },
   { re: new RegExp('a cada ' + NUMRE + '? ?segundos?'), build: (m) => ({ conds: [newCond('sys.every', null, { s: num(m[1]) })], kind: 'every' }) },
@@ -190,7 +196,8 @@ const ACT_RULES = [
   } },
   { re: /(vai|ir|volta|voltar|leva|levar|muda|mudar|troca|trocar) (para|pra|pro|de) (a |o )?(cena |fase |tela )?([a-z0-9]+( [0-9]+)?)/, build: (m, c) => {
     const want = m[5].trim();
-    const sc = c.p.scenes.find((s) => norm(s.name) === want) || c.p.scenes.find((s) => norm(s.name).startsWith(want)) || (/(inicio|comeco|menu)/.test(want) ? c.p.scenes.find((s) => /menu|inicio/.test(norm(s.name))) : null);
+    const full = ((m[4] || '') + m[5]).trim(); // "fase 1" (o nome da cena pode começar com "fase")
+    const sc = c.p.scenes.find((s) => norm(s.name) === full) || c.p.scenes.find((s) => norm(s.name) === want) || c.p.scenes.find((s) => norm(s.name).startsWith(full)) || c.p.scenes.find((s) => norm(s.name).startsWith(want)) || (/(inicio|comeco|menu)/.test(want) ? c.p.scenes.find((s) => /menu|inicio/.test(norm(s.name))) : null);
     if (!sc) return { error: 'Não achei a cena "' + want + '". Cenas: ' + c.p.scenes.map((s) => s.name).join(', ') + '.' };
     return [newAct('sys.goto', null, { scene: sc.id, trans: 'fade', dur: 0.45 })];
   } },
@@ -206,6 +213,15 @@ const ACT_RULES = [
     return [newAct('snd.music', null, { music: ex ? ex.id : ensureMusic(c.p, SONG_LIST[0].value) })];
   } },
   { re: /(toca|tocar|tocara|faz|fazer|solta|soltar)( um| o)? (som|barulho)( de| da| do)? ?([a-z]+)?/, build: (m, c) => [newAct('snd.play', null, { sound: ensureSound(c.p, soundPreset(m[5])), vol: 100 })] },
+  { re: /(efeito|transicao|animacao)( de| da| do)? ?(cortina|cortinas|escurecer|escurece|escuro|preto|fade|clarao|branco|luz|circulo|iris|bola|quadrados|quadradinhos|blocos)?|\b(cortina|cortinas)\b|(tela|cena) (escurece|clareia|abre|se abre)|(abre|abrir) a (tela|cena|cortina)|clarao/, test: (m) => !!(m[3] || m[4] || m[5] || m[7] || /clarao/.test(m[0])), build: (m, c) => {
+    const w = m[3] || m[4] || m[8] === 'cortina' && 'cortina' || (/clare|clarao/.test(m[0]) ? 'clarao' : /escurece/.test(m[0]) ? 'escurecer' : 'cortina');
+    const kind = ({ cortina: 'wipe', cortinas: 'wipe', escurecer: 'fade', escurece: 'fade', escuro: 'fade', preto: 'fade', fade: 'fade', sumir: 'fade', clarao: 'white', branco: 'white', luz: 'white', circulo: 'iris', iris: 'iris', bola: 'iris', quadrados: 'blocks', quadradinhos: 'blocks', blocos: 'blocks' })[w] || 'wipe';
+    return [newAct('cam.transition', null, { trans: kind, mode: c.ctx.kind === 'start' ? 'in' : 'both', dur: 0.8 })];
+  } },
+  { re: /(pisca|piscar|piscada) (a |na )?tela|flash/, build: () => [newAct('cam.flash', null, { color: '#ffffff', s: 0.25 })] },
+  { re: /\bzoom\b|(aproxima|aproximar) a camera/, build: () => [newAct('cam.zoom', null, { z: 150 })] },
+  { re: /(para|parar|desliga|desligar|tira|tirar) a musica|sem musica/, build: () => [newAct('snd.stopMusic')] },
+  { re: /(mostra|mostrar|fica visivel|ficar visivel)/, test: (m, c) => !c.quote && c.mentions.length > 0, build: (m, c) => [newAct('obj.setVisible', c.mentions[0].o.id, { show: 'show' })] },
   { re: /(tela|camera) (treme|tremer|balanca|balancar)|treme a tela|tremer a tela|\btreme\b/, build: () => [newAct('cam.shake', null, { f: 6, s: 0.3 })] },
   { re: /vibra|vibrar/, build: () => [newAct('sys.vibrate', null, { ms: 120 })] },
   { re: /(fica|ficar|ficara|ganha|ganhar|com) (super )?(rapido|rapida|veloz|velocidade|turbo)|corre mais|super velocidade/, build: (m, c) => power(c, 'speed') },
@@ -334,7 +350,11 @@ export function parseRule(p, scene, original) {
   while ((m = re.exec(actText))) { parts.push([last, m.index]); last = m.index + m[0].length; }
   parts.push([last, actText.length]);
   for (const [a, b] of parts) {
-    const clause = actText.slice(a, b).trim();
+    // tira palavras que não mudam nada: "faça um efeito de cortina" -> "efeito de cortina"
+    const clause = actText.slice(a, b).trim()
+      .replace(/^(por favor |entao |ai |e |que |eu quero que |quero que |deve |deveria |tem que |faca com que |faz com que )+/, '')
+      .replace(/^(faca|faz|fazer|fazendo|coloca|colocar|coloque|bota|botar|bote|da|dar|de|tenha|ter|tem|usa|usar|use|mostre)( um| uma| o| a)? (?=(efeito|transicao|animacao|tremida|tremer|zoom|flash|clarao|cortina|contagem|cronometro|pisca))/, '')
+      .trim();
     if (!clause || /^(ele|ela|entao|e|o jogo|isso)$/.test(clause)) continue;
     const off = actOff + a + (actText.slice(a, b).length - actText.slice(a, b).trimStart().length);
     const ms = inRange(actOff + a, actOff + b);
@@ -378,6 +398,10 @@ export function parseRule(p, scene, original) {
     const here = new Set(scene.instances.map((i) => i.obj));
     for (const o of [ctx.A, ctx.B]) if (o && !here.has(o.id) && o.kind !== 'sound') { problems.push('"' + o.name + '" não está na cena "' + scene.name + '". Abra a cena certa antes de escrever.'); break; }
   }
+  // efeito de transição + trocar de cena: vira a transição da própria troca
+  const gi = acts.findIndex((a) => a.type === 'sys.goto');
+  const ti = acts.findIndex((a) => a.type === 'cam.transition');
+  if (gi >= 0 && ti >= 0) { acts[gi].params.trans = acts[ti].params.trans; acts[gi].params.dur = 0.8; acts.splice(ti, 1); }
   const ok = cond && cond.conds.length && acts.length;
   const ev = ok ? newEvent(cond.conds, acts) : null;
   if (ev) ev.say = text;
@@ -394,6 +418,8 @@ export const RULE_EXAMPLES = [
   'Quando o jogador pegar a moeda, ganha 1 ponto e a moeda some',
   'Quando o jogador encostar no espinho, perde 1 vida',
   'Quando a cena começar, contagem regressiva',
+  'Quando a cena começar, efeito de cortina',
+  'Quando o vídeo acabar, vai para a próxima fase',
   'Quando os pontos chegarem a 10, vai para a próxima fase',
   'A cada 3 segundos aparece um inimigo',
   'Quando o jogador cair no buraco, recomeça a fase',

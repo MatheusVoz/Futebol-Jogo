@@ -294,6 +294,21 @@ defAct('cam.flash', {
   params: [{ id: 'color', label: 'cor', type: 'color', default: '#ffffff' }, { id: 's', label: 'segundos', type: 'number', default: 0.25 }],
   run: (rt, _, P) => { const d = Math.max(0.05, P.raw('s') === undefined ? 0.25 : P.n('s')); rt.flash = { color: P.raw('color') || '#fff', t: d, dur: d }; },
 });
+defAct('cam.transition', {
+  cat: 'cam', label: 'Efeito de transição', text: 'Efeito {trans} na tela ({mode})', icon: 'flash',
+  help: 'Abrir: a tela começa coberta e vai se abrindo (bom no começo da cena). Fechar e abrir: cobre e descobre.',
+  params: [
+    { id: 'trans', label: 'efeito', type: 'choice', default: 'wipe', options: TRANSITIONS.filter((t) => t.value !== 'none') },
+    { id: 'mode', label: 'como', type: 'choice', default: 'in', options: [{ value: 'in', label: 'Abrir' }, { value: 'both', label: 'Fechar e abrir' }] },
+    { id: 'dur', label: 'duração (s)', type: 'number', default: 0.8 },
+  ],
+  run: (rt, _, P) => {
+    if (rt.trans) return;
+    const d = Math.max(0.1, P.raw('dur') === undefined || P.raw('dur') === '' ? 0.8 : P.n('dur'));
+    const kind = P.raw('trans') || 'wipe';
+    rt.trans = P.raw('mode') === 'both' ? { phase: 'out', t: 0, dur: d / 2, target: null, kind } : { phase: 'in', t: 0, dur: d, kind };
+  },
+});
 defAct('cam.zoom', {
   cat: 'cam', label: 'Zoom da câmera', text: 'Zoom da câmera: {z}%', icon: 'zoom',
   params: [{ id: 'z', label: 'zoom %', type: 'number', default: 150 }],

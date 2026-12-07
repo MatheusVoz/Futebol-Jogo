@@ -409,7 +409,7 @@ async function importVideo(o, file) {
     const g = c.getContext('2d'); g.drawImage(cv, 0, 0); applyKey(g, c.width, c.height, res.key);
     return c.toDataURL('image/png');
   };
-  const frames = [poster(res.end === 'last' ? m.last : m.first)];
+  const frames = [poster(m.first)]; // a foto do vídeo é sempre o começo
   o.image = addImage(p, { name: o.name, w: m.w, h: m.h, video: m.src, end: res.end, sound: res.sound, key: res.key, anims: [{ name: 'padrao', fps: 1, loop: true, frames }] });
   fitObject(o, m.w, m.h);
   app.commit();
