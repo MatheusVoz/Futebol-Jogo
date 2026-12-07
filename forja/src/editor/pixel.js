@@ -29,19 +29,22 @@ export async function openPixelEditor(project, imageId, opts = {}) {
   if (!im) return;
   // decodifica todos os quadros
   const anims = [];
+  // tamanho real da imagem (sprites prontos têm mais detalhe que o tamanho no jogo)
+  const first = im.anims[0]?.frames[0] ? await loadImage(im.anims[0].frames[0]) : null;
+  const IW = first && first.width ? first.width : im.w, IH = first && first.height ? first.height : im.h;
   for (const a of im.anims) {
     const frames = [];
     for (const src of a.frames) {
-      const c = mk(im.w, im.h);
+      const c = mk(IW, IH);
       const img = await loadImage(src);
       if (img) c.getContext('2d').drawImage(img, 0, 0);
       frames.push(c);
     }
-    if (!frames.length) frames.push(mk(im.w, im.h));
+    if (!frames.length) frames.push(mk(IW, IH));
     anims.push({ name: a.name, fps: a.fps, loop: a.loop, frames });
   }
   const st = {
-    W: im.w, H: im.h, ai: Math.min(opts.anim || 0, anims.length - 1), fi: 0,
+    W: IW, H: IH, ai: Math.min(opts.anim || 0, anims.length - 1), fi: 0,
     tool: 'pencil', color: '#1a1423', size: 1, mirror: false, onion: true, grid: true,
     zoom: 8, ox: 0, oy: 0, undo: [], redo: [], resized: false, dirty: true,
     recent: [],

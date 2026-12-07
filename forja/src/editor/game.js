@@ -13,6 +13,22 @@ import { shrinkImage } from './scene.js';
 import { pickObject } from './params.js';
 import { listVersions, saveVersion, loadVersion, deleteVersion } from './versions.js';
 import { relTime } from './home.js';
+import { setArtStyle } from '../assets/pix.js';
+import { renderSprite } from '../assets/art.js';
+import { renderBackground } from '../assets/backgrounds.js';
+import { setSmoothText } from '../runtime/pixelfont.js';
+
+/** Redesenha as imagens prontas do projeto no novo estilo de arte. */
+function changeArtStyle(p, style) {
+  const s = p.settings;
+  s.artStyle = style; s.pixelArt = style === 'pixel';
+  setArtStyle(style); setSmoothText(style !== 'pixel');
+  for (const im of Object.values(p.images)) {
+    const r = im.spriteKey ? renderSprite(im.spriteKey) : im.bgKey ? renderBackground(im.bgKey) : null;
+    if (!r || r.anims.length !== im.anims.length) continue;
+    im.anims = r.anims.map((a, i) => ({ ...im.anims[i], frames: a.frames.slice() }));
+  }
+}
 
 function mount(el) { el.classList.add('scroll'); }
 
@@ -44,7 +60,16 @@ function render() {
       btn('Ícone de um objeto', async () => { const id = await pickObject(p, { title: 'Objeto do ícone', filter: (o) => o.kind === 'sprite' }); if (id) { s.icon = id; s.iconImage = null; ch(true); } }, { icon: 'cube', cls: 'ghost' }),
       btn('Importar ícone', async () => { const f = await pickFile('image/*'); if (!f) return; s.iconImage = await shrinkImage(await readAsDataURL(f), 512); ch(true); }, { icon: 'upload', cls: 'ghost' }),
       h('div.field.inline', h('span.fl', 'Fundo'), colorSwatch(s.iconBg || '#ff8a3d', (v) => { s.iconBg = v; s.iconImage = null; ch(true); })))),
-    field('Nome', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })));
+    field('Nome', textInput(p.name, (v) => { if (v.trim()) { p.name = v.trim().slice(0, 40); ch(); app.updateTitle(); } })),
+    field('Estilo da arte', segmented(s.artStyle === 'pixel' || !s.artStyle ? 'pixel' : 'desenho', [{ value: 'pixel', label: 'Pixel art' }, { value: 'desenho', label: 'Desenhado' }], async (v) => {
+      const curSt = s.artStyle === 'pixel' || !s.artStyle ? 'pixel' : 'desenho';
+      if (v === curSt) return;
+      const ok = await confirmDlg('Os personagens, blocos, itens e fundos prontos serão redesenhados no novo estilo. Imagens que você importou não mudam.', { ok: 'Trocar estilo', title: 'Trocar estilo da arte' });
+      if (!ok) { render(); return; }
+      changeArtStyle(p, v);
+      toast('Estilo da arte trocado');
+      ch(true);
+    }), 'Pixel art: quadradinhos retrô. Desenhado: traço de desenho animado.'));
   el.appendChild(info);
 
   // ---- o resto fica guardado em "Avançado"

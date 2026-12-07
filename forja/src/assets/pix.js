@@ -9,7 +9,9 @@ export const OUT = '#1a1423';
 // Estilo da arte gerada: 'pixel' (blocos nítidos) ou 'smooth' (desenho liso:
 // o grid é ampliado com Scale2x, que arredonda as bordas, e o jogo desenha suavizado).
 let STYLE = 'pixel';
-export function setArtStyle(s) { STYLE = s === 'smooth' ? 'smooth' : 'pixel'; }
+export function setArtStyle(s) { STYLE = s === 'smooth' || s === 'desenho' ? s : 'pixel'; }
+/** Estilos que desenham suavizado (sem pixels nítidos). */
+export const isSmoothStyle = (s) => s === 'smooth' || s === 'desenho';
 export function artStyle() { return STYLE; }
 
 /** Scale2x (EPX) sobre uma grade de cores: dobra o tamanho arredondando diagonais. */
@@ -138,13 +140,20 @@ export class Pix {
     return c;
   }
   /** passes: quantas vezes aplicar Scale2x no estilo liso (2 = 4x). */
-  toDataURL(passes = 2) {
-    if (STYLE !== 'smooth' || passes <= 0) return this.toCanvas().toDataURL('image/png');
+  /** blur (só no estilo desenhado): desfoque suave, repetindo nas laterais para emendar. */
+  toDataURL(passes = 2, blur = 0) {
+    if (STYLE === 'pixel' || passes <= 0) return this.toCanvas().toDataURL('image/png');
     let d = this.d, w = this.w, h = this.h;
     for (let k = 0; k < passes; k++) { d = scale2x(d, w, h); w *= 2; h *= 2; }
     const big = new Pix(w, h);
     big.d = d;
-    return big.toCanvas().toDataURL('image/png');
+    const c = big.toCanvas();
+    if (STYLE !== 'desenho' || !blur) return c.toDataURL('image/png');
+    const o = document.createElement('canvas'); o.width = w; o.height = h;
+    const g = o.getContext('2d');
+    g.filter = `blur(${blur}px)`;
+    for (const dx of [-w, 0, w]) g.drawImage(c, dx, 0);
+    return o.toDataURL('image/png');
   }
 }
 

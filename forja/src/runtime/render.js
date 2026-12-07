@@ -126,7 +126,8 @@ export function drawKind(ctx, obj, s, img) {
     }
     case 'tiled': {
       if (img && img.width) {
-        const sc = props.tileScale || 1;
+        // tileW: tamanho do bloco no jogo (a imagem pode ter mais detalhe que isso)
+        const sc = (props.tileScale || 1) * (props.tileW ? props.tileW / img.width : 1);
         let pat = patternCache.get(img);
         if (!pat) { pat = ctx.createPattern(img, 'repeat'); patternCache.set(img, pat); }
         ctx.save();
@@ -298,12 +299,28 @@ export function shade(hex, amt) {
 }
 
 /** Fundo da cena: cor + imagem (cobrir / repetir / parallax). */
-export function drawBackground(ctx, scene, img, camLeft, camTop, visW, visH, time) {
+/** Fundo em camadas: céu esticado, sol UMA vez parado na tela, camada que emenda. */
+export function drawLayered(ctx, bg, L, camLeft, visW, visH, time, sunOnce) {
+  const k = visH / L.ceu.height;
+  const sw = L.ceu.width * k;
+  for (let x = 0; x < visW; x += sw) ctx.drawImage(L.ceu, x, 0, sw + 0.5, visH);
+  // sol / lua: na posição da primeira tela, sem repetir (sunOnce: só desenha se a "tela" for a primeira)
+  if (L.sol && L.sol.width && (sunOnce == null || sunOnce)) ctx.drawImage(L.sol, 0, 0, L.sol.width * k, visH);
+  if (L.camada && L.camada.width) {
+    const par = L.par ?? (bg.mode === 'parallax' ? (bg.parallax ?? 0.4) : 0.4);
+    const dw = L.camada.width * k;
+    const ox = -((camLeft * par + (time || 0) * (bg.scrollX || 0)) % dw + dw) % dw;
+    for (let x = ox; x < visW; x += dw) ctx.drawImage(L.camada, x, 0, dw + 0.5, visH);
+  }
+}
+
+export function drawBackground(ctx, scene, img, camLeft, camTop, visW, visH, time, layers = null) {
   ctx.fillStyle = scene.bgColor || '#000000';
   ctx.fillRect(0, 0, visW, visH);
   if (!img || !img.width) return;
   const bg = scene.background || {};
   const mode = bg.mode || 'cover';
+  if (layers && layers.ceu && mode !== 'tile') { drawLayered(ctx, bg, layers, camLeft, visW, visH, time, layers.sunOnce); return; }
   if (mode === 'cover') {
     const sc = Math.max(visW / img.width, visH / img.height);
     const dw = img.width * sc, dh = img.height * sc;

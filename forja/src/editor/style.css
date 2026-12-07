@@ -633,3 +633,139 @@ body.previewing #app { visibility: hidden; }
 .adv-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 24px); margin: 4px 12px 16px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line2); background: transparent; color: var(--muted); font: inherit; font-size: 14px; }
 .ev-label { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11.5px; color: var(--muted); }
 .ev-add { color: var(--dim) !important; font-weight: 500; font-size: 12px; opacity: .8; }
+/* novo projeto: escrever o jogo */
+.gen-in { width: 100%; box-sizing: border-box; resize: none; font: inherit; font-size: 15px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); }
+.gen-in:focus { outline: none; border-color: #e8823a; }
+.gen-said { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.gen-said:empty { display: none; }
+.gen-chip { display: inline-flex; gap: 5px; align-items: baseline; padding: 4px 10px; border-radius: 99px; background: #e8823a22; border: 1px solid #e8823a66; font-size: 12.5px; }
+.gen-chip small { color: var(--muted); }
+.gen-ex { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.tpl-list.dim { opacity: .45; }
+
+/* tela inicial: caixa "qual jogo você quer criar" */
+.home-hero { margin: 14px 16px 4px; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--panel) 92%, #e8823a) 0%, var(--panel) 60%); }
+.home-hero h2 { margin: 0 0 4px; font-size: 19px; font-weight: 700; }
+.home-hero > p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.hero-foot { display: flex; align-items: flex-end; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.hero-st { flex: 1; min-width: 180px; }
+.hero-st > small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 5px; }
+.hero-styles { display: flex; gap: 8px; }
+.hero-style { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg); font-size: 13px; color: var(--text); }
+.hero-style img { width: 30px; height: 30px; border-radius: 8px; background: #8cc8ff; }
+.hero-style img.pixel { image-rendering: pixelated; }
+.hero-style.on { border-color: var(--accent); background: var(--accent-bg); font-weight: 600; }
+.hero-go { min-height: 44px; padding: 0 18px; border-radius: 12px; }
+.hero-go:disabled { opacity: .5; }
+.hero-quick { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.quick { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; color: var(--text); font-size: 13px; }
+.quick:active { background: var(--line); }
+.home-empty { margin: 4px 2px 0; color: var(--muted); font-size: 13px; }
+.howto { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.how { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+.how b { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
+.how small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.how-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-bg); color: var(--accent); font-weight: 700; font-size: 12.5px; }
+.style-img.desenho img { image-rendering: auto; }
+
+/* cenas sempre à vista */
+.scene-tabs { flex: none; display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.scene-tabs::-webkit-scrollbar { display: none; }
+.sct-label { flex: none; font-size: 11px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; margin-right: 2px; }
+.sct { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); font-size: 13px; white-space: nowrap; }
+.sct.on { background: var(--accent-bg); border-color: var(--accent); color: var(--text); font-weight: 600; }
+.sct-add { border-style: dashed; background: transparent; }
+/* celular: ferramentas e lista de objetos mais compactas */
+@media (max-width: 520px) {
+  .stool { min-width: 42px; padding: 4px 5px; font-size: 9.5px; }
+  .stool .icw svg { width: 18px; height: 18px; }
+  .scene-right .btn.ib { width: 32px; min-height: 32px; }
+  .strip-add, .strip-it { width: 54px; height: 54px; }
+  .strip-it img { width: 28px; height: 28px; }
+  .top .play-btn { padding: 0 12px; }
+}
+
+/* ============================================================================
+   Compacto: tudo um pouco menor e com mais respiro entre os blocos
+   ========================================================================== */
+html, body { font-size: 13px; }
+h2 { font-size: 15px; }
+h3 { margin: 18px 0 9px; font-size: 10.5px; }
+h4 { margin: 18px 0 8px; font-size: 10.5px; }
+.help { font-size: 12px; }
+.btn { min-height: 36px; padding: 0 12px; font-size: 13px; gap: 6px; }
+.btn.sm { min-height: 30px; font-size: 12px; }
+.btn.ib { width: 36px; }
+.btn .icw svg { max-width: 19px; max-height: 19px; }
+.top { height: 44px; }
+.tt-name { font-size: 14px; }
+.tt-scene { font-size: 11px; }
+.play-btn { min-height: 34px !important; font-size: 13px; }
+.tab { padding: 5px 0 4px; font-size: 10px; }
+.tab .icw { width: 36px; height: 22px; }
+.tab .icw svg { width: 19px; height: 19px; }
+.card { padding: 12px 14px; margin: 0 12px 14px; }
+.sheet-head { padding: 8px 6px 7px 16px; margin-bottom: 12px; }
+.sheet-title { font-size: 14px; }
+.sheet-body { padding: 0 16px 18px; }
+.sheet-foot { padding: 9px 16px 10px; }
+.field { gap: 5px; margin-bottom: 14px; }
+.fl { font-size: 11.5px; }
+.inp { min-height: 36px; padding: 6px 10px; }
+.seg button { min-height: 30px; font-size: 12.5px; }
+.opt-list { gap: 3px; }
+.opt { min-height: 40px; padding: 6px 8px; gap: 10px; }
+.opt-ic { width: 26px; height: 26px; }
+.opt-ic svg { width: 19px; height: 19px; }
+.opt-thumb { width: 30px; height: 30px; }
+.opt-tx small { font-size: 11.5px; }
+.dlg-msg { font-size: 14px; }
+.rw-chip { padding: 5px 10px; font-size: 11.5px; }
+.sct { height: 28px; font-size: 12px; padding: 0 10px; }
+
+/* tela inicial */
+.home-top { height: 52px; }
+.brand-ic { width: 32px; height: 32px; border-radius: 9px; }
+.brand-tx b { font-size: 17px; }
+.brand-tx small { font-size: 10.5px; }
+.home-hero { margin: 16px 16px 6px; padding: 14px 14px 12px; border-radius: 14px; }
+.home-hero h2 { font-size: 16px; margin-bottom: 3px; }
+.home-hero > p { font-size: 12px; margin-bottom: 12px; }
+.gen-in { font-size: 14px; padding: 9px 11px; border-radius: 10px; }
+.gen-said { margin-top: 8px; }
+.gen-chip { font-size: 11.5px; padding: 3px 9px; }
+.hero-foot { margin-top: 14px; gap: 12px; align-items: center; }
+.hero-st { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hero-st > small { margin: 0; font-size: 11px; }
+.hero-styles { gap: 6px; }
+.hero-style { padding: 3px 9px 3px 3px; font-size: 12px; gap: 6px; border-radius: 9px; }
+.hero-style img { width: 24px; height: 24px; border-radius: 6px; }
+.hero-go { min-height: 36px; padding: 0 14px; border-radius: 10px; margin-left: auto; }
+.hero-quick { margin-top: 14px; padding-top: 12px; gap: 8px; }
+.quick { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+.quick .icw svg { width: 16px; height: 16px; }
+.home-sec { padding: 6px 16px 8px; }
+.sec-head { margin: 22px 0 12px; }
+.sec-head h3 { font-size: 11px; }
+.proj-grid, .home .tpl-row { gap: 14px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.proj-tx b, .tpl-tx b { font-size: 12.5px; }
+.proj-tx small, .tpl-tx small, .tpl-tx small.tag { font-size: 11px; }
+.proj-new .proj-thumb { font-size: 12.5px; }
+.proj-new .new-ic svg { width: 20px; height: 20px; }
+.home-empty { font-size: 12px; margin-top: 8px; }
+.howto { gap: 10px; }
+.how { padding: 10px 12px; gap: 10px; border-radius: 12px; }
+.how b { font-size: 12.5px; }
+.how small { font-size: 11.5px; }
+.how-n { width: 22px; height: 22px; font-size: 11.5px; }
+.new-ic { width: 34px; height: 34px; }
+.hero-foot { flex-direction: column; align-items: stretch; gap: 12px; }
+.hero-st { justify-content: space-between; }
+.hero-style { white-space: nowrap; }
+.hero-go { margin-left: 0; width: 100%; }
+
+/* sem rolar para o lado: tudo quebra linha */
+.gen-ex { flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gen-ex .rw-chip { white-space: nowrap; }
+.scene-tabs { flex-wrap: wrap; overflow: visible; }
+.strip { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; max-height: 128px; align-content: flex-start; }

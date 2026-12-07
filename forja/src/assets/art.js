@@ -4,6 +4,7 @@
 // renderSprite(key) -> { w, h, anims:[{ name, fps, loop, frames:[dataURL] }] }
 // =============================================================================
 import { Pix, OUT, mixColor, seeded, artStyle } from './pix.js';
+import { VEC, renderVecFrame } from './vecart.js';
 
 const C = {
   skin: '#ffcf9e', skinD: '#e8a06e', white: '#ffffff', black: OUT, gray: '#9aa3b2', grayD: '#5b6475', grayL: '#d3d9e2',
@@ -473,6 +474,280 @@ Object.assign(SPRITES, {
   }) },
 });
 
+
+// ============================================================ PERSONAGENS (desenhados à mão, 16x16)
+// Cabeça e corpo em texto (linhas 0..12); as pernas mudam conforme a animação.
+const LEGS = {
+  stand: ['....DDDDDDDDD...', '....DDd...dDD...', '...OOOO...OOOO..'],
+  spread: ['....DDDDDDDDD...', '...DDd.....dDD..', '..OOOO.....OOOO.'],
+  pass: ['....DDDDDDDDD...', '.....DDdDdDD....', '.....OOOoOOO....'],
+  jump: ['....DDDDDDDDD...', '...DDd....dDD...', '...OO......OO...'],
+  fall: ['....DDDDDDDDD...', '.....DD...DD....', '.....OO...OO....'],
+};
+function hand16(rows, pal) {
+  const P = { E: OUT, W: '#ffffff', ...pal };
+  return (p, anim, f) => {
+    let legs = LEGS.stand, dy = 0;
+    if (anim === 'parado') dy = f % 2;
+    else if (anim === 'andar') { legs = f % 2 ? LEGS.pass : LEGS.spread; dy = f % 2 ? 0 : 1; }
+    else if (anim === 'pular') legs = LEGS.jump;
+    else if (anim === 'cair') legs = LEGS.fall;
+    p.ascii(legs, P, 0, 13);
+    p.ascii(rows, P, 0, dy);
+    if (anim === 'pular' || anim === 'cair') {
+      // braços para cima
+      const hand = P.S2 || P.S;
+      p.clear(3, 11 + dy); p.clear(13, 11 + dy);
+      p.px(3, 10 + dy, P.b); p.px(13, 10 + dy, P.b);
+      p.px(2, 9 + dy, hand); p.px(14, 9 + dy, hand);
+    }
+  };
+}
+const SKIN = { S: '#ffcf9e', s: '#e8a06e', k: '#ffe6c7', P: '#ff9a9a' };
+Object.assign(SPRITES, {
+  heroi: { name: 'Aventureiro', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '................',
+    '.....RRRRRR.....',
+    '....RRWWRRRRr...',
+    '...RRRWWRRRRRr..',
+    '...rrrrrrrrrrrrr',
+    '...HHSkkSSSSSS..',
+    '...HSSSSSESSES..',
+    '...HSSSSSESSES..',
+    '...sSSSSSSSSPS..',
+    '....sSSSSSSSS...',
+    '....bBBBBBBBb...',
+    '...SbBBBBBBBbS..',
+    '....LLLLLLLLL...',
+  ], { ...SKIN, R: '#e8423f', r: '#a3263a', H: '#7a4520', B: '#3d8bff', b: '#2858c8', L: '#8a5530', D: '#2a3f8f', d: '#1d2c66', O: '#6b3e22', o: '#4a2a16' }) },
+  heroina: { name: 'Aventureira', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '................',
+    '.....AAAAAA.....',
+    '....AAAAAAAA....',
+    '...AAAAAAAAAAF..',
+    '..AAAaaaaAAAFFF.',
+    '..AAASkkSSSSSS..',
+    '..AASSSSSESSES..',
+    '..AASSSSSESSES..',
+    '..AAsSSSSSSSPS..',
+    '..AA.sSSSSSSS...',
+    '..Aa.bBBBBBBb...',
+    '...SbBBBBBBBbS..',
+    '....bbbbbbbbb...',
+  ], { ...SKIN, A: '#9b5de5', a: '#6a35a8', F: '#ff6fae', B: '#2ec27e', b: '#1f8a58', D: '#1f7a55', d: '#155a3e', O: '#6b3e22', o: '#4a2a16' }) },
+  ninja: { name: 'Ninja', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '................',
+    '.....NNNNNN.....',
+    '....NNNNNNNN....',
+    '...NNNNNNNNNN...',
+    'rr.RRRRRRRRRRR..',
+    '.rrNSSSSSSSSSN..',
+    '...NSSSSSESSES..',
+    '...NNNNNNNNNNN..',
+    '...nNNNNNNNNNN..',
+    '....nNNNNNNNN...',
+    '....nNNNNNNNn...',
+    '...NnNNNNNNNnN..',
+    '....RRRRRRRRR...',
+  ], { ...SKIN, N: '#2b3557', n: '#1b2340', R: '#e8423f', r: '#a3263a', b: '#1b2340', S2: '#2b3557', D: '#1b2340', d: '#11162a', O: '#11162a', o: '#0a0d1a' }) },
+  robo: { name: 'Robô', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '.......Y........',
+    '.......g........',
+    '...GGGGGGGGGG...',
+    '...GLLLLLLLLG...',
+    '...GGVVVVVVVG...',
+    '...GGVVCVVCVG...',
+    '...GGVVVVVVVG...',
+    '...GGGGGGGGGG...',
+    '...gGgGgGgGgG...',
+    '.....gggggg.....',
+    '....gGGGGGGGg...',
+    '...ggGGCCGGGgg..',
+    '....gGGGGGGGg...',
+  ], { G: '#d3d9e2', g: '#8f99ab', L: '#f2f5fa', V: '#203048', C: '#5fd8ff', Y: '#ff5a5a', b: '#8f99ab', S: '#8f99ab', D: '#5b6475', d: '#3a4150', O: '#3a4150', o: '#262b36' }) },
+  astronauta: { name: 'Astronauta', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '................',
+    '.....WWWWWW.....',
+    '....WWWWWWWW....',
+    '...WWWWWWWWWW...',
+    '...WWWWVVVVVW...',
+    '..wWWWVvvVVVVW..',
+    '..wWWWVvVVVVVW..',
+    '..wWWWVVVVVVVW..',
+    '...wWWWVVVVVW...',
+    '....wWWWWWWW....',
+    '..wwWWWWWWWWw...',
+    '..wwwWWOOWWWwW..',
+    '...wOOOOOOOOO...',
+  ], { W: '#f4f6fb', w: '#c3cbdb', V: '#2a3f73', v: '#8fb6ff', O: '#ff8a3d', b: '#c3cbdb', S: '#f4f6fb', D: '#d6dce8', d: '#a9b2c4', o: '#c4621f' }) },
+  gato: { name: 'Gato', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '...aA....aA.....',
+    '...APA...APA....',
+    '...AAAAAAAAAA...',
+    '...AAaAAAaAAA...',
+    '..AAAAAAAAAAAA..',
+    '..AAAAAAAEAAEA..',
+    '..AAAAAAAEAAEA..',
+    '..AAAAAAMMMMMM..',
+    '...aAAAAMMPMMM..',
+    '....aAAAAAAAA...',
+    'a...aAAMMMAAa...',
+    '.a.MaAMMMMAAaM..',
+    '..a.aAAAAAAAa...',
+  ], { A: '#ff8a3d', a: '#d9661c', M: '#fff1e0', P: '#ff7fa8', b: '#d9661c', S: '#fff1e0', D: '#ff8a3d', d: '#d9661c', O: '#fff1e0', o: '#e8cfb4' }) },
+  sapo: { name: 'Sapo', cat: 'personagens', w: 16, h: 16, anims: PLAT, draw: hand16([
+    '................',
+    '....GGG...GGG...',
+    '...GWWEG.GWWEG..',
+    '...GWWEG.GWWEG..',
+    '..GGGGGGGGGGGGG.',
+    '..GGGGGGGGGGGPG.',
+    '..GGGGGGGGGGGGG.',
+    '..GGgggggggggGG.',
+    '...GLLLLLLLLGG..',
+    '....gGGGGGGGg...',
+    '....gLLLLLLLg...',
+    '...GgLLLLLLLgG..',
+    '....gLLLLLLLg...',
+  ], { G: '#5fcf4f', g: '#2f8f46', L: '#b6f08a', P: '#ff9a9a', b: '#2f8f46', S: '#5fcf4f', D: '#5fcf4f', d: '#2f8f46', O: '#2f8f46', o: '#1f6a32' }) },
+});
+
+// ============================================================ BLOCOS (desenhados à mão, emendam sem costura)
+const tileA = (rows, pal, anims) => tile((p, a, f) => p.ascii(Array.isArray(rows[0]) ? rows[Math.min(f, rows.length - 1)] : rows, pal), anims);
+const DIRT = { T: '#a86a3d', t: '#8f5530', k: '#6e3f22', l: '#c48552', r: '#9a8a7a' };
+const DIRT_ROWS = ['TTTTTTTTTtTTTTTT', 'TTlTTTTTTTTTTkTT', 'TTTTTTkTTTTTTTTT', 'TtTTTTTTTTlTTTTT', 'TTTTTTTTTTTTTTtT', 'TTTkkTTTtTTTTTTT', 'TTTTTTTTTTTTrTTT', 'TlTTTTTTTTTTTTTT', 'TTTTTTtTTTTkkTTT', 'TTTTTTTTTTTTTTTT', 'TTTkTTTTlTTTTTTt', 'TTTTTTTTTTTTTTTT', 'TtTTTTTTTTTTlTTT', 'TTTTTrTTTkTTTTTT', 'TTTTTTTTTTTTTTTT', 'TTTTTTTTTtTTTTkT'];
+Object.assign(SPRITES, {
+  grama: { name: 'Grama', ...tileA(['hhhGhhhhhhhhGhhh', 'GGGGGGGGGGGGGGGG', 'GGgGGGGGGGgGGGGG', 'GGGGGGGGGGGGGGGG', 'gGGGgggGGGGgggGg', 'dgGgddgGgGgddgGd', 'TdgdTTdgdgdTTdgT', 'TTdTTTTdTdTTTTdT', ...DIRT_ROWS.slice(8)], { ...DIRT, G: '#5fcf4f', g: '#3fa043', h: '#a8ef7a', d: '#2f7a3a' }) },
+  terra: { name: 'Terra', ...tileA(DIRT_ROWS, DIRT) },
+  pedra: { name: 'Pedra', ...tileA([
+    'LLLLLLLkLLLLLLLL', 'LSSSSSSkLSSSSSSS', 'LSSSSSSkLSSSSSsS', 'LSSsSSSkLSSSSSSS', 'LSSSSSSkLSSSSSSS', 'LSSSSSSkLSSSSSSS', 'sssssssksssssssk', 'kkkkkkkkkkkkkkkk',
+    'LLLkLLLLLLLLLLLk', 'SSSkLSSSSSSSSSSk', 'SSSkLSSSSSsSSSSk', 'SsSkLSSSSSSSSSSk', 'SSSkLSSSSSSSSSSk', 'SSSkLSSSSSSSSSSk', 'ssskssssssssssss', 'kkkkkkkkkkkkkkkk',
+  ], { L: '#c3cad8', S: '#9aa3b6', s: '#7a8398', k: '#555c70' }) },
+  tijolo: { name: 'Tijolo', ...tileA([
+    'LLLLLLLmLLLLLLLm', 'BBBBBBBmBBBBBBBm', 'BBBBBBBmBBBBBBBm', 'bbbbbbbmbbbbbbbm', 'mmmmmmmmmmmmmmmm', 'LLLmLLLLLLLmLLLL', 'BBBmBBBBBBBmBBBB', 'BBBmBBBBBBBmBBBB',
+    'bbbmbbbbbbbmbbbb', 'mmmmmmmmmmmmmmmm', 'LLLLLLLmLLLLLLLm', 'BBBBBBBmBBBBBBBm', 'BBBBBBBmBBBBBBBm', 'bbbbbbbmbbbbbbbm', 'mmmmmmmmmmmmmmmm', 'LLLmLLLLLLLmLLLL',
+  ], { L: '#e8806a', B: '#c4513e', b: '#9a3a2e', m: '#5a2a26' }) },
+  surpresa: { name: 'Bloco surpresa', ...tileA([0, 1].map((f) => [
+    'kkkkkkkkkkkkkkkk', 'kWWWWWWWWWWWWWYk', 'kWnYYYYYYYYYYnyk', 'kWYYYYEEEEYYYYyk', 'kWYYYEEWWEEYYYyk', 'kWYYYEEYYEEYYYyk', 'kWYYYYYYEEYYYYyk', 'kWYYYYYEEYYYYYyk',
+    'kWYYYYYEEYYYYYyk', 'kWYYYYYYYYYYYYyk', 'kWYYYYYEEYYYYYyk', 'kWYYYYYEEYYYYYyk', 'kWYYYYYYYYYYYYyk', 'kWnYYYYYYYYYYnyk', 'kYyyyyyyyyyyyyyk', 'kkkkkkkkkkkkkkkk',
+  ].map((r) => f ? r.replace(/Y/g, 'Z') : r)), { k: '#7a3c06', W: '#fff0a8', Y: '#f5b82e', Z: '#ffd65a', y: '#c27c12', n: '#7a3c06', E: '#7a3c06' }, { parado: { fps: 3, n: 2 } }) },
+  gelo: { name: 'Gelo', ...tileA([
+    'WWWWWWWWWWWWWWWW', 'WIIIIIIIIIIIIIIc', 'WIIIIIIIIIIWIIIc', 'WIIIIIIIIIWIIIIc', 'WIIIIIIIIWIIIIIc', 'WIIIIIIIWIIIIWIc', 'WIIIIIIWIIIIWIIc', 'WIIIIIWIIIIWIIIc',
+    'WIIIIWIIIIWIIIIc', 'WIIIWIIIIWIIIIIc', 'WIIWIIIIWIIIIIIc', 'WIIIIIIWIIIIIIIc', 'WIIIIIIIIIIIIIIc', 'WIIIIIIIIIIIIIIc', 'WccccccccccccccC', 'CCCCCCCCCCCCCCCC',
+  ], { W: '#ffffff', I: '#b9ecff', c: '#7fd3f0', C: '#4fa8d0' }) },
+  areia: { name: 'Areia', ...tileA([
+    'LLLLLLLLLLLLLLLL', 'LLLaLLLLLLLLaLLL', 'AAAAAAAAAAAAAAAA', 'AAAAAaAAAAAAAAAA', 'AaAAAAAAAAAAsAAA', 'AAAAAAAAAaAAAAAA', 'AAAAsAAAAAAAAAAA', 'AAAAAAAAAAAAAaAA',
+    'AAaAAAAAAAAAAAAA', 'AAAAAAAAsAAAAAAA', 'AAAAAAAAAAAAAAAa', 'AAAAAaAAAAAAAAAA', 'AsAAAAAAAAAaAAAA', 'AAAAAAAAAAAAAAAA', 'AAAAAAAaAAAAAsAA', 'AAAAAAAAAAAAAAAA',
+  ], { L: '#f7e0a3', A: '#e9c46a', a: '#d4a94c', s: '#c4964a' }) },
+  neve: { name: 'Neve', ...tileA(['WWWWWWWWWWWWWWWW', 'WWWWwWWWWWWWWWWW', 'WWWWWWWWWWWwWWWW', 'WWWWWWWWWWWWWWWW', 'bWWWWbbWWWWWbbWW', 'TbWWbTTbWWWbTTbW', 'TTbbTTTTbbbTTTTb', ...DIRT_ROWS.slice(7)], { ...DIRT, W: '#f3f8ff', w: '#dce8f8', b: '#a9c2e2' }) },
+  metal: { name: 'Metal', ...tileA([
+    'LLLLLLLLLLLLLLLk', 'LMMMMMMMMMMMMMMk', 'LMoMMMMMMMMMMoMk', 'LMMMMMMMMMMMMMMk', 'LMMMNNNNNNNNMMMk', 'LMMMNMMMMMMLMMMk', 'LMMMNMMMMMMLMMMk', 'LMMMNMMMMMMLMMMk',
+    'LMMMNMMMMMMLMMMk', 'LMMMNMMMMMMLMMMk', 'LMMMNMMMMMMLMMMk', 'LMMMNLLLLLLLMMMk', 'LMMMMMMMMMMMMMMk', 'LMoMMMMMMMMMMoMk', 'LMMMMMMMMMMMMMMk', 'kkkkkkkkkkkkkkkk',
+  ], { L: '#d0d7e4', M: '#97a1b6', N: '#6f788c', o: '#4a5266', k: '#4a5266' }) },
+  pisoPedra: { name: 'Piso de pedra', ...tileA([
+    'LLLLLLLkLLLLLLLk', 'LSSSSSSkLSSSSSSk', 'LSSSSSSkLSSsSSSk', 'LSSsSSSkLSSSSSSk', 'LSSSSSSkLSSSSSSk', 'LSSSSSSkkkkkkkkk', 'LSSSSSSkLLLLLLLk', 'kkkkkkkkLSSSSSSk',
+    'LLLLLLLkLSSSSSSk', 'LSSSSSSkLSSSsSSk', 'LSSSsSSkLSSSSSSk', 'LSSSSSSkLSSSSSSk', 'LSSSSSSkkkkkkkkk', 'LSSSSSSkLLLLLLLk', 'LSSSSSSkLSSSSSSk', 'kkkkkkkkLSSSSSSk',
+  ], { L: '#c3c9d5', S: '#a5adbd', s: '#8d95a6', k: '#6c7486' }) },
+  pisoMadeira: { name: 'Piso de madeira', ...tileA([
+    'LLLLLLLLLLLLkLLL', 'WWWWWwWWWWWWkWWW', 'WWWWWWWWWwWWkWWW', 'kkkkkkkkkkkkkkkk', 'LLLLkLLLLLLLLLLL', 'WWWWkWWWWWwWWWWW', 'WwWWkWWWWWWWWWWW', 'kkkkkkkkkkkkkkkk',
+    'LLLLLLLLLLkLLLLL', 'WWWWWWWwWWkWWWWW', 'WWWWWWWWWWkWWwWW', 'kkkkkkkkkkkkkkkk', 'LLLLLLkLLLLLLLLL', 'WWwWWWkWWWWWWWWW', 'WWWWWWkWWWWwWWWW', 'kkkkkkkkkkkkkkkk',
+  ], { L: '#dca46a', W: '#c58a4e', w: '#a8703c', k: '#7a4a26' }) },
+  pisoGrama: { name: 'Piso de grama', ...tileA([
+    'GGGGGGGGGGGGGGGG', 'GGGlGGGGGGGGGGGG', 'GGdGlGGGGGGGgGGG', 'GGGdGGGGGGGGGGGG', 'GGGGGGGGgGGGGGGG', 'GgGGGGGGGGGGGlGG', 'GGGGGGGGGGGGdGlG', 'GGGGGGgGGGGGGdGG',
+    'GGGGGGGGGGGGGGGG', 'GGGGGGGGGGgGGGGG', 'GlGGGGGGGGGGGGGG', 'dGlGGGGgGGGGGGGG', 'GdGGGGGGGGGGGGGg', 'GGGGGGGGGGGlGGGG', 'GGGGgGGGGGdGlGGG', 'GGGGGGGGGGGdGGGG',
+  ], { G: '#5cb85c', g: '#4ea44e', l: '#8ad87a', d: '#3d8f43' }) },
+});
+
+// ============================================================ INIMIGOS E ITENS (desenhados à mão)
+/** Um desenho em texto por quadro: frames[f] = { y, rows } ou lista de linhas a partir de y0. */
+function asc(frames, pal, y0 = 0) {
+  const P = { E: OUT, W: '#ffffff', ...pal };
+  return (p, a, f) => {
+    const fr = frames[Math.min(f, frames.length - 1)];
+    if (Array.isArray(fr)) p.ascii(fr, P, 0, y0); else p.ascii(fr.rows, P, 0, fr.y ?? y0);
+  };
+}
+const SLIME_F = [
+  { y: 6, rows: ['......GGGG......', '....GGGGGGGG....', '...GLLGGGGGGG...', '..GLLGGGGGGGGG..', '..GLGGGGGGGGGG..', '.GGGGWEGGGWEGGG.', '.GGGGWEGGGWEGGG.', '.dGGGGGGGGGGGGd.', '.ddGGGGGGGGGGdd.', '..dddddddddddd..'] },
+  { y: 8, rows: ['......GGGG......', '...GGGGGGGGGG...', '..GLLGGGGGGGGG..', '.GLLGGGGGGGGGGG.', '.GGGGWEGGGGWEGG.', 'GGGGGWEGGGGWEGGG', 'dGGGGGGGGGGGGGGd', '.dddddddddddddd.'] },
+];
+Object.assign(SPRITES, {
+  slime: { name: 'Slime', cat: 'inimigos', w: 16, h: 16, anims: { andar: { fps: 4, n: 2 } }, draw: asc(SLIME_F, { G: '#5fcf4f', L: '#c9f7a8', d: '#2f8f46' }) },
+  slimeAzul: { name: 'Slime azul', cat: 'inimigos', w: 16, h: 16, anims: { andar: { fps: 4, n: 2 } }, draw: asc(SLIME_F, { G: '#4fa8ff', L: '#c4e6ff', d: '#2a5fc4' }) },
+  morcego: { name: 'Morcego', cat: 'inimigos', w: 16, h: 16, anims: { voar: { fps: 8, n: 2 } }, draw: asc([
+    { y: 3, rows: ['.p............p.', '.pp...P..P...pp.', '.ppp..PPPP..ppp.', '.pppppPPPPppppp.', '..ppppWPPWpppp..', '...pppEPPEppp...', '......PPPP......', '......pWWp......', '.......pp.......'] },
+    { y: 4, rows: ['......P..P......', '......PPPP......', '....ppPPPPpp....', '..ppppWPPWpppp..', '.pppppEPPEppppp.', '.ppp..PPPP..ppp.', '.pp...pWWp...pp.', '.p.....pp.....p.'] },
+  ], { P: '#9b5de5', p: '#5b2a86' }) },
+  fantasma: { name: 'Fantasma', cat: 'inimigos', w: 16, h: 16, anims: { flutuar: { fps: 3, n: 2 } }, draw: asc([
+    { y: 2, rows: ['.....WWWWW......', '....WWWWWWW.....', '...WWWWWWWWW....', '..WWWEEWWEEWW...', '..WWWEEWWEEWW...', '..WWWWWWWWWWW...', '..WWWWWWEWWWW...', '..WWWWWWWWWWW...', '..WWWWWWWWWWW...', '..wWWWWWWWWWw...', '..wWWWWWWWWWw...', '..WWW.WWW.WWW...', '..ww...w...ww...'] },
+    { y: 1, rows: ['.....WWWWW......', '....WWWWWWW.....', '...WWWWWWWWW....', '..WWWEEWWEEWW...', '..WWWEEWWEEWW...', '..WWWWWWWWWWW...', '..WWWWWWEWWWW...', '..WWWWWWWWWWW...', '..WWWWWWWWWWW...', '..wWWWWWWWWWw...', '..wWWWWWWWWWw...', '..W.WWW.WWW.W...', '...w...w...w....'] },
+  ], { W: '#f4f6ff', w: '#c4cbe6' }) },
+  cogumelo: { name: 'Cogumelo bravo', cat: 'inimigos', w: 16, h: 16, anims: { andar: { fps: 5, n: 2 } }, draw: (p, a, f) => {
+    const P = { R: '#e8423f', r: '#a3263a', W: '#ffffff', T: '#f5d6a8', t: '#d4a56a', E: OUT, O: '#6b3e22' };
+    p.ascii(['.....RRRRRR.....', '...RRWWRRRRRR...', '..RRWWWRRRWWRR..', '.RRRWWRRRRWWWRR.', '.RRRRRRRWWRRRRR.', '.rrrrrrrrrrrrrr.', '...TTTTTTTTTT...', '...TEETTTTEET...', '...TTWETTEWTT...', '...TTTTTTTTTT...', '....tTEEEETt....', '.....tTTTTt.....'], P, 0, 2);
+    p.ascii(f ? ['....OOO..OOO....', '....OOO..OOO....'] : ['...OOO....OOO...', '...OOO....OOO...'], P, 0, 14);
+  } },
+  abelha: { name: 'Abelha', cat: 'inimigos', w: 16, h: 16, anims: { voar: { fps: 10, n: 2 } }, draw: (p, a, f) => {
+    const P = { Y: '#ffd23f', y: '#d9a514', K: '#2b2233', W: '#e9f6ff', w: '#b9d8f0', E: OUT };
+    p.ascii(['....YYKKYYKYY...', '...YYYKKYYKYWY..', '..KYYYKKYYKYEY..', '...YYYKKYYKYYY..', '....yyKKyyKyy...', '.....K....K.....'], P, 0, 6);
+    if (!f) p.ascii(['......WW.WW.....', '.....WWWWWWW....', '.....wWWwWWw....'], P, 0, 3);
+    else p.ascii(['.....WWWwWWW....', '......ww.ww.....'], P, 0, 5);
+  } },
+  espinhudo: { name: 'Espinhudo', cat: 'inimigos', w: 16, h: 16, anims: { andar: { fps: 5, n: 2 } }, draw: (p, a, f) => {
+    const P = { K: '#7a4a2a', k: '#4a2a16', S: '#f5d6a8', s: '#d4a56a', E: OUT, O: '#4a2a16', L: '#a8703f' };
+    p.ascii(['....k.k.k.k.....', '...kKkKkKkK.....', '..kKLKKLKKKSS...', '.kKKKKKKKKSSES..', '.KKLKKKLKKSSSSE.', '.kKKKKKKKKSSSS..', '..KKKKKKKKKSS...', '...ssssssssss...'], P, 0, 6);
+    p.ascii([f ? '....OO..OO..OO..' : '...OO..OO..OO...'], P, 0, 14);
+  } },
+  caveira: { name: 'Caveira', cat: 'inimigos', w: 16, h: 16, anims: { bater: { fps: 4, n: 2 } }, draw: (p, a, f) => {
+    const P = { W: '#f2f0e6', w: '#c9c4b0', E: OUT };
+    p.ascii(['.....WWWWWW.....', '....WWWWWWWW....', '...WWWWWWWWWW...', '...WWWWWWWWWW...', '...WEEEWWEEEW...', '...WEEEWWEEEW...', '...wWEWWWWEWw...', '....wWWEEWWw....', '.....wWWWWw.....'], P, 0, 2);
+    p.ascii(['.....WEWEWEW....'], P, 0, f ? 12 : 11);
+  } },
+  planta: { name: 'Planta carnívora', cat: 'inimigos', w: 16, h: 16, anims: { morder: { fps: 4, n: 2 } }, draw: (p, a, f) => {
+    const P = { R: '#e8423f', r: '#a3263a', W: '#ffffff', M: '#5a1020', G: '#2f8f46', L: '#5fcf4f', p: '#a0643b', E: OUT };
+    const head = f ? ['....RRRRRRR.....', '...RRWRRRRWRR...', '..RRRRRRRRRRRR..', '..RRRRRRRRRRRR..', '..RRWWWWWWWWWW..', '..rRRRRRRRRRRR..', '...rrRRRRRRr....']
+      : ['....RRRRRRR.....', '...RRWRRRRWRR...', '..RRRRRRRRRRRR..', '..RRWMWMWMWMWM..', '..RRMMMMMMMMM...', '..RRWMWMWMWMWM..', '..rRRRRRRRRRRR..', '...rrRRRRRRr....'];
+    p.ascii(['.......GG.......', '..LL...GG...LL..', '.LLLL..GG..LLLL.', '..LLLLGGGGLLLL..', '....LLGGGGLL....', '.......GG.......', '.....pppppp.....'], P, 0, 9);
+    p.ascii(head, P, 0, 1);
+  } },
+  moeda: { name: 'Moeda', cat: 'itens', w: 12, h: 12, anims: { girar: { fps: 8, n: 4 } }, draw: (p, a, f) => {
+    const P = { g: '#c27c12', Y: '#f5b82e', W: '#fff6c4', o: '#d9921a', O: '#ffe27a' };
+    const full = ['...gggggg...', '..gYYYYYYg..', '.gYWWYYYYYg.', '.gYWYoOYYYg.', 'gYYYYoOYYYYg', 'gYYYYoOYYYYg', 'gYYYYoOYYYYg', 'gYYYYoOYYYYg', '.gYYYoOYYYg.', '.gYYYYYYYYg.', '..gYYYYYYg..', '...gggggg...'];
+    const mid = ['....gggg....', '...gYYYYg...', '..gWYYYYYg..', '..gWYYoYYg..', '..gYYYoYYg..', '..gYYYoYYg..', '..gYYYoYYg..', '..gYYYoYYg..', '..gYYYoYYg..', '..gYYYYYYg..', '...gYYYYg...', '....gggg....'];
+    const edge = ['.....gg.....', ...Array(10).fill('....gOYg....'), '.....gg.....'];
+    p.ascii([full, mid, edge, mid][f], P);
+  } },
+  gema: { name: 'Gema', cat: 'itens', w: 12, h: 12, anims: { brilhar: { fps: 3, n: 2 } }, draw: (p, a, f) => {
+    p.ascii(['..cCCCCCCc..', '.cWCCcCCCCc.', 'cWCCCcCCCCCc', 'cccccccccccc', '.dCCCCCCCCd.', '..dCCCCCCd..', '...dCCCCd...', '....dCCd....', '.....dd.....'], { C: '#5fd8ff', c: '#2fb0e0', d: '#1d7fb8', W: '#ffffff' }, 0, 1);
+    if (f) { p.px(10, 0, '#ffffff'); p.px(11, 1, '#ffffff'); }
+  } },
+  coracao: { name: 'Coração', cat: 'itens', w: 12, h: 12, anims: { bater: { fps: 3, n: 2 } }, draw: (p, a, f) => {
+    p.ascii(f ? ['..RRR..RRR..', '.RRRRRRRRRR.', '.RWWRRRRRRR.', '.RWRRRRRRRR.', '.RRRRRRRRRR.', '.rRRRRRRRRr.', '..rRRRRRRr..', '...rRRRRr...', '....rRRr....', '.....rr.....']
+      : ['............', '..RRR..RRR..', '.RWWRRRRRRR.', '.RWRRRRRRRR.', '.RRRRRRRRRR.', '.rRRRRRRRRr.', '..rRRRRRRr..', '...rRRRRr...', '....rRRr....', '.....rr.....'], { R: '#e8423f', r: '#a3263a', W: '#ffc4c4' }, 0, 1);
+  } },
+  estrela: { name: 'Estrela', cat: 'itens', w: 16, h: 16, anims: { brilhar: { fps: 4, n: 2 } }, draw: (p, a, f) => {
+    p.ascii(['.......Y........', '......YYY.......', '......YWY.......', '.....YYWYY......', 'YYYYYYYYYYYYYYY.', '.YYYYYYYYYYYYY..', '..YYYEYYYEYYY...', '...YYEYYYEYY....', '...YYYYYYYYY....', '...YYYYYYYYY....', '..YYYYyyyYYYY...', '..YYYy...yYYY...', '.YYy.......yYY..', '.Yy.........yY..'], { Y: '#ffd23f', y: '#e0a800', W: '#fff6c4' }, 0, 1);
+    if (f) { p.px(14, 1, '#ffffff'); p.px(1, 2, '#ffffff'); }
+  } },
+  chave: { name: 'Chave', cat: 'itens', w: 16, h: 16, anims: { parado: { fps: 1, n: 1 } }, draw: asc([['..YYYY..........', '.YWYYYY.........', '.YY..YYYYYYYYYY.', '.YY..YYyyyyyyyy.', '.yYYYYy..yY.yY..', '..yyyy...yy.yy..']], { Y: '#ffd23f', y: '#c27c12', W: '#fff6c4' }, 5) },
+  bau: { name: 'Baú', cat: 'itens', w: 16, h: 16, anims: { fechado: { fps: 1, n: 1 }, aberto: { fps: 1, n: 1 } }, draw: (p, a) => {
+    const P = { B: '#a0643b', b: '#6b3e22', L: '#cf9259', G: '#f5b82e', Y: '#ffd23f', W: '#fff6c4', E: OUT };
+    const base = ['..bBBBBYEBBBBb..', '..bBBBBYYBBBBb..', '..bBBBBBBBBBBb..', '..GBBBBBBBBBBG..', '..bBBBBBBBBBBb..', '..bbbbbbbbbbbb..'];
+    if (a === 'aberto') p.ascii(['...bBBBBBBBBb...', '..bLLLLLLLLLLb..', '..bBBBBBBBBBBb..', '..bYYWYYYYWYYb..', '..GYYYYYYYYYYG..', '..GGGGGYYGGGGG..', ...base], P, 0, 1);
+    else p.ascii(['...bBBBBBBBBb...', '..bBLLLLLLLLBb..', '..bBBBBBBBBBBb..', '..GGGGGYYGGGGG..', ...base], P, 0, 3);
+  } },
+  madeira: { name: 'Caixa', ...tile((p) => {
+    const k = '#5a3418', F = '#c58a4e', f = '#8f5a2e', W = '#e8b878', P = '#a8703c', d = '#8a5530', X = '#d9a066', x = '#6f4322', n = '#efe0c0';
+    p.rect(0, 0, 16, 16, k);
+    p.rect(1, 1, 14, 14, F); p.hline(1, 1, 14, W); p.vline(1, 1, 14, W); p.hline(1, 14, 14, f); p.vline(14, 1, 14, f);
+    p.rect(3, 3, 10, 10, P);
+    for (const x0 of [5, 8, 11]) p.vline(x0, 3, 10, d);
+    p.hline(3, 3, 10, x); p.vline(3, 3, 10, x);
+    for (let i = 0; i < 10; i++) { p.px(3 + i, 12 - i, X); p.px(4 + i, 12 - i, X); p.px(3 + i, 13 - i, x); }
+    for (const [cx, cy] of [[2, 2], [13, 2], [2, 13], [13, 13]]) p.px(cx, cy, n);
+  }) },
+});
+
 export const ART_CATEGORIES = [
   { id: 'personagens', label: 'Personagens' },
   { id: 'inimigos', label: 'Inimigos' },
@@ -483,6 +758,7 @@ export const ART_CATEGORIES = [
 ];
 
 const cache = new Map();
+export function clearSpriteCache() { cache.clear(); }
 /** Renderiza um sprite da biblioteca em dataURLs. */
 export function renderSprite(key) {
   const ck = key + '|' + artStyle();
@@ -493,6 +769,7 @@ export function renderSprite(key) {
   for (const [name, a] of Object.entries(def.anims)) {
     const frames = [];
     for (let f = 0; f < a.n; f++) {
+      if (artStyle() === 'desenho' && VEC[key]) { frames.push(renderVecFrame(key, def.w, def.h, name, f)); continue; }
       const p = new Pix(def.w, def.h);
       def.draw(p, name, f);
       if (def.outline !== false) p.outline(OUT);

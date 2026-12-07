@@ -18,7 +18,7 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 | Blocos de condição | 66 |
 | Blocos de ação | 87 |
 | Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 23 |
-| Fundos prontos (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve...) | 13 |
+| Fundos prontos que emendam sem costura (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve, banheiro, cozinha, quarto, escola...) | 17 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
 | Músicas prontas (em loop) | 7 |
 | Receitas prontas de eventos (pegar item, perigo, objetivo, vitória, tocar, gerar, mensagem, música) | 8 |
@@ -26,8 +26,20 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 **Controles prontos:** analógico virtual, botões de ação (pular, atirar, interagir...), barras de vida e texto de
 pontuação. É só arrastar para a cena. No PC, o teclado e o controle também funcionam.
 
-**Dois estilos de arte:** ao criar o jogo, escolha **Pixel art** (blocos nítidos, estilo retrô) ou **Desenho liso**
-(as mesmas artes com bordas suaves, sem quadradinhos).
+**Dois estilos de arte:** ao criar o jogo, escolha **Pixel art** (sprites 16x16 desenhados à mão, estilo retrô) ou
+**Desenhado** (os mesmos personagens, inimigos, itens e blocos feitos com traço vetorial: curvas, contorno de tinta,
+luz e sombra, como nos jogos 2D desenhados à mão; o fundo fica suave e desfocado para dar profundidade). Dá para
+trocar depois na aba Jogo, em "Estilo da arte".
+
+**Escreva o seu jogo:** na tela inicial, escreva a ideia, por exemplo "ping-pong num banheiro" ou "um gato pulando
+plataformas na cozinha", e toque em Criar jogo. A Forja escolhe o tipo de jogo, o cenário, o personagem e o inimigo
+pelas palavras (sem internet) e mostra antes o que entendeu.
+
+**Fundos em loop:** ao esticar a cena, montanhas, morros, nuvens e árvores continuam emendando e o sol aparece uma vez
+só.
+
+**Cenas sempre à vista:** no topo da aba Cena fica a fileira de cenas. Toque numa para ir até ela; toque na cena atual
+para renomear, duplicar ou mudar o fundo; "Nova cena" cria outra.
 
 **"O que é isto?":** no topo dos comportamentos de cada objeto há uma caixinha. Escreva o que o objeto é
 (por exemplo "bola") e ele já sai funcionando: a bola quica, rola e qualquer personagem chuta; "adversário" corre

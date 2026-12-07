@@ -10,7 +10,18 @@ import { debounce } from '../core/util.js';
 import { autoVersion } from './versions.js';
 import { showGuide, maybeShowGuide } from './guide.js';
 import { setArtStyle } from '../assets/pix.js';
+import { renderBackground, BG_VERSION } from '../assets/backgrounds.js';
 import { setSmoothText } from '../runtime/pixelfont.js';
+
+/** Atualiza fundos prontos de versões antigas (agora emendam sem costura). */
+function refreshArt(p) {
+  for (const im of Object.values(p.images)) {
+    if (!im.bgKey || (im.bgv || 1) >= BG_VERSION) continue;
+    const r = renderBackground(im.bgKey);
+    if (!r) continue;
+    im.anims = r.anims; im.w = r.w; im.h = r.h; im.bgv = BG_VERSION;
+  }
+}
 
 const TABS = [
   { id: 'scene', label: 'Cena', icon: 'scene' },
@@ -49,7 +60,8 @@ export const app = {
   open(project) {
     this.project = normalizeProject(project);
     setArtStyle(this.project.settings.artStyle);
-    setSmoothText(this.project.settings.artStyle === 'smooth');
+    setSmoothText(this.project.settings.artStyle === 'smooth' || this.project?.settings?.artStyle === 'desenho');
+    refreshArt(this.project);
     this.sceneId = this.project.settings.startScene || this.project.scenes[0].id;
     this.undoStack = []; this.redoStack = [];
     this.lastSnap = this.snap();

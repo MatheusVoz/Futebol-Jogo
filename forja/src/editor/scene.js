@@ -70,7 +70,6 @@ function mount(el) {
     toolbar.appendChild(b);
   }
   const right = h('div.scene-right',
-    iconBtn('map', scenesMenu, 'Cenas'),
     iconBtn('layers', layersSheet, 'Camadas'),
     iconBtn('grid', gridMenu, 'Grade'),
     iconBtn('scene', fitView, 'Ver tela inicial'));
@@ -84,7 +83,9 @@ function mount(el) {
   const strip = h('div.strip');
   const layerChip = h('button.layer-chip', { type: 'button' });
   layerChip.addEventListener('click', layersSheet);
-  el.append(h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar, info), strip);
+  const scTabs = h('div.scene-tabs');
+  el.append(scTabs, h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar, info), strip);
+  S.scTabs = scTabs;
   S.toolbar = toolbar; S.selbar = selbar; S.strip = strip; S.layerChip = layerChip;
 
   S.canvas.addEventListener('pointerdown', onDown);
@@ -148,9 +149,28 @@ function render() {
   S.layerChip.append(icon('layers', 16), h('span', 'Camada: ' + (L ? L.name : '')));
   // só aparece quando não é a camada de sempre
   S.layerChip.style.display = L && L.id !== 'principal' ? '' : 'none';
+  renderSceneTabs();
   renderStrip();
   renderSelbar();
   S.dirty = true;
+}
+
+/** Fileira de cenas sempre à vista: toque para trocar; na cena atual, abre as opções. */
+function renderSceneTabs() {
+  const box = clear(S.scTabs);
+  const p = app.project;
+  box.appendChild(h('span.sct-label', 'Cenas'));
+  for (const sc of p.scenes) {
+    const on = sc.id === app.sceneId;
+    const b = h('button.sct', { type: 'button', class: on ? 'on' : '', title: on ? 'Opções da cena' : 'Ir para ' + sc.name },
+      sc.id === p.settings.startScene ? icon('flag', 13) : null, h('span', sc.name), on ? icon('chevronDown', 14) : null);
+    b.addEventListener('click', () => { if (on) scenesMenu(); else app.setScene(sc.id); });
+    box.appendChild(b);
+    if (on) requestAnimationFrame(() => b.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+  }
+  const add = h('button.sct.sct-add', { type: 'button', title: 'Nova cena' }, icon('plus', 14), h('span', 'Nova cena'));
+  add.addEventListener('click', () => newSceneFlow());
+  box.appendChild(add);
 }
 function show() {
   cancelAnimationFrame(S.raf);
@@ -239,6 +259,9 @@ function draw() {
   g.beginPath(); g.rect(0, 0, sc.width, sc.height); g.clip();
   const bgSrc = sc.background?.image ? p.images[sc.background.image]?.anims?.[0]?.frames?.[0] : null;
   const bgImg = imgFromData(bgSrc);
+  const bgE = sc.background?.image ? p.images[sc.background.image] : null;
+  const fr = (n) => { const a = bgE?.anims?.find((x) => x.name === n); return a ? imgFromData(a.frames[0]) : null; };
+  const bgL = bgE && bgE.anims.length >= 4 && fr('ceu') ? { ceu: fr('ceu'), sol: fr('sol'), camada: fr('camada'), par: 1 } : null;
   g.translate(0, 0);
   // fundo: desenha como na tela inicial, repetido pela largura da cena
   const W = p.settings.width, H = p.settings.height;
@@ -248,7 +271,7 @@ function draw() {
       for (let x = 0; x < sc.width; x += W) {
         g.save(); g.translate(x, y);
         g.beginPath(); g.rect(0, 0, W, H); g.clip();
-        drawBackground(g, sc, bgImg, x, y, W, H, 0);
+        drawBackground(g, sc, bgImg, x, y, W, H, 0, bgL ? { ...bgL, sunOnce: x === 0 && y === 0 } : null);
         g.restore();
       }
     }

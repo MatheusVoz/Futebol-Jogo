@@ -4,13 +4,13 @@
 import { SPRITES, renderSprite } from '../src/assets/art.js';
 import { BACKGROUNDS, renderBackground } from '../src/assets/backgrounds.js';
 const out = document.getElementById('out');
-const S = 4;
+const S = 4; const FIRST = new URLSearchParams(location.search).has("first");
 for (const key of Object.keys(SPRITES)) {
   const r = renderSprite(key);
   const box = document.createElement('div');
   box.style.cssText = 'background:#5fb8ff;padding:4px;border-radius:4px';
   box.innerHTML = `<div>${key}</div>`;
-  for (const a of r.anims) for (const f of a.frames) {
+  for (const a of (FIRST ? r.anims.slice(0,1) : r.anims)) for (const f of (FIRST ? a.frames.slice(0,1) : a.frames)) {
     const img = new Image(); img.src = f; img.style.cssText = `width:${r.w*S}px;height:${r.h*S}px;image-rendering:pixelated;margin:1px;background:#4aa0e8`;
     box.appendChild(img);
   }

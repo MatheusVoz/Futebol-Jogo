@@ -112,7 +112,7 @@ export class Runtime {
     this.project = project;
     this.opts = opts;
     this.set = project.settings;
-    setSmoothText(project.settings.artStyle === 'smooth');
+    setSmoothText(project.settings.artStyle === 'smooth' || project.settings.artStyle === 'desenho');
     this.images = {};
     this.instances = [];
     this.byType = new Map();
@@ -394,6 +394,14 @@ export class Runtime {
     if (inst.dead || inst.dying) return;
     inst.dying = true;
     (this.doomed || (this.doomed = [])).push(inst);
+  }
+
+  /** Camadas do fundo pronto (céu, sol, camada que emenda), se houver. */
+  _bgLayers() {
+    const e = this.scene.background?.image ? this.images[this.scene.background.image] : null;
+    if (!e || e.anims.length < 4) return null;
+    const f = (n) => e.anims.find((a) => a.name === n)?.frames[0] || null;
+    return f('ceu') ? { ceu: f('ceu'), sol: f('sol'), camada: f('camada') } : null;
   }
 
   instancesOf(objId) { return (this.byType.get(objId) || []).filter((i) => !i.dead); }
@@ -1110,7 +1118,7 @@ export class Runtime {
     // fundo
     g.setTransform(s, 0, 0, s, v.ox, v.oy);
     const bgImg = this.scene.background?.image ? this.images[this.scene.background.image]?.anims[0]?.frames[0] : null;
-    drawBackground(g, { ...this.scene, bgColor: this.bgColor }, bgImg, this.camLeft(), this.camTop(), v.visW, v.visH, this.time);
+    drawBackground(g, { ...this.scene, bgColor: this.bgColor }, bgImg, this.camLeft(), this.camTop(), v.visW, v.visH, this.time, this._bgLayers());
 
     const camL = this.camLeft() + sx, camT = this.camTop() + sy;
     const visW = v.visW / z, visH = v.visH / z;

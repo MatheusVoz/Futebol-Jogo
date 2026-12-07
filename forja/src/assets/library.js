@@ -7,7 +7,7 @@
 //   '@sound:preset'  -> adiciona o som pronto ao projeto
 // =============================================================================
 import { renderSprite } from './art.js';
-import { renderBackground } from './backgrounds.js';
+import { renderBackground, BG_VERSION } from './backgrounds.js';
 import { SFX_PRESETS, SONGS } from './sounds.js';
 import { addObject, addImage, objList } from '../core/project.js';
 import { uid } from '../core/util.js';
@@ -175,7 +175,9 @@ function resolveParams(project, params, ctx) {
 export function imageFromSprite(project, spriteKey, name) {
   const r = renderSprite(spriteKey);
   if (!r) return null;
-  return addImage(project, { name: name || r.name, w: r.w, h: r.h, anims: r.anims.map((a) => ({ ...a, frames: a.frames.slice() })) });
+  const id = addImage(project, { name: name || r.name, w: r.w, h: r.h, anims: r.anims.map((a) => ({ ...a, frames: a.frames.slice() })) });
+  project.images[id].spriteKey = spriteKey;
+  return id;
 }
 
 export function imageFromBackground(project, bgKey) {
@@ -185,6 +187,7 @@ export function imageFromBackground(project, bgKey) {
   if (!r) return null;
   const id = addImage(project, { name: r.name, w: r.w, h: r.h, anims: r.anims });
   project.images[id].bgKey = bgKey;
+  project.images[id].bgv = BG_VERSION;
   return id;
 }
 
@@ -222,7 +225,7 @@ export function addFromLibrary(project, key, ctx = {}, opts = {}) {
     const k = item.kind === 'tiled' ? scale * (item.size || 4) : scale;
     def.w = r.w * k;
     def.h = r.h * k;
-    if (item.kind === 'tiled') def.props.tileScale = scale;
+    if (item.kind === 'tiled') { def.props.tileScale = scale; def.props.tileW = r.w; }
   } else {
     def.w = item.w; def.h = item.h;
   }

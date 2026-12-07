@@ -98,7 +98,8 @@ BADGE="$("$BT/aapt2" dump badging "$T/jogo-teste.apk")"
 echo "$BADGE" | grep -E "^package:|^application-label:|^application:|^launchable-activity:|^sdkVersion|^densities" || true
 echo "$BADGE" | grep -q "name='com.exemplo.meujogo' versionCode='7' versionName='2.3'" || { echo "FALHOU: pacote/versão"; exit 1; }
 echo "$BADGE" | grep -q "application-label:'Meu Jogo Ação'" || { echo "FALHOU: nome do app"; exit 1; }
-"$BT/aapt2" dump xmltree --file AndroidManifest.xml "$T/jogo-teste.apk" | grep -q "screenOrientation.*=7" || { echo "FALHOU: orientação"; exit 1; }
+MANI="$("$BT/aapt2" dump xmltree --file AndroidManifest.xml "$T/jogo-teste.apk")"
+echo "$MANI" | grep -q "screenOrientation.*=7" || { echo "FALHOU: orientação"; exit 1; }
 "$BT/zipalign" -c -p 4 "$T/jogo-teste.apk" && echo "alinhamento ok"
 
 ls -la "$OUT"

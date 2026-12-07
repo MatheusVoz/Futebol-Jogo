@@ -339,7 +339,15 @@ defBehavior('bullet', {
         if (!st.inited) { const r = (st.angle * Math.PI) / 180; st.vx = Math.cos(r) * st.params.speed; st.vy = Math.sin(r) * st.params.speed; st.inited = true; }
         const b = best.box(), bx = b.l + b.w / 2, by = b.t + b.h / 2;
         const spd = Math.hypot(st.vx, st.vy) || st.params.speed;
-        if (P.raw('mode') === 'paddle') {
+        if (P.raw('mode') === 'paddle' && b.h > b.w) {
+          // raquete em pé (ping-pong): sai para o lado, com ângulo pelo ponto onde bateu
+          const left = ax <= bx;
+          const k = Math.max(-1, Math.min(1, (ay - by) / (b.h / 2 || 1)));
+          const sp = Math.min(spd * 1.05, st.params.speed * 2.2);
+          const ang = (left ? 180 - k * 55 : k * 55) * Math.PI / 180;
+          st.vx = Math.cos(ang) * sp; st.vy = Math.sin(ang) * sp;
+          inst.x += left ? (b.l - (a.l + a.w)) - 1 : (b.l + b.w - a.l) + 1;
+        } else if (P.raw('mode') === 'paddle') {
           const above = ay <= by;
           const k = Math.max(-1, Math.min(1, (ax - bx) / (b.w / 2 || 1)));
           const ang = ((above ? -90 : 90) + k * 60 * (above ? 1 : -1)) * Math.PI / 180;
@@ -625,6 +633,28 @@ defBehavior('hazard', {
   },
   conds: {
     stomped: { label: 'Ao ser pisado', text: 'Quando {obj} é pisado', trigger: true, icon: 'jump', pick: (rt, inst, st) => st.stompedF >= rt.frame - 1 },
+  },
+});
+
+// ============================================================ ACOMPANHAR (goleiro, raquete do robô)
+defBehavior('track', {
+  label: 'Acompanhar', group: 'Movimento', icon: 'near', kinds: VISUAL,
+  desc: 'Anda numa linha só (para cima e baixo, ou para os lados) seguindo outro objeto. Bom para goleiro e raquete do robô.',
+  params: [
+    { id: 'target', label: 'Seguir', type: 'object', default: '' },
+    { id: 'axis', label: 'Direção', type: 'choice', default: 'y', options: [{ value: 'y', label: 'para cima e baixo' }, { value: 'x', label: 'para os lados' }] },
+    { id: 'speed', label: 'Velocidade', type: 'number', default: 180 },
+  ],
+  tick(rt, inst, st, dt) {
+    const p = st.params;
+    const t = p.target ? rt.instancesOf(p.target)[0] : null;
+    if (!t) return;
+    const ax = p.axis === 'x' ? 'x' : 'y';
+    const d = t[ax] - inst[ax], m = p.speed * dt;
+    inst[ax] += Math.max(-m, Math.min(m, d));
+    const hw = Math.abs(inst.w) / 2, hh = Math.abs(inst.h) / 2;
+    if (ax === 'y') inst.y = Math.max(hh, Math.min(rt.scene.height - hh, inst.y));
+    else inst.x = Math.max(hw, Math.min(rt.scene.width - hw, inst.x));
   },
 });
 

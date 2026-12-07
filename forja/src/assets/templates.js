@@ -13,6 +13,7 @@ export const TEMPLATES = [
   { id: 'aventura', name: 'Aventura', desc: 'Explore a floresta, colete gemas e abra o tesouro.', orientation: 'landscape', thumb: 'heroina' },
   { id: 'futebol', name: 'Futebol', desc: 'Chute a bola no gol do robô. Quem fizer 5 vence!', orientation: 'landscape', thumb: 'bola' },
   { id: 'corredor', name: 'Corrida', desc: 'Toque para pular os espinhos. Quanto mais longe, mais rápido!', orientation: 'landscape', thumb: 'ninja' },
+  { id: 'pingpong', name: 'Ping-pong', desc: 'Rebata a bolinha contra o robô. Quem fizer 5 pontos vence.', orientation: 'landscape', thumb: 'bola', hidden: true },
   { id: 'blocos', name: 'Quebra-blocos', desc: 'Rebata a bola com a raquete e quebre todos os tijolos.', orientation: 'portrait', thumb: 'bola' },
   { id: 'vazio', name: 'Vazio', desc: 'Comece do zero com controles na tela.', orientation: 'landscape', thumb: null },
 ];
@@ -549,6 +550,62 @@ function buildBreakout(p) {
   ];
 }
 
+// ============================================================ PING-PONG
+function buildPong(p) {
+  const h = helpers(p);
+  defaultSounds(p);
+  const W = p.settings.width, H = p.settings.height, T = h.T;
+  ensureVar(p, 'pontos', 0); ensureVar(p, 'pontosRobo', 0);
+  const sc = p.scenes[0];
+  sc.name = 'Partida';
+  sc.width = W; sc.height = H;
+  sc.bgColor = '#1d6f4a';
+  sc.background = { image: imageFromBackground(p, 'ceu'), mode: 'cover' };
+
+  const parede = addObject(p, { name: 'Parede', kind: 'shape', w: W + 40, h: 20, props: { shape: 'rect', color: '#ff00ff55', hidden: true } });
+  parede.behaviors = [{ id: 'pw', type: 'solid', enabled: true, params: {} }];
+  h.put(sc, parede, W / 2, -10);
+  h.put(sc, parede, W / 2, H + 10);
+  const mesa = addObject(p, { name: 'Mesa', kind: 'shape', w: W - 60, h: H - 90, props: { shape: 'round', color: '#1f7a5577', stroke: '#ffffff', strokeW: 4 } });
+  h.put(sc, mesa, W / 2, H / 2 + 10);
+  const rede = addObject(p, { name: 'Rede', kind: 'shape', w: 4, h: H - 90, props: { shape: 'rect', color: '#ffffffcc' } });
+  h.put(sc, rede, W / 2, H / 2 + 10);
+
+  const ph = Math.round(T * 2.4), pw = Math.round(T * 0.45);
+  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#e8423f', radius: 6 } });
+  raquete.identity = 'jogador'; raquete.role = 'player';
+  raquete.behaviors = [
+    { id: 'r1', type: 'eight', enabled: true, params: { speed: 320, dirs: 'v', autoFlip: false, autoAnim: false } },
+    { id: 'r2', type: 'bound', enabled: true, params: { mode: 'scene' } },
+  ];
+  const bola = addObject(p, { name: 'Bolinha', kind: 'shape', w: 14, h: 14, props: { shape: 'circle', color: '#ffffff' } });
+  bola.behaviors = [{ id: 'b1', type: 'bullet', enabled: true, params: { speed: 260, gravity: 0, onSolid: 'bounce', rotate: false, life: 0 } }];
+  const robo = addObject(p, { name: 'Raquete_do_robô', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#3d8bff', radius: 6 } });
+  robo.behaviors = [{ id: 'rr1', type: 'track', enabled: true, params: { target: bola.id, axis: 'y', speed: 170 } }];
+  h.put(sc, raquete, 44, H / 2 + 10);
+  h.put(sc, robo, W - 44, H / 2 + 10);
+  h.put(sc, bola, W / 2, H / 2 + 10, { angle: 200 });
+
+  const placar = addFromLibrary(p, 'titulo', {}, { reuse: false });
+  placar.name = 'Placar'; placar.props.text = 'VOCÊ {pontos} x {pontosRobo} ROBÔ'; placar.props.size = 22; placar.w = 420; placar.h = 36;
+  h.put(sc, placar, W / 2, 24, { layer: 'hud' });
+
+  const saque = (ang) => [a('obj.setPos', bola.id, { x: Math.round(W / 2), y: Math.round(H / 2 + 10) }), a('b:bullet:setAngle', bola.id, { a: ang })];
+  sc.events = [
+    newComment('Arraste o dedo para cima e para baixo para mover a sua raquete. O robô acompanha a bolinha sozinho.'),
+    E([c('sys.start')], [a('var.set', null, { var: 'pontos', value: '0' }), a('var.set', null, { var: 'pontosRobo', value: '0' }), a('snd.music', null, { music: mus(p, 'festa') }), a('sys.countdown', null, { from: 3, final: 'VAI!', freeze: true })]),
+    E([c('touch.holding')], [a('obj.followTouch', raquete.id, { axis: 'y' })]),
+    E([c('obj.collides', bola.id, { other: raquete.id })], [a('b:bullet:bounceOff', bola.id, { other: raquete.id, mode: 'paddle' }), a('snd.play', null, { sound: snd(p, 'clique'), vol: 80 })]),
+    E([c('obj.collides', bola.id, { other: robo.id })], [a('b:bullet:bounceOff', bola.id, { other: robo.id, mode: 'paddle' }), a('snd.play', null, { sound: snd(p, 'clique'), vol: 80 })]),
+    newComment('A bolinha passou de um lado: ponto para o outro.'),
+    E([c('obj.comparePos', bola.id, { axis: 'x', op: '>', value: String(W + 20) })], [a('var.add', null, { var: 'pontos', value: 1 }), a('snd.play', null, { sound: snd(p, 'moeda') }), a('obj.particles', raquete.id, { preset: 'confete' }), ...saque(160)]),
+    E([c('obj.comparePos', bola.id, { axis: 'x', op: '<', value: '-20' })], [a('var.add', null, { var: 'pontosRobo', value: 1 }), a('snd.play', null, { sound: snd(p, 'dano') }), a('cam.shake', null, { f: 4, s: 0.25 }), ...saque(20)]),
+    E([c('var.compare', null, { var: 'pontos', op: '>=', value: '5' }), c('sys.once')], [a('snd.play', null, { sound: snd(p, 'vitoria') }), a('sys.dialog', null, { text: 'Você venceu! {pontos} x {pontosRobo}', name: '', portrait: '', pos: 'bottom', speed: 40, tag: 'fim' })]),
+    E([c('var.compare', null, { var: 'pontosRobo', op: '>=', value: '5' }), c('sys.once')], [a('snd.play', null, { sound: snd(p, 'derrota') }), a('sys.dialog', null, { text: 'O robô venceu... {pontosRobo} x {pontos}. Tente de novo!', name: '', portrait: '', pos: 'bottom', speed: 40, tag: 'fim' })]),
+    E([c('sys.dialogClosed', null, { tag: 'fim' })], [a('sys.restart')]),
+  ];
+}
+
 function buildEmpty(p) {
   const h = helpers(p);
   defaultSounds(p);
@@ -565,7 +622,7 @@ export function createFromTemplate(id, { name, orientation, style = 'pixel' } = 
   const p = newProject({ name: name || t.name, orientation: orientation || t.orientation });
   const prevStyle = artStyle();
   setArtStyle(style);
-  p.settings.artStyle = style === 'smooth' ? 'smooth' : 'pixel';
+  p.settings.artStyle = style === 'smooth' || style === 'desenho' ? style : 'pixel';
   p.settings.pixelArt = p.settings.artStyle === 'pixel';
   switch (t.id) {
     case 'plataforma': buildPlatform(p); break;
@@ -574,6 +631,7 @@ export function createFromTemplate(id, { name, orientation, style = 'pixel' } = 
     case 'futebol': buildSoccer(p); break;
     case 'corredor': buildRunner(p); break;
     case 'blocos': buildBreakout(p); break;
+    case 'pingpong': buildPong(p); break;
     default: buildEmpty(p);
   }
   // referências de cena por nome -> id
