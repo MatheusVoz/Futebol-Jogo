@@ -15,7 +15,7 @@ import { openPixelEditor } from './pixel.js';
 import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
-import { mediaKind, decodeMedia } from './media.js';
+import { mediaKind, decodeMedia, sniffKind } from './media.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
@@ -325,7 +325,7 @@ function pickArt() {
 async function importArt(o) {
   const f = await pickFile('image/*,video/*,.gif,.mp4,.webm,.mov');
   if (!f) return;
-  if (mediaKind(f) !== 'image') return importAnimated(o, f);
+  if (mediaKind(f) !== 'image' || (await sniffKind(f)) !== 'image') return importAnimated(o, f);
   const src = await readAsDataURL(f);
   const im = await loadImage(src);
   if (!im) { toast('Imagem inválida', 'err'); return; }
@@ -344,10 +344,12 @@ async function importArt(o) {
 
 /** GIF ou vídeo: cada quadro vira um quadro da animação do objeto. */
 async function importAnimated(o, file) {
-  const kind = mediaKind(file);
-  toast(kind === 'video' ? 'Lendo o vídeo...' : 'Lendo o GIF...');
+  let kind = mediaKind(file);
+  if (kind === 'image') kind = await sniffKind(file);
+  const what = kind === 'video' ? 'Lendo o vídeo' : 'Lendo o GIF';
+  toast(what + '...');
   let m;
-  try { m = await decodeMedia(file, { fps: 10 }); }
+  try { m = await decodeMedia(file, { fps: 10, onProgress: (k) => toast(what + '... ' + Math.round(k * 100) + '%') }); }
   catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
   if (!m || !m.frames.length) { toast('Nenhum quadro encontrado', 'err'); return; }
   const res = await animDialog(m);

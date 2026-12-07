@@ -112,52 +112,104 @@ function lzw(data, minCode, npix) {
 }
 
 // ---------------------------------------------------------------- vídeo
-/** Lê um vídeo tirando quadros em intervalos: { frames, fps, w, h, duration }. */
-export function decodeVideo(file, { fps = 10, onProgress } = {}) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const v = document.createElement('video');
-    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
-    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-    let done = false;
-    const fail = (msg) => { if (done) return; done = true; URL.revokeObjectURL(url); reject(new Error(msg)); };
-    const timer = setTimeout(() => fail('O vídeo demorou demais para abrir'), 20000);
-    v.onerror = () => { clearTimeout(timer); fail('Este formato de vídeo não abre neste aparelho'); };
-    v.onloadedmetadata = async () => {
-      try {
-        const dur = isFinite(v.duration) ? v.duration : 0;
-        if (!dur || !v.videoWidth) throw new Error('Vídeo vazio');
-        let n = Math.max(1, Math.round(dur * fps));
-        let realFps = fps;
-        if (n > MAX_FRAMES) { n = MAX_FRAMES; realFps = Math.max(1, Math.round(n / dur)); }
-        const [w, h] = fitSize(v.videoWidth, v.videoHeight);
-        const frames = [];
-        for (let i = 0; i < n; i++) {
-          const t = Math.min(dur - 0.001, (i + 0.5) * (dur / n));
-          await seek(v, t);
-          const c = canvasOf(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h);
-          frames.push(c);
-          onProgress && onProgress((i + 1) / n);
-        }
-        clearTimeout(timer); done = true; URL.revokeObjectURL(url);
-        resolve({ frames, fps: Math.round(n / dur) || realFps, w, h, duration: dur });
-      } catch (e) { clearTimeout(timer); fail(e.message || String(e)); }
-    };
-    v.src = url;
-  });
+const VIDEO_TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp', mkv: 'video/x-matroska' };
+const once = (el, evs, ms) => new Promise((res) => {
+  let t = 0;
+  const done = (e) => { clearTimeout(t); for (const ev of evs) el.removeEventListener(ev, done); res(e ? e.type : 'timeout'); };
+  for (const ev of evs) el.addEventListener(ev, done);
+  if (ms) t = setTimeout(() => done(null), ms);
+});
+
+/**
+ * Lê um vídeo e tira quadros: { frames, fps, w, h, duration }.
+ * 1) toca o vídeo mudo e captura enquanto toca (rápido e confiável no Android);
+ * 2) se não der para tocar, pula de ponto em ponto (mais lento).
+ */
+export async function decodeVideo(file, { fps = 10, onProgress } = {}) {
+  const ext = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+  const blob = file.type ? file : new Blob([file], { type: VIDEO_TYPES[ext] || 'video/mp4' });
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  // alguns aparelhos só decodificam vídeos que estão na página
+  Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+  document.body.appendChild(v);
+  const cleanup = () => { try { v.pause(); } catch (e) { /* nada */ } v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url); };
+  try {
+    v.src = url; v.load();
+    const opened = await once(v, ['loadeddata', 'canplay', 'error'], 45000);
+    if (opened === 'error' || v.error) throw new Error('Este celular não consegue ler este vídeo. Ele pode estar em HEVC/H.265; tente um MP4 comum (H.264) ou um GIF.');
+    if (opened === 'timeout' || !v.videoWidth) throw new Error('Não foi possível abrir o vídeo. Tente um MP4 comum (H.264) ou um GIF.');
+    let dur = v.duration;
+    if (!isFinite(dur) || !dur) { // vídeos gravados sem duração no cabeçalho
+      v.currentTime = 1e7; await once(v, ['seeked', 'durationchange'], 4000);
+      dur = isFinite(v.duration) && v.duration ? v.duration : v.currentTime;
+      v.currentTime = 0; await once(v, ['seeked'], 3000);
+    }
+    if (!dur) throw new Error('Vídeo vazio');
+    let n = Math.max(1, Math.round(dur * fps));
+    if (n > MAX_FRAMES) n = MAX_FRAMES;
+    const times = Array.from({ length: n }, (_, i) => Math.min(dur - 0.02, (i + 0.5) * (dur / n)));
+    const [w, h] = fitSize(v.videoWidth, v.videoHeight);
+    const grab = () => { const c = canvasOf(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h); return c; };
+    let frames = await captureWhilePlaying(v, times, dur, grab, onProgress);
+    if (frames.length < n) frames = frames.concat(await captureBySeeking(v, times.slice(frames.length), grab, (k) => onProgress && onProgress((frames.length + k) / n)));
+    if (!frames.length) throw new Error('Não foi possível tirar quadros deste vídeo');
+    return { frames, fps: Math.max(1, Math.round(frames.length / dur)), w, h, duration: dur };
+  } finally { cleanup(); }
 }
-function seek(v, t) {
-  return new Promise((res) => {
-    const on = () => { v.removeEventListener('seeked', on); res(); };
-    v.addEventListener('seeked', on);
-    v.currentTime = t;
-    setTimeout(on, 3000); // alguns aparelhos não avisam: segue em frente
+
+/** Toca mudo e guarda um quadro sempre que o vídeo passa do próximo tempo. */
+async function captureWhilePlaying(v, times, dur, grab, onProgress) {
+  const frames = [];
+  v.currentTime = 0;
+  v.playbackRate = dur > 20 ? 4 : dur > 8 ? 2 : 1;
+  try { await v.play(); } catch (e) { return frames; } // não deixou tocar: usa o outro jeito
+  await new Promise((resolve) => {
+    let last = performance.now(), lastT = -1, stop = false;
+    const finish = () => { if (stop) return; stop = true; v.pause(); resolve(); };
+    const step = () => {
+      if (stop) return;
+      const t = v.currentTime;
+      while (frames.length < times.length && t >= times[frames.length]) { frames.push(grab()); onProgress && onProgress(frames.length / times.length); }
+      if (t !== lastT) { lastT = t; last = performance.now(); }
+      if (frames.length >= times.length || v.ended) return finish();
+      if (performance.now() - last > 5000) return finish(); // travou: o resto vai pulando
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
+    };
+    v.addEventListener('ended', () => { step(); finish(); }, { once: true });
+    step();
   });
+  return frames;
+}
+
+/** Pula para cada tempo e espera o quadro aparecer. */
+async function captureBySeeking(v, times, grab, onProgress) {
+  const frames = [];
+  v.pause();
+  for (let i = 0; i < times.length; i++) {
+    v.currentTime = times[i];
+    await once(v, ['seeked'], 4000);
+    frames.push(grab());
+    onProgress && onProgress(i + 1);
+  }
+  return frames;
+}
+
+/** Arquivos sem nome nem tipo (alguns celulares): olha os primeiros bytes. */
+export async function sniffKind(file) {
+  const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const s = String.fromCharCode(...b);
+  if (s.startsWith('GIF8')) return 'gif';
+  if (s.slice(4, 8) === 'ftyp' || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3)) return 'video';
+  return 'image';
 }
 
 /** Lê GIF ou vídeo do arquivo escolhido. */
 export async function decodeMedia(file, opts) {
-  const kind = mediaKind(file);
+  let kind = mediaKind(file);
+  if (kind === 'image') kind = await sniffKind(file);
   if (kind === 'gif') {
     const r = decodeGif(await file.arrayBuffer());
     // reduz quadros grandes e GIFs muito longos

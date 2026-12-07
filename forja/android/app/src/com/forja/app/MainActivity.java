@@ -167,6 +167,11 @@ public class MainActivity extends Activity {
                 String type = "*/*";
                 if (types != null && types.length == 1 && types[0] != null && types[0].contains("/")) type = types[0];
                 i.setType(type);
+                if (types != null && types.length > 1) {
+                    java.util.ArrayList<String> mimes = new java.util.ArrayList<>();
+                    for (String t : types) if (t != null && t.contains("/")) mimes.add(t);
+                    if (!mimes.isEmpty()) i.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
+                }
                 try {
                     startActivityForResult(Intent.createChooser(i, "Escolher arquivo"), REQ_FILE_CHOOSER);
                 } catch (ActivityNotFoundException e) {
