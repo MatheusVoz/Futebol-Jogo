@@ -15,6 +15,7 @@ import { openPixelEditor } from './pixel.js';
 import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
+import { mediaKind, decodeMedia } from './media.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
@@ -94,7 +95,7 @@ function renderDetail(el, o) {
       h('div.btn-row',
         btn('Desenhar', () => editDrawing(o, 0), { icon: 'brush', cls: 'primary' }),
         btn('Trocar desenho', () => changeArt(o), { icon: 'image', cls: 'ghost' }),
-        btn('Importar imagem', () => importArt(o), { icon: 'upload', cls: 'ghost' })),
+        btn('Importar imagem, GIF ou vídeo', () => importArt(o), { icon: 'upload', cls: 'ghost' })),
       im ? h('h4', 'Animações') : null, anims,
       im ? btn('Nova animação', async () => {
         const n = await promptDlg('Nome da animação', '', { placeholder: 'ex.: andar, pular, atacar', help: 'Nomes automáticos: parado, andar, pular, cair (usados pelos comportamentos Plataforma e 8 Direções).' });
@@ -322,8 +323,9 @@ function pickArt() {
 }
 
 async function importArt(o) {
-  const f = await pickFile('image/*');
+  const f = await pickFile('image/*,video/*,.gif,.mp4,.webm,.mov');
   if (!f) return;
+  if (mediaKind(f) !== 'image') return importAnimated(o, f);
   const src = await readAsDataURL(f);
   const im = await loadImage(src);
   if (!im) { toast('Imagem inválida', 'err'); return; }
@@ -338,6 +340,74 @@ async function importArt(o) {
   o.w = Math.round(fw * k); o.h = Math.round(fh * k);
   app.commit();
   toast('Imagem importada');
+}
+
+/** GIF ou vídeo: cada quadro vira um quadro da animação do objeto. */
+async function importAnimated(o, file) {
+  const kind = mediaKind(file);
+  toast(kind === 'video' ? 'Lendo o vídeo...' : 'Lendo o GIF...');
+  let m;
+  try { m = await decodeMedia(file, { fps: 10 }); }
+  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
+  if (!m || !m.frames.length) { toast('Nenhum quadro encontrado', 'err'); return; }
+  const res = await animDialog(m);
+  if (!res) return;
+  const p = app.project;
+  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, anims: [{ name: 'padrao', fps: res.fps, loop: res.loop, frames: res.list }] });
+  const maxDim = Math.min(p.settings.width, p.settings.height) * 0.5;
+  const k = m.w <= 64 && m.h <= 64 ? pixelScale(p) : Math.min(1, maxDim / Math.max(m.w, m.h));
+  o.w = Math.round(m.w * k); o.h = Math.round(m.h * k);
+  app.commit();
+  toast((kind === 'video' ? 'Vídeo' : 'GIF') + ' importado: ' + res.list.length + ' quadros');
+}
+
+/** Prévia tocando, com opções de velocidade, repetir e tirar o fundo. */
+function animDialog(m) {
+  return new Promise((resolve) => {
+    let res = null, fps = m.fps, loop = true, cut = false, raf = 0;
+    let cutList = null;
+    const frames = () => {
+      if (!cut) return m.frames;
+      if (!cutList) cutList = m.frames.map((f) => { const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); removeBackground(c); return c; });
+      return cutList;
+    };
+    sheet({
+      title: m.kind === 'video' ? 'Importar vídeo' : 'Importar GIF',
+      onClose: () => { cancelAnimationFrame(raf); resolve(res); },
+      content(body) {
+        const cv = h('canvas.split-cv');
+        const k = Math.min(300 / m.w, 220 / m.h, 6);
+        cv.width = Math.round(m.w * k); cv.height = Math.round(m.h * k);
+        const g = cv.getContext('2d');
+        const t0 = performance.now();
+        const tick = () => {
+          raf = requestAnimationFrame(tick);
+          const list = frames();
+          let i = Math.floor(((performance.now() - t0) / 1000) * fps);
+          i = loop ? i % list.length : Math.min(i, list.length - 1);
+          checker(g, cv.width, cv.height, 10);
+          g.imageSmoothingEnabled = m.w > 64;
+          g.drawImage(list[i], 0, 0, cv.width, cv.height);
+        };
+        tick();
+        body.append(cv,
+          h('p.help', `${m.frames.length} quadros de ${m.w}×${m.h} px` + (m.kind === 'video' ? ' (o som do vídeo não é importado; use a aba Sons)' : '') + '.'),
+          field('Quadros por segundo', numberInput(fps, (v) => { fps = Math.max(1, Math.min(30, Math.round(v))); }, { min: 1, max: 30 })),
+          h('div.tgl-row', h('span', 'Repetir sem parar'), toggle(loop, (v) => { loop = v; })),
+          h('div.tgl-row.cut-row', h('span', h('b', 'Tirar o fundo'), h('small', 'Para fundos lisos (verde, branco...). Pode demorar um pouco.')), toggle(cut, (v) => { cut = v; })));
+      },
+      actions: [
+        { label: 'Cancelar', onClick: (s) => s.close() },
+        {
+          label: 'Importar', primary: true, onClick: (s) => {
+            const list = frames().map((c) => (cut || m.kind === 'gif' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85)));
+            res = { list, fps, loop };
+            s.close();
+          },
+        },
+      ],
+    });
+  });
 }
 
 /** Pergunta se a imagem é uma folha de sprites e divide em quadros. */
@@ -629,7 +699,7 @@ export function addObjectDialog() {
         };
         const special = [
           { key: '__draw', label: 'Desenhar sprite', desc: 'Pixel art do zero', icon: 'brush' },
-          { key: '__import', label: 'Importar imagem', desc: 'PNG ou folha de sprites', icon: 'upload' },
+          { key: '__import', label: 'Importar', desc: 'Imagem, GIF ou vídeo MP4', icon: 'upload' },
           { key: '__art', label: 'Desenho pronto', desc: 'Sem comportamentos', icon: 'image' },
         ];
         const show = () => {

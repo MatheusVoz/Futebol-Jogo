@@ -55,6 +55,10 @@ aplicar e coloca os comportamentos certos. "Rápido" e "devagar" mudam a velocid
 **Poderes:** escreva "poção de velocidade" (ou super pulo, invencível, gigante) em "O que é isto?". O jogador ganha o
 poder quando encosta no item ou quando o item é destruído por um evento.
 
+**GIFs e vídeos:** em "Importar" dá para escolher um GIF animado ou um vídeo (MP4, WebM ou MOV). Cada quadro vira um
+quadro da animação do objeto. A prévia toca antes de importar, com a velocidade (quadros por segundo), repetir sem
+parar e tirar o fundo liso. Vídeos longos são resumidos em até 60 quadros; o som do vídeo não entra (use a aba Sons).
+
 **Imagens importadas:** a Forja tira o fundo liso sozinha, começando pelas bordas e parando nos contornos. O branco de
 dentro de uma bola de futebol continua; só o fundo some.
 
