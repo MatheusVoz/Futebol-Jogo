@@ -85,7 +85,8 @@ Na aba Eventos, as **Receitas** (no menu de três pontos) montam regras completa
 ## Como usar
 
 1. **Novo jogo:** escolha o estilo da arte, o nome e a orientação. O jogo começa vazio.
-2. **Cena:** toque num objeto da faixa de baixo e pinte na cena. Arraste, gire, redimensione, use camadas e grade.
+2. **Cena:** toque num objeto da faixa de baixo e pinte na cena (o pincel encaixa na grade). Arrastar é livre: o objeto
+   fica onde você soltar (dá para ligar "Encaixar ao arrastar" no botão da grade). Gire, redimensione e use camadas.
    A ferramenta **Área** seleciona vários objetos de uma vez; copie e cole entre cenas (Ctrl+C / Ctrl+V no teclado).
 3. **Objetos:** cada objeto tem aparência (animações), comportamentos e variáveis. Desenhe no **editor de pixel art**
    (lápis, balde, linha, retângulo, círculo, espelho, quadros de animação, pele de cebola) ou importe uma imagem

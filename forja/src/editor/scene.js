@@ -9,7 +9,10 @@ import { drawBackground } from '../runtime/render.js';
 import { newSceneFlow } from './sceneKinds.js';
 import { newInstance, newScene, objList, objThumb, isHudKind, addImage } from '../core/project.js';
 import { pixelScale, imageFromBackground } from '../assets/library.js';
-import { BACKGROUNDS, renderBackground } from '../assets/backgrounds.js';
+import { BACKGROUNDS, renderBackground, BG_VERSION } from '../assets/backgrounds.js';
+import { artStyle } from '../assets/pix.js';
+import { lazySrc, smallThumb } from './lazy.js';
+import { storage } from './native.js';
 import { uid, clone, uniqueName, loadImage } from '../core/util.js';
 import { addObjectDialog, openObject } from './objects.js';
 
@@ -27,7 +30,7 @@ const S = {
   views: {}, // por cena
   tool: 'select',
   layer: 'principal',
-  snap: true,
+  snap: storage.getPref('snap', false), // mover livre; o pincel sempre encaixa
   showGrid: true,
   ptrs: new Map(),
   act: null,
@@ -365,7 +368,7 @@ function draw() {
   if (S.tool === 'paint' && S.hover && app.objSel) {
     const o = p.objects[app.objSel];
     if (o) {
-      const pos = snapPos(o, S.hover.x, S.hover.y);
+      const pos = snapPos(o, S.hover.x, S.hover.y, true);
       g.globalAlpha = 0.5;
       drawInstance(g, p, { x: pos.x, y: pos.y, w: o.w, h: o.h, angle: o.defaultAngle || 0 }, o);
       g.globalAlpha = 1;
@@ -445,10 +448,10 @@ function hitHandle(i, wx, wy) {
   return null;
 }
 
-function snapPos(o, wx, wy) {
+function snapPos(o, wx, wy, force = false) {
   const G = gridSize();
   const w = Math.abs(o.w), hh = Math.abs(o.h);
-  if (!S.snap) return { x: Math.round(wx), y: Math.round(wy) };
+  if (!S.snap && !force) return { x: Math.round(wx), y: Math.round(wy) };
   const cx = Math.floor((wx - w / 2 + G / 2) / G) * G, cy = Math.floor((wy - hh / 2 + G / 2) / G) * G;
   return { x: cx + w / 2, y: cy + hh / 2 };
 }
@@ -580,7 +583,7 @@ function paintAt(wx, wy) {
   const o = app.project.objects[app.objSel];
   if (!o) { toast('Escolha um objeto na barra de baixo'); S.act = null; return; }
   const sc = app.scene;
-  const pos = snapPos(o, wx, wy);
+  const pos = snapPos(o, wx, wy, true); // pintar blocos: sempre na grade
   const key = pos.x + ',' + pos.y;
   if (S.act.last === key) return;
   S.act.last = key;
@@ -772,12 +775,12 @@ function instanceProps() {
 async function gridMenu() {
   const G = gridSize();
   const v = await choose('Grade', [
-    { value: 'snap', label: S.snap ? 'Encaixar na grade: ligado' : 'Encaixar na grade: desligado', icon: 'grid', desc: 'Objetos ficam alinhados aos quadradinhos' },
+    { value: 'snap', label: S.snap ? 'Encaixar ao arrastar: ligado' : 'Encaixar ao arrastar: desligado', icon: 'grid', desc: S.snap ? 'Arrastar pula de quadradinho em quadradinho' : 'Arrastar é livre: o objeto fica onde você soltar' },
     { value: 'show', label: S.showGrid ? 'Mostrar grade: sim' : 'Mostrar grade: não', icon: 'eye' },
     { header: 'Tamanho do quadrado' },
     ...[8, 16, 32, 48, 64].map((n) => ({ value: n, label: n + ' px', current: n === G })),
   ], { current: G });
-  if (v === 'snap') S.snap = !S.snap;
+  if (v === 'snap') { S.snap = !S.snap; storage.setPref('snap', S.snap); toast(S.snap ? 'Arrastar encaixa na grade' : 'Arrastar livre'); }
   else if (v === 'show') S.showGrid = !S.showGrid;
   else if (typeof v === 'number') { app.scene.gridSize = v; app.commit({ render: false }); }
   S.dirty = true;
@@ -906,8 +909,9 @@ export function sceneProps() {
       none.addEventListener('click', () => { sc.background.image = null; updPrev(); ch(); });
       grid.appendChild(none);
       for (const k of Object.keys(BACKGROUNDS)) {
-        const r = renderBackground(k);
-        const b = h('button.bg-it', { type: 'button' }, h('img', { src: r.anims[0].frames[0], alt: '' }), h('span', r.name));
+        const img = h('img', { alt: '' });
+        lazySrc(img, 'bg|' + k + '|' + artStyle() + '|' + BG_VERSION, () => smallThumb(renderBackground(k).anims[0].frames[0]), { keep: true });
+        const b = h('button.bg-it', { type: 'button' }, img, h('span', BACKGROUNDS[k].name));
         b.addEventListener('click', () => { sc.background.image = imageFromBackground(p, k); if (sc.background.mode === 'cover' && sc.width > W) sc.background.mode = 'parallax'; updPrev(); ch(); });
         grid.appendChild(b);
       }

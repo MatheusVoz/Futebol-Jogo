@@ -34,8 +34,8 @@ let dbp = null;
 function db() {
   if (!dbp) {
     dbp = new Promise((res, rej) => {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore('projects'); r.result.createObjectStore('meta'); };
+      const r = indexedDB.open(DB, 2);
+      r.onupgradeneeded = () => { for (const st of ['projects', 'meta', 'parts']) if (!r.result.objectStoreNames.contains(st)) r.result.createObjectStore(st); };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     });
@@ -53,6 +53,34 @@ async function tx(store, mode, fn) {
   });
 }
 
+// ---- imagens guardadas à parte: salvar o projeto não regrava imagens e vídeos que não mudaram
+const savedSig = new Map(); // projeto -> Map(imagem -> assinatura)
+/** Assinatura barata do conteúdo da imagem (sem copiar os textos grandes). */
+function imgSig(im) {
+  const { anims, video, ...rest } = im;
+  let s = JSON.stringify(rest);
+  for (const a of anims || []) {
+    s += '|' + a.name + ',' + a.fps + ',' + a.loop + ',' + (a.end || '');
+    for (const fr of a.frames) s += ',' + fr.length + fr.slice(-24);
+  }
+  if (video) s += '|v' + video.length + video.slice(-32);
+  return s;
+}
+const partKey = (pid, iid) => pid + '__' + iid;
+async function partSave(key, data) {
+  if (isNative()) { const err = N().partSave(key, data); if (err) throw new Error(err); return; }
+  await tx('parts', 'readwrite', (st) => st.put(data, key));
+}
+async function partLoad(key) {
+  if (isNative()) return N().partLoad(key);
+  return tx('parts', 'readonly', (st) => st.get(key));
+}
+async function partDelete(key, prefix = false) {
+  if (isNative()) { N().partDelete(key, prefix); return; }
+  if (!prefix) { await tx('parts', 'readwrite', (st) => st.delete(key)); return; }
+  await tx('parts', 'readwrite', (st) => st.delete(IDBKeyRange.bound(key, key + '\uffff')));
+}
+
 export const storage = {
   /** Projetos (sem as versões guardadas). */
   async list() { return (await this.listAll()).filter((m) => !m.of); },
@@ -67,16 +95,48 @@ export const storage = {
     });
   },
   async load(id) {
-    if (isNative()) { const s = N().storeLoad(id); return s ? JSON.parse(s) : null; }
-    const s = await tx('projects', 'readonly', (st) => st.get(id));
-    return s ? JSON.parse(s) : null;
+    let s;
+    if (isNative()) s = N().storeLoad(id);
+    else s = await tx('projects', 'readonly', (st) => st.get(id));
+    if (!s) return null;
+    const p = JSON.parse(s);
+    if (Array.isArray(p.imageParts)) {
+      const sig = new Map();
+      p.images = {};
+      for (const iid of p.imageParts) {
+        const raw = await partLoad(partKey(id, iid));
+        if (!raw) continue;
+        const im = JSON.parse(raw);
+        p.images[iid] = im;
+        sig.set(iid, imgSig(im));
+      }
+      delete p.imageParts;
+      savedSig.set(id, sig);
+    }
+    return p;
   },
   async save(project, thumb) {
     const meta = { id: project.id, name: project.name, updatedAt: project.updatedAt, thumb: thumb || null, orientation: project.settings.orientation, scenes: project.scenes.length, objects: project.objectOrder.length };
-    const json = JSON.stringify(project);
-    if (isNative()) { const err = N().storeSave(project.id, json, JSON.stringify(meta)); if (err) throw new Error(err); return; }
-    await tx('projects', 'readwrite', (st) => st.put(json, project.id));
-    await tx('meta', 'readwrite', (st) => st.put(meta, project.id));
+    const pid = project.id;
+    const old = savedSig.get(pid) || new Map();
+    const now = new Map();
+    // 1) só as imagens novas ou mudadas
+    for (const [iid, im] of Object.entries(project.images)) {
+      const sg = imgSig(im);
+      now.set(iid, sg);
+      if (old.get(iid) !== sg) await partSave(partKey(pid, iid), JSON.stringify(im));
+    }
+    // 2) o projeto sem as imagens (pequeno)
+    const { images, ...rest } = project;
+    const json = JSON.stringify({ ...rest, images: {}, imageParts: [...now.keys()] });
+    if (isNative()) { const err = N().storeSave(pid, json, JSON.stringify(meta)); if (err) throw new Error(err); }
+    else {
+      await tx('projects', 'readwrite', (st) => st.put(json, pid));
+      await tx('meta', 'readwrite', (st) => st.put(meta, pid));
+    }
+    // 3) apaga as imagens que saíram do projeto
+    for (const iid of old.keys()) if (!now.has(iid)) await partDelete(partKey(pid, iid));
+    savedSig.set(pid, now);
   },
   async saveRaw(id, json, meta) {
     if (isNative()) { const err = N().storeSave(id, json, JSON.stringify(meta)); if (err) throw new Error(err); return; }
@@ -84,6 +144,8 @@ export const storage = {
     await tx('meta', 'readwrite', (st) => st.put(meta, id));
   },
   async remove(id) {
+    savedSig.delete(id);
+    await partDelete(id + '__', true);
     if (isNative()) { N().storeDelete(id); return; }
     await tx('projects', 'readwrite', (st) => st.delete(id));
     await tx('meta', 'readwrite', (st) => st.delete(id));

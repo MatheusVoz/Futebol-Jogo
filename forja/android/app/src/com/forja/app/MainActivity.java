@@ -319,6 +319,40 @@ public class MainActivity extends Activity {
             }
         }
 
+        // ---- partes do projeto (imagens e vídeos guardados à parte: só regrava o que mudou)
+        private File partsDir() { File d = new File(projectsDir(), "parts"); if (!d.isDirectory()) d.mkdirs(); return d; }
+
+        @JavascriptInterface
+        public String partSave(String key, String data) {
+            try {
+                writeAtomic(new File(partsDir(), safeId(key) + ".part"), data.getBytes(StandardCharsets.UTF_8));
+                return "";
+            } catch (Throwable e) {
+                return "sem espaço ou erro de gravação (" + e.getMessage() + ")";
+            }
+        }
+
+        @JavascriptInterface
+        public String partLoad(String key) {
+            try {
+                File f = new File(partsDir(), safeId(key) + ".part");
+                return f.isFile() ? readText(f) : null;
+            } catch (Throwable e) {
+                return null;
+            }
+        }
+
+        /** Apaga uma parte; com prefix=true apaga todas que começam com a chave. */
+        @JavascriptInterface
+        public void partDelete(String key, boolean prefix) {
+            try {
+                String k = safeId(key);
+                if (!prefix) { new File(partsDir(), k + ".part").delete(); return; }
+                File[] files = partsDir().listFiles();
+                if (files != null) for (File f : files) if (f.getName().startsWith(k)) f.delete();
+            } catch (Exception ignored) { }
+        }
+
         @JavascriptInterface
         public void storeDelete(String id) {
             try {

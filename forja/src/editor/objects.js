@@ -17,6 +17,8 @@ import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
 import { mediaKind, decodeMedia, sniffKind, prepareVideo } from './media.js';
 import { findKey, applyKey, KEY_STRENGTH } from '../runtime/chroma.js';
+import { lazySrc } from './lazy.js';
+import { artStyle } from '../assets/pix.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
@@ -311,8 +313,9 @@ function pickArt() {
           body.appendChild(h('h3', cat.label));
           const g = h('div.lib-grid');
           for (const k of keys) {
-            const r = renderSprite(k);
-            const b = h('button.lib-it', { type: 'button' }, h('div.lib-th', h('img', { src: r.anims[0].frames[0], alt: '' })), h('b', r.name));
+            const img = h('img', { alt: '' });
+            lazySrc(img, 'sp|' + k + '|' + artStyle(), () => renderSprite(k).anims[0].frames[0]);
+            const b = h('button.lib-it', { type: 'button' }, h('div.lib-th', img), h('b', SPRITES[k].name));
             b.addEventListener('click', () => { res = k; api.close(); });
             g.appendChild(b);
           }
@@ -822,9 +825,11 @@ export function addObjectDialog() {
             return;
           }
           for (const item of LIBRARY.filter((l) => l.cat === cat)) {
-            const r = item.sprite ? renderSprite(item.sprite) : null;
-            const th = r ? h('img', { src: r.anims[0].frames[0], alt: '' }) : libPreview(item);
-            const b = h('button.lib-it', { type: 'button' }, h('div.lib-th', th), h('b', (item.name || r?.name || item.key).replace(/_/g, ' ')), h('small', item.desc || ''));
+            const sp = item.sprite && SPRITES[item.sprite];
+            let th;
+            if (sp) { th = h('img', { alt: '' }); lazySrc(th, 'sp|' + item.sprite + '|' + artStyle(), () => renderSprite(item.sprite).anims[0].frames[0]); }
+            else th = libPreview(item);
+            const b = h('button.lib-it', { type: 'button' }, h('div.lib-th', th), h('b', (item.name || sp?.name || item.key).replace(/_/g, ' ')), h('small', item.desc || ''));
             b.addEventListener('click', () => make(item));
             grid.appendChild(b);
           }
