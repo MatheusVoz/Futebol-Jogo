@@ -146,7 +146,7 @@ export function drawKind(ctx, obj, s, img) {
         ctx.beginPath(); ctx.ellipse(0, 0, Math.abs(w) / 2, Math.abs(h) / 2, 0, 0, Math.PI * 2); ctx.fill();
         if (props.stroke) { ctx.lineWidth = props.strokeW || 2; ctx.strokeStyle = props.stroke; ctx.stroke(); }
       } else {
-        roundRect(ctx, -w / 2, -h / 2, w, h, props.shape === 'round' ? Math.min(w, h) * 0.25 : 0);
+        roundRect(ctx, -w / 2, -h / 2, w, h, props.radius != null ? Math.min(props.radius, Math.abs(w) / 2, Math.abs(h) / 2) : props.shape === 'round' ? Math.min(w, h) * 0.25 : 0);
         ctx.fill();
         if (props.stroke) { ctx.lineWidth = props.strokeW || 2; ctx.strokeStyle = props.stroke; ctx.stroke(); }
       }

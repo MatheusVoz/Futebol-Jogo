@@ -143,6 +143,40 @@ function windowAt(p, x, y, w, h, frame = '#ffffff') {
   p.vline(x + w / 2, y + 3, h - 6, frame); p.hline(x + 3, y + h / 2, w - 6, frame);
   p.px(x + 5, y + 5, '#ffffff'); p.px(x + 6, y + 5, '#ffffff');
 }
+/** Estádio: arquibancada com torcida, refletores e placas (periódico em W). */
+const hash = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+function stadium(p) {
+  const CROWD = ['#e8423f', '#ffd23f', '#3d8bff', '#ffffff', '#5fcf4f', '#ff8fa0', '#9b5de5', '#ff9a3d'].map((c) => mixColor(c, '#3b4256', 0.45));
+  // estrutura da arquibancada
+  p.rect(0, 58, p.w, 4, '#5d6578'); p.rect(0, 62, p.w, 88, '#3b4256');
+  for (let y = 66; y < 146; y += 8) {
+    p.hline(0, y + 6, p.w, '#2c3244');
+    for (let x = (y / 8) % 2 ? 2 : 6; x < p.w; x += 6) {
+      const r = hash(x, y);
+      if (r < 0.12) continue;
+      const c = CROWD[Math.floor(hash(x + 7, y) * CROWD.length)];
+      p.rect(x, y + 1, 3, 3, '#a8907e'); // cabeça
+      p.rect(x - 1, y + 4, 5, 2, c);     // camisa
+      if (r > 0.9) p.vline(x + 1, y - 2, 3, c); // braço pra cima
+    }
+  }
+  // cobertura e refletores (a cada 320 px)
+  p.rect(0, 52, p.w, 6, '#c9cfdc'); p.hline(0, 52, p.w, '#ffffff');
+  for (const x0 of [80, 400]) {
+    p.rect(x0, 8, 4, 50, '#7d869a');
+    p.rect(x0 - 12, 4, 28, 12, '#5d6578');
+    for (let i = 0; i < 4; i++) p.rect(x0 - 10 + i * 7, 6, 5, 8, '#fff6c4');
+  }
+  // placas de propaganda
+  const ADS = ['#e8423f', '#3d8bff', '#ffd23f', '#5fcf4f'];
+  for (let x = 0; x < p.w; x += 80) {
+    const c = ADS[(x / 80) % 4];
+    p.rect(x, 146, 80, 14, c); p.hline(x, 146, 80, '#ffffff');
+    p.rect(x + 18, 151, 44, 4, '#ffffffcc');
+  }
+  p.rect(0, 160, p.w, H - 160, '#3fa043');
+}
+
 function bathroom(p, dx) {
   // banheira
   const bx = 30 + dx;
@@ -263,11 +297,36 @@ export const BACKGROUNDS = {
       });
     } },
   espaco: { name: 'Espaço', tile: true, size: [256, 256], draw: (p) => {
-    p.rect(0, 0, p.w, p.h, '#0a0718');
+    p.rect(0, 0, p.w, p.h, '#0b0a22');
+    const put = (x, y, c) => p.px(((Math.round(x) % p.w) + p.w) % p.w, ((Math.round(y) % p.h) + p.h) % p.h, c);
+    // nebulosas suaves (pontilhado que emenda nas bordas)
     const rnd = seeded(21);
-    for (let i = 0; i < 5; i++) { const x = rnd() * p.w, y = rnd() * p.h, r = 24 + rnd() * 30, c = i % 2 ? '#1d1240' : '#101a3d';
-      for (let yy = -r; yy < r; yy++) for (let xx = -r; xx < r; xx++) { const d = Math.hypot(xx, yy) / r; if (d < 1 && ((xx + yy) % 2 === 0 || d < 0.6)) p.px((x + xx + p.w) % p.w, (y + yy + p.h) % p.h, c); } }
-    stars(p, 160, 9);
+    for (const [cx, cy, r, c1, c2] of [[60, 70, 70, '#121035', '#18144a'], [190, 180, 80, '#0d1a3e', '#11234f'], [210, 40, 46, '#1e1240', '#28164f']]) {
+      for (let yy = -r; yy < r; yy++) for (let xx = -r; xx < r; xx++) {
+        const d = Math.hypot(xx, yy * 1.3) / r + Math.sin((xx + cx) * 0.09) * 0.08 + Math.cos((yy + cy) * 0.07) * 0.08;
+        if (d < 1 && (d < 0.55 || (xx + yy) % 2 === 0)) put(cx + xx, cy + yy, d < 0.45 ? c2 : c1);
+      }
+    }
+    stars(p, 140, 9);
+    // estrelas grandes em cruz
+    for (let i = 0; i < 9; i++) {
+      const x = rnd() * p.w, y = rnd() * p.h, c = i % 3 ? '#ffffff' : '#ffe9a8';
+      put(x, y, c); put(x - 1, y, c + '99'); put(x + 1, y, c + '99'); put(x, y - 1, c + '99'); put(x, y + 1, c + '99');
+    }
+    // planeta com anel
+    const px0 = 176, py0 = 96, R = 15;
+    for (let yy = -R; yy <= R; yy++) for (let xx = -R; xx <= R; xx++) {
+      const d = Math.hypot(xx, yy); if (d > R) continue;
+      const l = (-xx - yy) / (R * 1.4);
+      put(px0 + xx, py0 + yy, d > R - 1 ? '#5a2f7a' : l > 0.35 ? '#ffb27a' : l > -0.1 ? '#e8806a' : '#a8506a');
+    }
+    for (let t = 0; t < Math.PI * 2; t += 0.01) {
+      const x = Math.cos(t) * 26, y = Math.sin(t) * 6;
+      if (y < 0 && Math.hypot(x, y * 2.2) < R + 2) continue; // atrás do planeta
+      put(px0 + x, py0 + y - x * 0.18, '#f5d6a8');
+    }
+    // luazinha
+    for (let yy = -4; yy <= 4; yy++) for (let xx = -4; xx <= 4; xx++) if (Math.hypot(xx, yy) <= 4) put(40 + xx, 200 + yy, xx + yy < -2 ? '#e6e9f2' : '#9aa3b6');
   } },
   planeta: { name: 'Espaço com planeta',
     sky: (p) => { p.rect(0, 0, p.w, p.h, '#0a0718'); stars(p, 380, 5); },
@@ -328,6 +387,9 @@ export const BACKGROUNDS = {
   escola: { name: 'Sala de aula',
     sky: (p) => { p.rect(0, 0, p.w, 120, '#f3ead7'); p.rect(0, 120, p.w, 34, '#c9e4d4'); tiles(p, 154, H, 20, '#d8d2c4', '#cbc4b4', '#a8a090'); },
     layer: (p) => wrap(p, (dx) => classroom(p, dx)) },
+  estadio: { name: 'Estádio',
+    sky: (p) => gradient(p, '#4f9fea', '#bfe3ff', 0, 60),
+    layer: (p) => stadium(p) },
   quadriculado: { name: 'Xadrez (menu)', tile: true, size: [40, 40], draw: (p) => {
     for (let y = 0; y < 40; y += 20) for (let x = 0; x < 40; x += 20) p.rect(x, y, 20, 20, ((x + y) / 20) % 2 ? '#2a2350' : '#332b61');
   } },

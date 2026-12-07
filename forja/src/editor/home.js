@@ -5,7 +5,6 @@ import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toa
 import { app } from './app.js';
 import { storage, saveTextFile, appVersion } from './native.js';
 import { TEMPLATES, createFromTemplate } from '../assets/templates.js';
-import { gameFromText, understand, GAME_EXAMPLES, GAME_IDEAS } from '../assets/gamegen.js';
 import { RESOLUTIONS, normalizeProject, sceneById } from '../core/project.js';
 import { sceneThumb, onImagesLoaded } from './images.js';
 import { uid, clone } from '../core/util.js';
@@ -40,8 +39,8 @@ function brand() {
   return h('div.brand', h('img.brand-ic', { src: LOGO, alt: '' }), h('div.brand-tx', h('b', 'Forja'), h('small', 'Crie jogos sem programar')));
 }
 
-const TAGS = { plataforma: 'Plataforma 2D', nave: 'Tiro vertical', aventura: 'Visão de cima', futebol: 'Esporte', corredor: 'Corrida infinita', blocos: 'Arcade', vazio: 'Em branco' };
-const TAG_COLORS = { plataforma: '#4c8dff', nave: '#b28cff', aventura: '#3fd18a', futebol: '#2fc28a', corredor: '#ff9f1c', blocos: '#ff5d8f' };
+const TAGS = { plataforma: 'Plataforma 2D', nave: 'Tiro vertical', aventura: 'Visão de cima', futebol: 'Esporte', corredor: 'Corrida infinita', blocos: 'Arcade', pingpong: 'Contra o robô', vazio: 'Em branco' };
+const TAG_COLORS = { plataforma: '#4c8dff', nave: '#b28cff', aventura: '#3fd18a', futebol: '#2fc28a', corredor: '#ff9f1c', blocos: '#ff5d8f', pingpong: '#4fa8ff' };
 
 /** "agora", "há 5 min", "há 3 h", "ontem", "12 mar" */
 export function relTime(ts) {
@@ -94,63 +93,9 @@ export async function showHome() {
     setTimeout(() => tplThumb(t, img), 30);
   }
 
-  root.append(h('div.home', top, homeHero(),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos'), metas.length ? h('small', String(metas.length)) : null), grid,
-      metas.length ? null : h('p.home-empty', 'Você ainda não tem jogos. Escreva uma ideia acima ou escolha um modelo abaixo.')),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Comece de um modelo')), tplRow),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Como funciona')), howTo())));
-}
-
-/** Caixa principal: escrever a ideia do jogo e criar na hora. */
-function homeHero() {
-  let style = storage.getPref('artStyle', 'pixel');
-  if (style === 'smooth') style = 'desenho';
-  const said = h('div.gen-said');
-  const genIn = h('textarea.gen-in', { rows: 2, placeholder: 'Ex.: um gato pulando plataformas na cozinha', spellcheck: 'true' });
-  const go = btn('Criar jogo', async () => {
-    const desc = genIn.value.trim();
-    if (!desc) { genIn.focus(); toast('Escreva a ideia do jogo'); return; }
-    storage.setPref('artStyle', style);
-    const p = gameFromText(desc, { style }).project;
-    await storage.save(p, null);
-    app.open(p);
-  }, { cls: 'primary hero-go', icon: 'play' });
-  const showSaid = () => {
-    clear(said);
-    const desc = genIn.value.trim();
-    go.disabled = !desc;
-    if (!desc) return;
-    const u = understand(desc);
-    const chip = (k, v) => h('span.gen-chip', h('small', k), h('b', v));
-    said.append(chip('Jogo', u.genre.label), u.theme ? chip('Cenário', u.theme.label) : null, u.hero ? chip('Personagem', u.hero.label) : null, u.enemy ? chip('Inimigo', u.enemy.label) : null);
-  };
-  genIn.addEventListener('input', showSaid);
-  const ex = h('div.gen-ex', ...GAME_IDEAS.map((t) => h('button.rw-chip', { type: 'button', onclick: () => { genIn.value = t; showSaid(); } }, t)));
-  const styles = h('div.hero-styles');
-  for (const st of STYLES) {
-    const b = h('button.hero-style', { type: 'button', class: style === st.value ? 'on' : '' },
-      h('img', { src: setArtStylePeek(st.value), alt: '', class: st.value }), h('span', st.label));
-    b.addEventListener('click', () => { style = st.value; storage.setPref('artStyle', style); for (const x of styles.children) x.classList.toggle('on', x === b); });
-    styles.appendChild(b);
-  }
-  showSaid();
-  return h('section.home-hero',
-    h('h2', 'Qual jogo você quer criar?'),
-    h('p', 'Escreva com as suas palavras. A Forja monta o jogo e você muda o que quiser depois.'),
-    genIn, said, ex,
-    h('div.hero-foot', h('div.hero-st', h('small', 'Estilo da arte'), styles), go),
-    h('div.hero-quick',
-      h('button.quick', { type: 'button', onclick: () => newProjectDialog('vazio') }, icon('plus', 18), h('span', 'Jogo em branco')),
-      h('button.quick', { type: 'button', onclick: importProject }, icon('upload', 18), h('span', 'Abrir arquivo .forja'))));
-}
-
-function howTo() {
-  const steps = [
-    ['1', 'Monte a cena', 'Arraste personagens, blocos e itens prontos.'],
-    ['2', 'Crie as regras', 'Use blocos ou escreva: "quando o herói tocar na moeda, ganha 1 ponto".'],
-    ['3', 'Jogue e exporte', 'Teste na hora e gere o app para Android.'],
-  ];
-  return h('div.howto', ...steps.map(([n, t, d]) => h('div.how', h('span.how-n', n), h('div', h('b', t), h('small', d)))));
+  root.append(h('div.home', top,
+    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos')), grid),
+    h('section.home-sec', h('div.sec-head', h('h3', 'Modelos')), tplRow)));
 }
 
 async function homeMenu() {
@@ -225,7 +170,6 @@ function newProjectDialog(tplId = 'vazio') {
   let resolution = 'media';
   let style = storage.getPref('artStyle', 'pixel');
   if (style === 'smooth') style = 'desenho';
-  let desc = '';
   sheet({
     title: 'Novo projeto',
     content(body) {
@@ -246,7 +190,6 @@ function newProjectDialog(tplId = 'vazio') {
         if (tt.id !== 'vazio') setTimeout(() => tplThumb(tt, img), 20);
         opt.addEventListener('click', () => {
           t = tt; orientation = tt.orientation;
-          if (genIn.value) { genIn.value = ''; showSaid(); }
           if (!nameTouched) { name = tt.id === 'vazio' ? 'Meu jogo' : tt.name; nameIn.value = name; }
           for (const o of list.children) o.classList.toggle('on', o === opt);
           drawOri();
@@ -263,23 +206,7 @@ function newProjectDialog(tplId = 'vazio') {
         b.addEventListener('click', () => { style = st.value; for (const x of styles.children) x.classList.toggle('on', x === b); });
         styles.appendChild(b);
       }
-      // escrever o jogo
-      const said = h('div.gen-said');
-      const genIn = h('textarea.gen-in', { rows: 2, placeholder: 'Ex.: ping-pong num banheiro', spellcheck: 'true' });
-      const showSaid = () => {
-        clear(said);
-        desc = genIn.value.trim();
-        list.classList.toggle('dim', !!desc);
-        if (!desc) return;
-        const u = understand(desc);
-        const chip = (k, v) => h('span.gen-chip', h('small', k), h('b', v));
-        said.append(chip('Jogo', u.genre.label), u.theme ? chip('Cenário', u.theme.label) : null, u.hero ? chip('Personagem', u.hero.label) : null, u.enemy ? chip('Inimigo', u.enemy.label) : null);
-        if (!nameTouched) { name = u.name; nameIn.value = name; }
-      };
-      genIn.addEventListener('input', showSaid);
-      const ex = h('div.gen-ex', ...GAME_EXAMPLES.slice(0, 4).map((t) => h('button.rw-chip', { type: 'button', onclick: () => { genIn.value = t; showSaid(); } }, t)));
-      body.append(h('h4', 'Escreva o seu jogo'), genIn, said, ex);
-      body.append(h('h4', 'Ou comece de um modelo'), list, h('h4', 'Estilo da arte'), styles, field('Nome', nameIn), oriBox, resBox);
+      body.append(h('h4', 'Modelo'), list, h('h4', 'Estilo da arte'), styles, field('Nome', nameIn), oriBox, resBox);
     },
     actions: [
       { label: 'Cancelar', onClick: (s) => s.close() },
@@ -287,11 +214,7 @@ function newProjectDialog(tplId = 'vazio') {
         label: 'Criar', primary: true, onClick: async (s) => {
           s.close();
           storage.setPref('artStyle', style);
-          let p;
-          if (desc) {
-            const r = gameFromText(desc, { style, name: nameTouched ? (name || '').trim().slice(0, 40) || undefined : undefined });
-            p = r.project;
-          } else p = createFromTemplate(t.id, { name: (name || 'Meu jogo').trim().slice(0, 40), orientation, style });
+          const p = createFromTemplate(t.id, { name: (name || 'Meu jogo').trim().slice(0, 40), orientation, style });
           if (t.id === 'vazio' && resolution !== 'media') {
             const r = RESOLUTIONS[orientation].find((x) => x.id === resolution);
             if (r) { p.settings.width = r.w; p.settings.height = r.h; for (const sc of p.scenes) { sc.width = r.w * 2; sc.height = r.h; } }

@@ -13,7 +13,7 @@ export const TEMPLATES = [
   { id: 'aventura', name: 'Aventura', desc: 'Explore a floresta, colete gemas e abra o tesouro.', orientation: 'landscape', thumb: 'heroina' },
   { id: 'futebol', name: 'Futebol', desc: 'Chute a bola no gol do robô. Quem fizer 5 vence!', orientation: 'landscape', thumb: 'bola' },
   { id: 'corredor', name: 'Corrida', desc: 'Toque para pular os espinhos. Quanto mais longe, mais rápido!', orientation: 'landscape', thumb: 'ninja' },
-  { id: 'pingpong', name: 'Ping-pong', desc: 'Rebata a bolinha contra o robô. Quem fizer 5 pontos vence.', orientation: 'landscape', thumb: 'bola', hidden: true },
+  { id: 'pingpong', name: 'Ping-pong', desc: 'Rebata a bolinha contra o robô. Quem fizer 5 pontos vence.', orientation: 'landscape', thumb: 'bola' },
   { id: 'blocos', name: 'Quebra-blocos', desc: 'Rebata a bola com a raquete e quebre todos os tijolos.', orientation: 'portrait', thumb: 'bola' },
   { id: 'vazio', name: 'Vazio', desc: 'Comece do zero com controles na tela.', orientation: 'landscape', thumb: null },
 ];
@@ -343,7 +343,7 @@ function buildSoccer(p) {
   const sc = p.scenes[0];
   sc.name = 'Estádio';
   sc.width = W; sc.height = H;
-  sc.background = { image: imageFromBackground(p, 'cidade'), mode: 'cover' };
+  sc.background = { image: imageFromBackground(p, 'estadio'), mode: 'cover' };
 
   const jogador = h.lib('heroi', { move: 'platform' });
   jogador.behaviors = jogador.behaviors.filter((b) => b.type !== 'camera' && b.type !== 'health');
@@ -502,7 +502,7 @@ function buildBreakout(p) {
     if (tints[r]) inst.tint = tints[r];
   }
 
-  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: Math.round(T * 2.8), h: Math.round(T * 0.45), props: { shape: 'rect', color: '#e8823a', radius: 6 } });
+  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: Math.round(T * 2.8), h: Math.round(T * 0.45), props: { shape: 'rect', color: '#e8823a', radius: 6, stroke: '#1d1726', strokeW: 2 } });
   raquete.behaviors = [
     { id: 'r1', type: 'eight', enabled: true, params: { speed: 360, dirs: 'h', autoFlip: false, autoAnim: false } },
     { id: 'r2', type: 'bound', enabled: true, params: { mode: 'scene' } },
@@ -510,7 +510,7 @@ function buildBreakout(p) {
   const ry = H - T * 3;
   h.put(sc, raquete, W / 2, ry);
 
-  const bola = h.lib('bola');
+  const bola = addObject(p, { name: 'Bola', kind: 'shape', w: 12, h: 12, props: { shape: 'circle', color: '#f2f4fa', stroke: '#1d1726', strokeW: 2 } });
   bola.behaviors = [{ id: 'b1', type: 'bullet', enabled: true, params: { speed: 300, gravity: 0, onSolid: 'bounce', rotate: false, life: 0 } }];
   bola.name = 'Bola';
   h.put(sc, bola, W / 2, ry - T * 2, { angle: -60 });
@@ -560,27 +560,32 @@ function buildPong(p) {
   sc.name = 'Partida';
   sc.width = W; sc.height = H;
   sc.bgColor = '#1d6f4a';
-  sc.background = { image: imageFromBackground(p, 'ceu'), mode: 'cover' };
+  sc.background = { image: imageFromBackground(p, 'quarto'), mode: 'cover' };
 
   const parede = addObject(p, { name: 'Parede', kind: 'shape', w: W + 40, h: 20, props: { shape: 'rect', color: '#ff00ff55', hidden: true } });
   parede.behaviors = [{ id: 'pw', type: 'solid', enabled: true, params: {} }];
   h.put(sc, parede, W / 2, -10);
   h.put(sc, parede, W / 2, H + 10);
-  const mesa = addObject(p, { name: 'Mesa', kind: 'shape', w: W - 60, h: H - 90, props: { shape: 'round', color: '#1f7a5577', stroke: '#ffffff', strokeW: 4 } });
+  // mesa de verdade: sombra, tampo azul com borda branca, linha do meio e rede
+  const sombra = addObject(p, { name: 'Sombra_da_mesa', kind: 'shape', w: W - 56, h: H - 86, props: { shape: 'round', color: '#00000055', radius: 10 } });
+  h.put(sc, sombra, W / 2 + 6, H / 2 + 18);
+  const mesa = addObject(p, { name: 'Mesa', kind: 'shape', w: W - 60, h: H - 90, props: { shape: 'round', color: '#1f5fae', stroke: '#ffffff', strokeW: 4, radius: 8 } });
   h.put(sc, mesa, W / 2, H / 2 + 10);
-  const rede = addObject(p, { name: 'Rede', kind: 'shape', w: 4, h: H - 90, props: { shape: 'rect', color: '#ffffffcc' } });
+  const linha = addObject(p, { name: 'Linha_do_meio', kind: 'shape', w: W - 68, h: 2, props: { shape: 'rect', color: '#ffffffaa' } });
+  h.put(sc, linha, W / 2, H / 2 + 10);
+  const rede = addObject(p, { name: 'Rede', kind: 'shape', w: 6, h: H - 80, props: { shape: 'rect', color: '#f2f4fa', stroke: '#1d1726', strokeW: 2 } });
   h.put(sc, rede, W / 2, H / 2 + 10);
 
   const ph = Math.round(T * 2.4), pw = Math.round(T * 0.45);
-  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#e8423f', radius: 6 } });
+  const raquete = addObject(p, { name: 'Raquete', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#e8423f', radius: 6, stroke: '#1d1726', strokeW: 2 } });
   raquete.identity = 'jogador'; raquete.role = 'player';
   raquete.behaviors = [
     { id: 'r1', type: 'eight', enabled: true, params: { speed: 320, dirs: 'v', autoFlip: false, autoAnim: false } },
     { id: 'r2', type: 'bound', enabled: true, params: { mode: 'scene' } },
   ];
-  const bola = addObject(p, { name: 'Bolinha', kind: 'shape', w: 14, h: 14, props: { shape: 'circle', color: '#ffffff' } });
+  const bola = addObject(p, { name: 'Bolinha', kind: 'shape', w: 14, h: 14, props: { shape: 'circle', color: '#ff9a3d', stroke: '#1d1726', strokeW: 2 } });
   bola.behaviors = [{ id: 'b1', type: 'bullet', enabled: true, params: { speed: 260, gravity: 0, onSolid: 'bounce', rotate: false, life: 0 } }];
-  const robo = addObject(p, { name: 'Raquete_do_robô', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#3d8bff', radius: 6 } });
+  const robo = addObject(p, { name: 'Raquete_do_robô', kind: 'shape', w: pw, h: ph, props: { shape: 'rect', color: '#2a2f3a', radius: 6, stroke: '#1d1726', strokeW: 2 } });
   robo.behaviors = [{ id: 'rr1', type: 'track', enabled: true, params: { target: bola.id, axis: 'y', speed: 170 } }];
   h.put(sc, raquete, 44, H / 2 + 10);
   h.put(sc, robo, W - 44, H / 2 + 10);

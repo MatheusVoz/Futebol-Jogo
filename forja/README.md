@@ -12,13 +12,13 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 
 | Recurso | Quantidade |
 |---|---|
-| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol, corrida infinita, quebra-blocos, vazio) | 7 |
+| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol no estádio, corrida infinita, ping-pong contra o robô, quebra-blocos, vazio) | 8 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
 | Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás, dar poder) | 25 |
 | Blocos de condição | 66 |
 | Blocos de ação | 87 |
 | Tipos do "O que é isto?" (bola, jogador, adversário, inimigo, moeda, chão, plataforma, perigo, chegada, gol...) | 23 |
-| Fundos prontos que emendam sem costura (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve, banheiro, cozinha, quarto, escola...) | 17 |
+| Fundos prontos que emendam sem costura (céu, montanhas, floresta, caverna, espaço, oceano, deserto, cidade, neve, estádio, banheiro, cozinha, quarto, escola...) | 18 |
 | Efeitos sonoros prontos + gerador de sons | 20 |
 | Músicas prontas (em loop) | 7 |
 | Receitas prontas de eventos (pegar item, perigo, objetivo, vitória, tocar, gerar, mensagem, música) | 8 |
@@ -30,10 +30,6 @@ pontuação. É só arrastar para a cena. No PC, o teclado e o controle também 
 **Desenhado** (os mesmos personagens, inimigos, itens e blocos feitos com traço vetorial: curvas, contorno de tinta,
 luz e sombra, como nos jogos 2D desenhados à mão; o fundo fica suave e desfocado para dar profundidade). Dá para
 trocar depois na aba Jogo, em "Estilo da arte".
-
-**Escreva o seu jogo:** na tela inicial, escreva a ideia, por exemplo "ping-pong num banheiro" ou "um gato pulando
-plataformas na cozinha", e toque em Criar jogo. A Forja escolhe o tipo de jogo, o cenário, o personagem e o inimigo
-pelas palavras (sem internet) e mostra antes o que entendeu.
 
 **Fundos em loop:** ao esticar a cena, montanhas, morros, nuvens e árvores continuam emendando e o sol aparece uma vez
 só.
