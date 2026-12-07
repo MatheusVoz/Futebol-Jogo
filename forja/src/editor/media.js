@@ -218,8 +218,20 @@ async function reencode(v, dur, w, h, onProgress) {
   const c = canvasOf(w, h);
   if (!c.captureStream || typeof MediaRecorder === 'undefined') throw new Error('Vídeo grande demais (mais de 8 MB). Corte ou diminua o vídeo, ou importe como GIF.');
   const g = c.getContext('2d');
-  const type = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 1500000 });
+  const type = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  const stream = c.captureStream(30);
+  // o som vai junto: o áudio do vídeo passa pelo gravador (sem tocar no alto-falante)
+  let actx = null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    const srcNode = actx.createMediaElementSource(v);
+    const dest = actx.createMediaStreamDestination();
+    srcNode.connect(dest);
+    for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
+    v.muted = false;
+  } catch (e) { actx = null; }
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1500000 });
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise((res) => { rec.onstop = res; });
@@ -237,6 +249,8 @@ async function reencode(v, dur, w, h, onProgress) {
     step();
   });
   rec.stop(); await stopped;
+  v.muted = true;
+  if (actx) actx.close().catch(() => {});
   return new Blob(chunks, { type: (type || 'video/webm').split(';')[0] });
 }
 

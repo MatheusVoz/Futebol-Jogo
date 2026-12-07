@@ -16,6 +16,7 @@ import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
 import { mediaKind, decodeMedia, sniffKind, prepareVideo } from './media.js';
+import { findKey, applyKey, KEY_STRENGTH } from '../runtime/chroma.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
@@ -367,8 +368,8 @@ async function importAnimated(o, file) {
   if (kind === 'image') kind = await sniffKind(file);
   if (kind === 'video') {
     const how = await choose('Como usar este vídeo?', [
-      { value: 'video', icon: 'play', label: 'Vídeo', desc: 'Toca liso, na velocidade certa. Bom para vídeos e cenas animadas.' },
-      { value: 'gif', icon: 'image', label: 'GIF (animação)', desc: 'Vira quadros de desenho. Dá para tirar o fundo. Fica mais leve e menos liso.' },
+      { value: 'video', icon: 'play', label: 'Vídeo', desc: 'Toca liso, na velocidade certa e com som. Dá para tirar o fundo.' },
+      { value: 'gif', icon: 'image', label: 'GIF (animação)', desc: 'Vira quadros de desenho, sem som. Fica mais leve e menos liso.' },
     ]);
     if (!how) return;
     if (how === 'video') return importVideo(o, file);
@@ -396,41 +397,70 @@ async function importVideo(o, file) {
   let m;
   try { m = await prepareVideo(file, { onProgress: (k) => toast('Deixando o vídeo mais leve... ' + Math.round(k * 100) + '%') }); }
   catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
-  const end = await videoDialog(m);
-  if (!end) return;
+  const res = await videoDialog(m);
+  if (!res) return;
   const p = app.project;
-  const frames = [m.first.toDataURL('image/jpeg', 0.85)];
-  if (end === 'last') frames[0] = m.last.toDataURL('image/jpeg', 0.85);
-  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, video: m.src, end, anims: [{ name: 'padrao', fps: 1, loop: true, frames }] });
+  const poster = (cv) => {
+    if (!res.key) return cv.toDataURL('image/jpeg', 0.85);
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    const g = c.getContext('2d'); g.drawImage(cv, 0, 0); applyKey(g, c.width, c.height, res.key);
+    return c.toDataURL('image/png');
+  };
+  const frames = [poster(res.end === 'last' ? m.last : m.first)];
+  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, video: m.src, end: res.end, sound: res.sound, key: res.key, anims: [{ name: 'padrao', fps: 1, loop: true, frames }] });
   fitObject(o, m.w, m.h);
   app.commit();
   toast('Vídeo importado (' + m.duration.toFixed(1).replace('.', ',') + ' s)');
 }
 
-/** Prévia do vídeo tocando e a escolha do que fazer quando ele acabar. */
+/** Prévia do vídeo tocando: som, tirar o fundo e o que fazer quando acabar. */
 function videoDialog(m) {
   return new Promise((resolve) => {
-    let res = null, end = 'loop';
+    let res = null, end = 'loop', sound = true, cut = false, force = 'media', raf = 0;
+    const baseKey = findKey(m.first);
+    const key = () => (cut ? { ...baseKey, tol: KEY_STRENGTH[force] } : null);
     let vid = null;
     sheet({
       title: 'Importar vídeo',
-      onClose: () => { if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); } resolve(res); },
+      onClose: () => { cancelAnimationFrame(raf); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); vid.remove(); } resolve(res); },
       content(body) {
-        vid = h('video.vid-pv', { src: m.src, muted: true, autoplay: true, playsinline: true, loop: true });
-        vid.muted = true; vid.playsInline = true;
-        const play = () => { vid.currentTime = 0; vid.play().catch(() => {}); };
-        vid.addEventListener('ended', () => { if (end === 'hide') vid.style.visibility = 'hidden'; });
+        vid = document.createElement('video');
+        vid.src = m.src; vid.playsInline = true; vid.loop = true; vid.muted = !sound;
+        Object.assign(vid.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+        document.body.appendChild(vid);
+        const cv = h('canvas.split-cv');
+        const k = Math.min(300 / m.w, 220 / m.h);
+        cv.width = Math.round(m.w * k); cv.height = Math.round(m.h * k);
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        const tick = () => {
+          raf = requestAnimationFrame(tick);
+          checker(g, cv.width, cv.height, 10);
+          if (vid.readyState < 2 || (end === 'hide' && vid.ended)) return;
+          const kk = key();
+          if (!kk) { g.drawImage(vid, 0, 0, cv.width, cv.height); return; }
+          const tmp = tick.tmp || (tick.tmp = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }));
+          const tg = tmp.getContext('2d', { willReadFrequently: true });
+          tg.clearRect(0, 0, tmp.width, tmp.height); tg.drawImage(vid, 0, 0, tmp.width, tmp.height);
+          applyKey(tg, tmp.width, tmp.height, kk);
+          g.drawImage(tmp, 0, 0);
+        };
+        const play = () => { vid.currentTime = 0; vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); }); };
         const help = h('p.help', END_HELP[end]);
         const kb = Math.round(m.bytes / 1024);
-        body.append(vid,
-          h('p.help', `${m.duration.toFixed(1).replace('.', ',')} segundos, ${kb > 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB'}. O som não entra; use a aba Sons.`),
-          h('div.field', h('span.fl', 'Quando o vídeo acabar'), segmented(end, END_OPTIONS, (v) => { end = v; vid.loop = v === 'loop'; vid.style.visibility = ''; help.textContent = END_HELP[v]; play(); })),
-          help);
+        const forceRow = h('div.field', { style: { display: 'none' } }, h('span.fl', 'Força'), segmented(force, [{ value: 'fraca', label: 'Fraca' }, { value: 'media', label: 'Média' }, { value: 'forte', label: 'Forte' }], (v) => { force = v; }));
+        body.append(cv,
+          h('p.help', `${m.duration.toFixed(1).replace('.', ',')} segundos, ${kb > 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB'}.`),
+          h('div.field', h('span.fl', 'Quando o vídeo acabar'), segmented(end, END_OPTIONS, (v) => { end = v; vid.loop = v === 'loop'; help.textContent = END_HELP[v]; play(); })),
+          help,
+          h('div.tgl-row', h('span', h('b', 'Com som'), h('small', 'O som do vídeo toca junto no jogo.')), toggle(sound, (v) => { sound = v; vid.muted = !v; if (v) vid.play().catch(() => {}); })),
+          h('div.tgl-row.cut-row', h('span', h('b', 'Tirar o fundo'), h('small', 'Para fundos lisos (verde, azul, branco...). A cor do fundo vem das bordas do vídeo.')), toggle(cut, (v) => { cut = v; forceRow.style.display = v ? '' : 'none'; })),
+          forceRow);
         play();
+        tick();
       },
       actions: [
         { label: 'Cancelar', onClick: (s) => s.close() },
-        { label: 'Importar', primary: true, onClick: (s) => { res = end; s.close(); } },
+        { label: 'Importar', primary: true, onClick: (s) => { res = { end, sound, key: key() }; s.close(); } },
       ],
     });
   });

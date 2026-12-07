@@ -618,7 +618,7 @@ function buildEmpty(p) {
   const sc = p.scenes[0];
   sc.width = p.settings.width; sc.height = p.settings.height;
   sc.background = { image: imageFromBackground(p, 'ceu'), mode: 'cover' };
-  sc.events = [newComment('Adicione objetos na aba OBJETOS, posicione na CENA e crie as regras aqui com o botão "+ Evento".')];
+  sc.events = [];
 }
 
 /** Cria um projeto a partir de um modelo. */

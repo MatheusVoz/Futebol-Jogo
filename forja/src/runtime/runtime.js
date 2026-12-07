@@ -19,6 +19,7 @@ import { tickPowers } from './cat_power.js';
 import { compile, fmt } from '../core/expr.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
+import { applyKey } from './chroma.js';
 import { Particles } from './particles.js';
 import { drawKind, drawBackground } from './render.js';
 import { drawPixelText, setSmoothText } from './pixelfont.js';
@@ -68,7 +69,7 @@ export class Instance {
   get isHud() { return this.rt.layerById[this.layer]?.hud; }
   animDef() { return this.anims ? this.anims.find((a) => a.name === this.anim) || this.anims[0] : null; }
   frameImage() {
-    if (this.video && this.video.readyState >= 2 && this.video.videoWidth) return this.video;
+    if (this.video && this.video.readyState >= 2 && this.video.videoWidth) return this.videoShare && this.videoShare.chroma ? this.rt.keyedFrame(this.videoShare) : this.video;
     const a = this.animDef();
     if (!a || !a.frames.length) return null;
     return a.frames[Math.min(this.frame, a.frames.length - 1)];
@@ -193,10 +194,13 @@ export class Runtime {
       v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       v.loop = im.end === 'loop';
+      const withSound = im.sound && !audio.muted;
+      v.muted = !withSound; v.defaultMuted = !withSound;
+      if (withSound) v.removeAttribute('muted');
       // alguns celulares só decodificam vídeos que estão na página
       Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
       document.body.appendChild(v);
-      sh = { v, key, insts: new Set(), done: false };
+      sh = { v, key, insts: new Set(), done: false, chroma: im.key, cv: null, lastT: -1 };
       v.addEventListener('ended', () => {
         sh.done = true;
         for (const i of sh.insts) {
@@ -205,13 +209,35 @@ export class Runtime {
         }
       });
       v.src = im.video;
-      v.play().catch(() => {});
+      v.play().catch(() => {
+        // o navegador não deixou tocar com som antes de um toque: toca mudo e liga o som no primeiro toque
+        if (v.muted) return;
+        v.muted = true; v.play().catch(() => {});
+        const on = () => { v.muted = false; window.removeEventListener('pointerdown', on, true); window.removeEventListener('keydown', on, true); };
+        window.addEventListener('pointerdown', on, true); window.addEventListener('keydown', on, true);
+      });
       this.videoShare.set(key, sh);
       this.videos.set(v, sh);
     }
     sh.insts.add(inst);
     inst.videoShare = sh;
     return sh.v;
+  }
+  /** Quadro do vídeo sem o fundo (refeito só quando o vídeo anda). */
+  keyedFrame(sh) {
+    const v = sh.v;
+    if (sh.cv && sh.lastT === v.currentTime) return sh.cv;
+    if (!sh.cv) {
+      const k = Math.min(1, 320 / Math.max(v.videoWidth, v.videoHeight));
+      sh.cv = document.createElement('canvas');
+      sh.cv.width = Math.max(1, Math.round(v.videoWidth * k)); sh.cv.height = Math.max(1, Math.round(v.videoHeight * k));
+      sh.g = sh.cv.getContext('2d', { willReadFrequently: true });
+    }
+    sh.g.clearRect(0, 0, sh.cv.width, sh.cv.height);
+    sh.g.drawImage(v, 0, 0, sh.cv.width, sh.cv.height);
+    applyKey(sh.g, sh.cv.width, sh.cv.height, sh.chroma);
+    sh.lastT = v.currentTime;
+    return sh.cv;
   }
   /** Uma instância saiu: o vídeo só para quando ninguém mais usa. */
   releaseVideo(inst) {
@@ -234,7 +260,7 @@ export class Runtime {
     const tasks = [];
     for (const im of Object.values(this.project.images)) {
       const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, end: a.end || '', frames: [] })) };
-      if (im.video) { entry.video = dataToBlobURL(im.video); entry.end = im.end || 'loop'; }
+      if (im.video) { entry.video = dataToBlobURL(im.video); entry.end = im.end || 'loop'; entry.sound = !!im.sound; entry.key = im.key || null; }
       this.images[im.id] = entry;
       im.anims.forEach((a, ai) => a.frames.forEach((src, fi) => {
         tasks.push(loadImage(src).then((img) => { entry.anims[ai].frames[fi] = img; }));

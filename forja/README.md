@@ -12,7 +12,6 @@ você monta "QUANDO isto acontecer → FAÇA aquilo" tocando em blocos, testa na
 
 | Recurso | Quantidade |
 |---|---|
-| Modelos de jogo completos (plataforma, nave espacial, aventura vista de cima, futebol no estádio, corrida infinita, ping-pong contra o robô, quebra-blocos, vazio) | 8 |
 | Itens na biblioteca (personagens, inimigos, itens, blocos, visão de cima, nave, decoração, controles, formas e texto) | 89 |
 | Comportamentos (plataforma, 8 direções, sólido, projétil, patrulha, seguir, câmera, vida, perigo, coletável, atirador, gerador, arrastar, física, trampolim, ondulação, girar, limitar à tela, dar a volta na tela, destruir fora da tela, tempo de vida, plataforma vazada, luz, correr atrás, dar poder) | 25 |
 | Blocos de condição | 66 |
@@ -58,13 +57,14 @@ poder quando encosta no item ou quando o item é destruído por um evento.
 **GIFs e vídeos:** em "Importar" dá para escolher um GIF animado ou um vídeo (MP4, WebM ou MOV). Para vídeo, a Forja
 pergunta como usar:
 
-- **Vídeo:** o próprio vídeo toca dentro do jogo, liso e na velocidade certa. Vídeos com mais de 8 MB são regravados
-  menores. Objetos iguais criados juntos dividem um só vídeo, para não pesar o celular.
-- **GIF (animação):** o vídeo vira quadros de desenho (até 15 por segundo, no máximo 120), com velocidade ajustável e
-  opção de tirar o fundo liso.
+- **Vídeo:** o próprio vídeo toca dentro do jogo, liso, na velocidade certa e **com som** (dá para desligar). **Tirar o
+  fundo** deixa transparente a cor lisa das bordas (fundo verde, azul, branco), com força fraca, média ou forte.
+  Vídeos com mais de 8 MB são regravados menores, com o som. Objetos iguais criados juntos dividem um só vídeo.
+- **GIF (animação):** o vídeo vira quadros de desenho, sem som (até 15 por segundo, no máximo 120), com velocidade
+  ajustável e opção de tirar o fundo liso.
 
 Nos dois casos dá para escolher o que acontece quando acaba: **Repetir**, **Parar no fim** (fica no último quadro,
-como uma imagem) ou **Sumir**. O som do vídeo não entra (use a aba Sons).
+como uma imagem) ou **Sumir**.
 
 **Imagens importadas:** a Forja tira o fundo liso sozinha, começando pelas bordas e parando nos contornos. O branco de
 dentro de uma bola de futebol continua; só o fundo some.
@@ -75,8 +75,8 @@ jogo. Ela entende tocar, encostar, pegar, pular em cima, cair no buraco, pontos 
 contagem. Do lado do "faz", entende morrer, sumir, ganhar pontos, perder vida, ir para a próxima fase, mostrar
 mensagem, tremer a tela, ficar super rápido e outros. Quando não entende uma frase, avisa em laranja o que falta.
 
-**Tipos de cena:** ao criar uma cena, escolha Fase, Menu (já vem com o nome do jogo e o botão JOGAR) ou Cutscene
-(personagens falam e depois o jogo segue sozinho).
+**Tipos de cena:** ao criar uma cena, escolha Fase, Menu ou carregamento, ou Cutscene. Toda cena nova começa vazia:
+sem objetos e sem eventos prontos, só com o que você colocar.
 
 **Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
 Na aba Eventos, as **Receitas** (no menu de três pontos) montam regras completas em poucos toques, como "Pegar um item dá pontos" ou
@@ -84,7 +84,7 @@ Na aba Eventos, as **Receitas** (no menu de três pontos) montam regras completa
 
 ## Como usar
 
-1. **Novo jogo:** escolha um modelo pronto (já dá para jogar) ou comece do zero.
+1. **Novo jogo:** escolha o estilo da arte, o nome e a orientação. O jogo começa vazio.
 2. **Cena:** toque num objeto da faixa de baixo e pinte na cena. Arraste, gire, redimensione, use camadas e grade.
    A ferramenta **Área** seleciona vários objetos de uma vez; copie e cole entre cenas (Ctrl+C / Ctrl+V no teclado).
 3. **Objetos:** cada objeto tem aparência (animações), comportamentos e variáveis. Desenhe no **editor de pixel art**

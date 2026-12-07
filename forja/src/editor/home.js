@@ -13,34 +13,10 @@ import { setArtStyle, artStyle } from '../assets/pix.js';
 import { renderSprite, SPRITES } from '../assets/art.js';
 import { LOGO } from '../assets/logo.js';
 
-const thumbs = new Map(); // template id -> dataURL
-const tplProjects = new Map();
-
-function tplThumb(t, img) {
-  if (thumbs.has(t.id)) { img.src = thumbs.get(t.id); return; }
-  let p = tplProjects.get(t.id);
-  if (!p) { p = createFromTemplate(t.id); tplProjects.set(t.id, p); }
-  const sc = sceneById(p, p.settings.startScene) || p.scenes[0];
-  const port = p.settings.orientation === 'portrait';
-  const render = () => {
-    const d = sceneThumb(p, sc, port ? 135 : 240, port ? 240 : 135);
-    if (d) img.src = d;
-    return d;
-  };
-  render();
-  // imagens carregam em segundo plano: redesenha quando chegarem
-  let n = 0;
-  const off = onImagesLoaded(() => { const d = render(); if (++n > 6 && d) { thumbs.set(t.id, d); off(); } });
-  setTimeout(() => { const d = render(); if (d) thumbs.set(t.id, d); off(); }, 1500);
-}
-
 /** Logotipo: o ícone da Forja e o nome. */
 function brand() {
   return h('div.brand', h('img.brand-ic', { src: LOGO, alt: '' }), h('div.brand-tx', h('b', 'Forja'), h('small', 'Crie jogos sem programar')));
 }
-
-const TAGS = { plataforma: 'Plataforma 2D', nave: 'Tiro vertical', aventura: 'Visão de cima', futebol: 'Esporte', corredor: 'Corrida infinita', blocos: 'Arcade', pingpong: 'Contra o robô', vazio: 'Em branco' };
-const TAG_COLORS = { plataforma: '#4c8dff', nave: '#b28cff', aventura: '#3fd18a', futebol: '#2fc28a', corredor: '#ff9f1c', blocos: '#ff5d8f', pingpong: '#4fa8ff' };
 
 /** "agora", "há 5 min", "há 3 h", "ontem", "12 mar" */
 export function relTime(ts) {
@@ -67,7 +43,7 @@ export async function showHome() {
   const newTile = h('button.proj.proj-new', { type: 'button' },
     h('div.proj-thumb', h('span.new-ic', icon('plus', 26)), h('b', 'Novo jogo')),
     h('div.proj-row', h('div.proj-tx', h('b', ' '))));
-  newTile.addEventListener('click', () => newProjectDialog('vazio'));
+  newTile.addEventListener('click', () => newProjectDialog());
   grid.appendChild(newTile);
   for (const m of metas) {
     const more = iconBtn('more', (e) => { e.stopPropagation(); projectMenu(m); }, 'Opções');
@@ -80,22 +56,8 @@ export async function showHome() {
     grid.appendChild(card);
   }
 
-  // modelos
-  const tplRow = h('div.tpl-row');
-  for (const t of TEMPLATES) {
-    if (t.id === 'vazio' || t.hidden) continue;
-    const img = h('img.tpl-img', { alt: '' });
-    const card = h('button.tpl', { type: 'button', class: t.orientation === 'portrait' ? 'port' : '', style: { '--c': TAG_COLORS[t.id] || '#e8823a' } },
-      h('div.tpl-thumb', img),
-      h('div.tpl-tx', h('b', t.name), h('small.tag', TAGS[t.id] || '')));
-    card.addEventListener('click', () => newProjectDialog(t.id));
-    tplRow.appendChild(card);
-    setTimeout(() => tplThumb(t, img), 30);
-  }
-
   root.append(h('div.home', top,
-    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos')), grid),
-    h('section.home-sec', h('div.sec-head', h('h3', 'Modelos')), tplRow)));
+    h('section.home-sec', h('div.sec-head', h('h3', 'Meus jogos')), grid)));
 }
 
 async function homeMenu() {
@@ -162,8 +124,8 @@ function setArtStylePeek(style) {
   return r ? r.anims[0].frames[0] : '';
 }
 
-function newProjectDialog(tplId = 'vazio') {
-  let t = TEMPLATES.find((x) => x.id === tplId) || TEMPLATES[0];
+function newProjectDialog() {
+  const t = TEMPLATES.find((x) => x.id === 'vazio');
   let name = t.id === 'vazio' ? 'Meu jogo' : t.name;
   let nameTouched = false;
   let orientation = t.orientation;
@@ -171,9 +133,8 @@ function newProjectDialog(tplId = 'vazio') {
   let style = storage.getPref('artStyle', 'pixel');
   if (style === 'smooth') style = 'desenho';
   sheet({
-    title: 'Novo projeto',
+    title: 'Novo jogo',
     content(body) {
-      const list = h('div.tpl-list');
       const nameIn = textInput(name, (v) => { name = v; nameTouched = true; }, { live: true });
       const oriBox = h('div');
       const resBox = h('div');
@@ -182,20 +143,6 @@ function newProjectDialog(tplId = 'vazio') {
         clear(resBox);
         if (t.id === 'vazio') resBox.append(field('Resolução', segmented(resolution, [{ value: 'pixel', label: 'Baixa' }, { value: 'media', label: 'Média' }, { value: 'hd', label: 'Alta' }], (v) => { resolution = v; })));
       };
-      for (const tt of [TEMPLATES.find((x) => x.id === 'vazio'), ...TEMPLATES.filter((x) => x.id !== 'vazio')]) {
-        if (!tt || tt.hidden) continue;
-        const img = h('img.tpl-img', { alt: '' });
-        const opt = h('button.tpl-opt', { type: 'button', class: (tt.id === t.id ? 'on ' : '') + (tt.orientation === 'portrait' ? 'port' : '') },
-          h('div.tpl-thumb', tt.id === 'vazio' ? icon('plus', 22) : img), h('b', tt.name));
-        if (tt.id !== 'vazio') setTimeout(() => tplThumb(tt, img), 20);
-        opt.addEventListener('click', () => {
-          t = tt; orientation = tt.orientation;
-          if (!nameTouched) { name = tt.id === 'vazio' ? 'Meu jogo' : tt.name; nameIn.value = name; }
-          for (const o of list.children) o.classList.toggle('on', o === opt);
-          drawOri();
-        });
-        list.appendChild(opt);
-      }
       drawOri();
       // estilo da arte: mostra o mesmo personagem nos dois estilos
       const styles = h('div.style-pick');
@@ -206,7 +153,7 @@ function newProjectDialog(tplId = 'vazio') {
         b.addEventListener('click', () => { style = st.value; for (const x of styles.children) x.classList.toggle('on', x === b); });
         styles.appendChild(b);
       }
-      body.append(h('h4', 'Modelo'), list, h('h4', 'Estilo da arte'), styles, field('Nome', nameIn), oriBox, resBox);
+      body.append(h('h4', 'Estilo da arte'), styles, field('Nome', nameIn), oriBox, resBox);
     },
     actions: [
       { label: 'Cancelar', onClick: (s) => s.close() },
