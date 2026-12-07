@@ -15,7 +15,7 @@ import { openPixelEditor } from './pixel.js';
 import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
-import { mediaKind, decodeMedia, sniffKind } from './media.js';
+import { mediaKind, decodeMedia, sniffKind, prepareVideo } from './media.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
@@ -342,31 +342,104 @@ async function importArt(o) {
   toast('Imagem importada');
 }
 
-/** GIF ou vídeo: cada quadro vira um quadro da animação do objeto. */
+const END_OPTIONS = [
+  { value: 'loop', label: 'Repetir' },
+  { value: 'last', label: 'Parar no fim' },
+  { value: 'hide', label: 'Sumir' },
+];
+const END_HELP = {
+  loop: 'Quando acabar, começa de novo.',
+  last: 'Quando acabar, fica parado no último quadro, como uma imagem.',
+  hide: 'Quando acabar, o objeto some da tela.',
+};
+
+/** Tamanho do objeto na cena para uma imagem w x h. */
+function fitObject(o, w, h) {
+  const p = app.project;
+  const maxDim = Math.min(p.settings.width, p.settings.height) * 0.5;
+  const k = w <= 64 && h <= 64 ? pixelScale(p) : Math.min(1, maxDim / Math.max(w, h));
+  o.w = Math.round(w * k); o.h = Math.round(h * k);
+}
+
+/** GIF ou vídeo. Para vídeo, pergunta antes: tocar como vídeo ou virar GIF? */
 async function importAnimated(o, file) {
   let kind = mediaKind(file);
   if (kind === 'image') kind = await sniffKind(file);
+  if (kind === 'video') {
+    const how = await choose('Como usar este vídeo?', [
+      { value: 'video', icon: 'play', label: 'Vídeo', desc: 'Toca liso, na velocidade certa. Bom para vídeos e cenas animadas.' },
+      { value: 'gif', icon: 'image', label: 'GIF (animação)', desc: 'Vira quadros de desenho. Dá para tirar o fundo. Fica mais leve e menos liso.' },
+    ]);
+    if (!how) return;
+    if (how === 'video') return importVideo(o, file);
+  }
   const what = kind === 'video' ? 'Lendo o vídeo' : 'Lendo o GIF';
   toast(what + '...');
   let m;
-  try { m = await decodeMedia(file, { fps: 10, onProgress: (k) => toast(what + '... ' + Math.round(k * 100) + '%') }); }
+  try { m = await decodeMedia(file, { onProgress: (k) => toast(what + '... ' + Math.round(k * 100) + '%') }); }
   catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
   if (!m || !m.frames.length) { toast('Nenhum quadro encontrado', 'err'); return; }
   const res = await animDialog(m);
   if (!res) return;
   const p = app.project;
-  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, anims: [{ name: 'padrao', fps: res.fps, loop: res.loop, frames: res.list }] });
-  const maxDim = Math.min(p.settings.width, p.settings.height) * 0.5;
-  const k = m.w <= 64 && m.h <= 64 ? pixelScale(p) : Math.min(1, maxDim / Math.max(m.w, m.h));
-  o.w = Math.round(m.w * k); o.h = Math.round(m.h * k);
+  const anim = { name: 'padrao', fps: res.fps, loop: res.end === 'loop', frames: res.list };
+  if (res.end === 'hide') anim.end = 'hide';
+  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, anims: [anim] });
+  fitObject(o, m.w, m.h);
   app.commit();
-  toast((kind === 'video' ? 'Vídeo' : 'GIF') + ' importado: ' + res.list.length + ' quadros');
+  toast('GIF importado: ' + res.list.length + ' quadros');
 }
 
-/** Prévia tocando, com opções de velocidade, repetir e tirar o fundo. */
+/** Modo vídeo: guarda o próprio vídeo, que toca liso no jogo. */
+async function importVideo(o, file) {
+  toast('Lendo o vídeo...');
+  let m;
+  try { m = await prepareVideo(file, { onProgress: (k) => toast('Deixando o vídeo mais leve... ' + Math.round(k * 100) + '%') }); }
+  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
+  const end = await videoDialog(m);
+  if (!end) return;
+  const p = app.project;
+  const frames = [m.first.toDataURL('image/jpeg', 0.85)];
+  if (end === 'last') frames[0] = m.last.toDataURL('image/jpeg', 0.85);
+  o.image = addImage(p, { name: o.name, w: m.w, h: m.h, video: m.src, end, anims: [{ name: 'padrao', fps: 1, loop: true, frames }] });
+  fitObject(o, m.w, m.h);
+  app.commit();
+  toast('Vídeo importado (' + m.duration.toFixed(1).replace('.', ',') + ' s)');
+}
+
+/** Prévia do vídeo tocando e a escolha do que fazer quando ele acabar. */
+function videoDialog(m) {
+  return new Promise((resolve) => {
+    let res = null, end = 'loop';
+    let vid = null;
+    sheet({
+      title: 'Importar vídeo',
+      onClose: () => { if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); } resolve(res); },
+      content(body) {
+        vid = h('video.vid-pv', { src: m.src, muted: true, autoplay: true, playsinline: true, loop: true });
+        vid.muted = true; vid.playsInline = true;
+        const play = () => { vid.currentTime = 0; vid.play().catch(() => {}); };
+        vid.addEventListener('ended', () => { if (end === 'hide') vid.style.visibility = 'hidden'; });
+        const help = h('p.help', END_HELP[end]);
+        const kb = Math.round(m.bytes / 1024);
+        body.append(vid,
+          h('p.help', `${m.duration.toFixed(1).replace('.', ',')} segundos, ${kb > 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB'}. O som não entra; use a aba Sons.`),
+          h('div.field', h('span.fl', 'Quando o vídeo acabar'), segmented(end, END_OPTIONS, (v) => { end = v; vid.loop = v === 'loop'; vid.style.visibility = ''; help.textContent = END_HELP[v]; play(); })),
+          help);
+        play();
+      },
+      actions: [
+        { label: 'Cancelar', onClick: (s) => s.close() },
+        { label: 'Importar', primary: true, onClick: (s) => { res = end; s.close(); } },
+      ],
+    });
+  });
+}
+
+/** Prévia tocando, com opções de velocidade, fim e tirar o fundo. */
 function animDialog(m) {
   return new Promise((resolve) => {
-    let res = null, fps = m.fps, loop = true, cut = false, raf = 0;
+    let res = null, fps = m.fps, end = 'loop', cut = false, raf = 0;
     let cutList = null;
     const frames = () => {
       if (!cut) return m.frames;
@@ -374,28 +447,31 @@ function animDialog(m) {
       return cutList;
     };
     sheet({
-      title: m.kind === 'video' ? 'Importar vídeo' : 'Importar GIF',
+      title: m.kind === 'video' ? 'Importar como GIF' : 'Importar GIF',
       onClose: () => { cancelAnimationFrame(raf); resolve(res); },
       content(body) {
         const cv = h('canvas.split-cv');
         const k = Math.min(300 / m.w, 220 / m.h, 6);
         cv.width = Math.round(m.w * k); cv.height = Math.round(m.h * k);
         const g = cv.getContext('2d');
-        const t0 = performance.now();
+        let t0 = performance.now();
         const tick = () => {
           raf = requestAnimationFrame(tick);
           const list = frames();
           let i = Math.floor(((performance.now() - t0) / 1000) * fps);
-          i = loop ? i % list.length : Math.min(i, list.length - 1);
           checker(g, cv.width, cv.height, 10);
+          if (end === 'hide' && i >= list.length) return;
+          i = end === 'loop' ? i % list.length : Math.min(i, list.length - 1);
           g.imageSmoothingEnabled = m.w > 64;
           g.drawImage(list[i], 0, 0, cv.width, cv.height);
         };
         tick();
+        const help = h('p.help', END_HELP[end]);
         body.append(cv,
-          h('p.help', `${m.frames.length} quadros de ${m.w}×${m.h} px` + (m.kind === 'video' ? ' (o som do vídeo não é importado; use a aba Sons)' : '') + '.'),
+          h('p.help', `${m.frames.length} quadros de ${m.w}×${m.h} px` + (m.kind === 'video' ? ' (o som não entra; use a aba Sons)' : '') + '.'),
           field('Quadros por segundo', numberInput(fps, (v) => { fps = Math.max(1, Math.min(30, Math.round(v))); }, { min: 1, max: 30 })),
-          h('div.tgl-row', h('span', 'Repetir sem parar'), toggle(loop, (v) => { loop = v; })),
+          h('div.field', h('span.fl', 'Quando acabar'), segmented(end, END_OPTIONS, (v) => { end = v; help.textContent = END_HELP[v]; t0 = performance.now(); })),
+          help,
           h('div.tgl-row.cut-row', h('span', h('b', 'Tirar o fundo'), h('small', 'Para fundos lisos (verde, branco...). Pode demorar um pouco.')), toggle(cut, (v) => { cut = v; })));
       },
       actions: [
@@ -403,7 +479,7 @@ function animDialog(m) {
         {
           label: 'Importar', primary: true, onClick: (s) => {
             const list = frames().map((c) => (cut || m.kind === 'gif' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85)));
-            res = { list, fps, loop };
+            res = { list, fps, end };
             s.close();
           },
         },

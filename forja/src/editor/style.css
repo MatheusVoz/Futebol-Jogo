@@ -723,3 +723,6 @@ h4 { margin: 18px 0 8px; font-size: 10.5px; }
 .does-row { display: flex; justify-content: flex-end; margin: 10px 0 8px; }
 .does-ex { display: flex; flex-wrap: wrap; gap: 6px; }
 .does-ex .rw-chip { white-space: nowrap; }
+
+/* prévia do vídeo importado */
+.vid-pv { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 8px; border-radius: 6px; background: repeating-conic-gradient(#333 0 25%, #444 0 50%) 0 0 / 16px 16px; }

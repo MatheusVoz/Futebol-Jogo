@@ -125,7 +125,7 @@ const once = (el, evs, ms) => new Promise((res) => {
  * 1) toca o vídeo mudo e captura enquanto toca (rápido e confiável no Android);
  * 2) se não der para tocar, pula de ponto em ponto (mais lento).
  */
-export async function decodeVideo(file, { fps = 10, onProgress } = {}) {
+export async function decodeVideo(file, { fps = 10, onProgress, maxFrames = MAX_FRAMES, maxDim = MAX_DIM } = {}) {
   const ext = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
   const blob = file.type ? file : new Blob([file], { type: VIDEO_TYPES[ext] || 'video/mp4' });
   const url = URL.createObjectURL(blob);
@@ -149,15 +149,95 @@ export async function decodeVideo(file, { fps = 10, onProgress } = {}) {
     }
     if (!dur) throw new Error('Vídeo vazio');
     let n = Math.max(1, Math.round(dur * fps));
-    if (n > MAX_FRAMES) n = MAX_FRAMES;
+    if (n > maxFrames) n = maxFrames;
     const times = Array.from({ length: n }, (_, i) => Math.min(dur - 0.02, (i + 0.5) * (dur / n)));
-    const [w, h] = fitSize(v.videoWidth, v.videoHeight);
+    const [w, h] = fitSize(v.videoWidth, v.videoHeight, maxDim);
     const grab = () => { const c = canvasOf(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h); return c; };
     let frames = await captureWhilePlaying(v, times, dur, grab, onProgress);
     if (frames.length < n) frames = frames.concat(await captureBySeeking(v, times.slice(frames.length), grab, (k) => onProgress && onProgress((frames.length + k) / n)));
     if (!frames.length) throw new Error('Não foi possível tirar quadros deste vídeo');
     return { frames, fps: Math.max(1, Math.round(frames.length / dur)), w, h, duration: dur };
   } finally { cleanup(); }
+}
+
+/** Abre o vídeo escondido na página. Devolve { v, dur, cleanup }. */
+async function openVideo(file) {
+  const ext = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+  const blob = file.type ? file : new Blob([file], { type: VIDEO_TYPES[ext] || 'video/mp4' });
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video');
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+  Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+  document.body.appendChild(v);
+  const cleanup = () => { try { v.pause(); } catch (e) { /* nada */ } v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url); };
+  v.src = url; v.load();
+  const opened = await once(v, ['loadeddata', 'canplay', 'error'], 45000);
+  if (opened === 'error' || v.error || opened === 'timeout' || !v.videoWidth) {
+    cleanup();
+    throw new Error(opened === 'timeout' ? 'Não foi possível abrir o vídeo. Tente um MP4 comum (H.264).' : 'Este celular não consegue ler este vídeo. Ele pode estar em HEVC/H.265; tente um MP4 comum (H.264).');
+  }
+  let dur = v.duration;
+  if (!isFinite(dur) || !dur) {
+    v.currentTime = 1e7; await once(v, ['seeked', 'durationchange'], 4000);
+    dur = isFinite(v.duration) && v.duration ? v.duration : v.currentTime;
+  }
+  return { v, dur: dur || 0, cleanup };
+}
+
+const VIDEO_DIM = 480;   // lado maior do vídeo dentro do jogo
+const KEEP_BYTES = 8 * 1024 * 1024; // até isso o arquivo entra como está
+
+/**
+ * Modo vídeo: o vídeo toca liso dentro do jogo.
+ * Devolve { src (data URL), first, last (canvas), w, h, duration }.
+ * Vídeos grandes são regravados menores (WebM) para não pesar o jogo.
+ */
+export async function prepareVideo(file, { onProgress } = {}) {
+  const { v, dur, cleanup } = await openVideo(file);
+  try {
+    const [w, h] = fitSize(v.videoWidth, v.videoHeight, VIDEO_DIM);
+    const grabAt = async (t) => {
+      v.currentTime = Math.max(0, Math.min(dur - 0.05, t));
+      await once(v, ['seeked'], 4000);
+      const c = canvasOf(w, h); c.getContext('2d').drawImage(v, 0, 0, w, h); return c;
+    };
+    const first = await grabAt(0.05);
+    const last = await grabAt(dur);
+    let blob = file;
+    if (file.size > KEEP_BYTES) blob = await reencode(v, dur, w, h, onProgress);
+    const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+    const ext = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+    const fixed = src.startsWith('data:application/octet-stream') || src.startsWith('data:;') ? src.replace(/^data:[^;,]*/, 'data:' + (VIDEO_TYPES[ext] || 'video/mp4')) : src;
+    return { src: fixed, first, last, w, h, duration: dur, bytes: blob.size };
+  } finally { cleanup(); }
+}
+
+/** Regrava o vídeo menor tocando e gravando um canvas (leva o tempo do vídeo). */
+async function reencode(v, dur, w, h, onProgress) {
+  const c = canvasOf(w, h);
+  if (!c.captureStream || typeof MediaRecorder === 'undefined') throw new Error('Vídeo grande demais (mais de 8 MB). Corte ou diminua o vídeo, ou importe como GIF.');
+  const g = c.getContext('2d');
+  const type = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 1500000 });
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((res) => { rec.onstop = res; });
+  v.currentTime = 0; await once(v, ['seeked'], 4000);
+  rec.start(500);
+  await v.play();
+  await new Promise((resolve) => {
+    const step = () => {
+      g.drawImage(v, 0, 0, w, h);
+      onProgress && onProgress(Math.min(1, v.currentTime / dur));
+      if (v.ended || v.currentTime >= dur - 0.01) return resolve();
+      requestAnimationFrame(step);
+    };
+    v.addEventListener('ended', resolve, { once: true });
+    step();
+  });
+  rec.stop(); await stopped;
+  return new Blob(chunks, { type: (type || 'video/webm').split(';')[0] });
 }
 
 /** Toca mudo e guarda um quadro sempre que o vídeo passa do próximo tempo. */
@@ -219,6 +299,6 @@ export async function decodeMedia(file, opts) {
     if (w !== r.w || h !== r.h) list = list.map((f) => { const c = canvasOf(w, h); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(f, 0, 0, w, h); return c; });
     return { kind, frames: list, fps, w, h };
   }
-  if (kind === 'video') return { kind, ...(await decodeVideo(file, opts)) };
+  if (kind === 'video') return { kind, ...(await decodeVideo(file, { fps: 15, maxFrames: 120, maxDim: 200, ...opts })) };
   return null;
 }

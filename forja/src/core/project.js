@@ -151,6 +151,7 @@ export const isHudKind = (kind) => kind === 'joystick' || kind === 'button';
 export function addImage(p, img) {
   const id = img.id || uid('im');
   p.images[id] = { id, name: img.name || 'Imagem', w: img.w, h: img.h, anims: img.anims };
+  if (img.video) { p.images[id].video = img.video; p.images[id].end = img.end || 'loop'; }
   return id;
 }
 

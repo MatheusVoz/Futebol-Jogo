@@ -41,7 +41,7 @@ export async function openPixelEditor(project, imageId, opts = {}) {
       frames.push(c);
     }
     if (!frames.length) frames.push(mk(IW, IH));
-    anims.push({ name: a.name, fps: a.fps, loop: a.loop, frames });
+    anims.push({ name: a.name, fps: a.fps, loop: a.loop, end: a.end, frames });
   }
   const st = {
     W: IW, H: IH, ai: Math.min(opts.anim || 0, anims.length - 1), fi: 0,
@@ -503,7 +503,8 @@ export async function openPixelEditor(project, imageId, opts = {}) {
 
   function save() {
     im.w = st.W; im.h = st.H;
-    im.anims = anims.map((a) => ({ name: a.name, fps: a.fps, loop: a.loop, frames: a.frames.map((f) => f.toDataURL('image/png')) }));
+    im.anims = anims.map((a) => ({ name: a.name, fps: a.fps, loop: a.loop, ...(a.end ? { end: a.end } : {}), frames: a.frames.map((f) => f.toDataURL('image/png')) }));
+    delete im.video; delete im.end; // desenhou por cima: vira desenho
     opts.onSave && opts.onSave({ resized: st.resized, w: st.W, h: st.H });
   }
 

@@ -51,6 +51,7 @@ export class Instance {
     this.anims = im ? im.anims : null;
     this.anim = this.anims ? (obj.props.anim && this.anims.find((a) => a.name === obj.props.anim) ? obj.props.anim : this.anims[0]?.name) : null;
     this.frame = 0; this.animT = 0; this.animSpeed = 1; this.animPaused = false; this.animEnded = false;
+    this.video = im && im.video ? rt.makeVideo(this, im) : null;
     // variáveis de instância (chave minúscula)
     this.vars = {};
     for (const v of obj.vars) this.vars[v.name.toLowerCase()] = v.value;
@@ -67,6 +68,7 @@ export class Instance {
   get isHud() { return this.rt.layerById[this.layer]?.hud; }
   animDef() { return this.anims ? this.anims.find((a) => a.name === this.anim) || this.anims[0] : null; }
   frameImage() {
+    if (this.video && this.video.readyState >= 2 && this.video.videoWidth) return this.video;
     const a = this.animDef();
     if (!a || !a.frames.length) return null;
     return a.frames[Math.min(this.frame, a.frames.length - 1)];
@@ -87,6 +89,19 @@ export class Instance {
     this.anim = name; this.frame = 0; this.animT = 0; this.animEnded = false;
   }
   hasAnim(name) { return !!this.anims && this.anims.some((a) => a.name === name); }
+}
+
+/** data:video/...;base64 -> blob: (o celular toca melhor e gasta menos memória). */
+function dataToBlobURL(src) {
+  try {
+    if (!src.startsWith('data:') || typeof Blob === 'undefined') return src;
+    const i = src.indexOf(',');
+    const mime = src.slice(5, i).split(';')[0] || 'video/mp4';
+    const bin = atob(src.slice(i + 1));
+    const u8 = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    return URL.createObjectURL(new Blob([u8], { type: mime }));
+  } catch (e) { return src; }
 }
 
 /** Acessor de parâmetros de um bloco (avalia fórmulas com a instância atual). */
@@ -114,6 +129,7 @@ export class Runtime {
     this.set = project.settings;
     setSmoothText(project.settings.artStyle === 'smooth' || project.settings.artStyle === 'desenho');
     this.images = {};
+    this.videos = new Map(); this.videoShare = new Map();
     this.instances = [];
     this.byType = new Map();
     this.objByName = new Map(Object.values(project.objects).map((o) => [o.name.toLowerCase(), o]));
@@ -163,11 +179,62 @@ export class Runtime {
     return typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
   }
 
+  // ------------------------------------------------------------ vídeos
+  /**
+   * Vídeo de uma instância (toca mudo; o fim segue a escolha: repetir, parar ou sumir).
+   * Objetos do mesmo vídeo criados no mesmo quadro dividem um só vídeo (mais leve no celular).
+   */
+  makeVideo(inst, im) {
+    if (typeof document === 'undefined' || !im.video) return null;
+    const key = im.video + '|' + this.frame;
+    let sh = this.videoShare.get(key);
+    if (!sh) {
+      const v = document.createElement('video');
+      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.loop = im.end === 'loop';
+      // alguns celulares só decodificam vídeos que estão na página
+      Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+      document.body.appendChild(v);
+      sh = { v, key, insts: new Set(), done: false };
+      v.addEventListener('ended', () => {
+        sh.done = true;
+        for (const i of sh.insts) {
+          i.animEnded = true; i.animJustEnded = this.frame;
+          if (im.end === 'hide') i.visible = false;
+        }
+      });
+      v.src = im.video;
+      v.play().catch(() => {});
+      this.videoShare.set(key, sh);
+      this.videos.set(v, sh);
+    }
+    sh.insts.add(inst);
+    inst.videoShare = sh;
+    return sh.v;
+  }
+  /** Uma instância saiu: o vídeo só para quando ninguém mais usa. */
+  releaseVideo(inst) {
+    const sh = inst.videoShare;
+    if (!sh) return;
+    sh.insts.delete(inst);
+    if (!sh.insts.size) this.dropVideo(sh.v);
+  }
+  dropVideo(v) {
+    const sh = this.videos.get(v);
+    try { v.pause(); } catch (e) { /* */ }
+    v.removeAttribute('src'); v.load(); v.remove();
+    this.videos.delete(v);
+    if (sh) this.videoShare.delete(sh.key);
+  }
+  clearVideos() { for (const v of [...this.videos.keys()]) this.dropVideo(v); }
+
   // ------------------------------------------------------------ inicialização
   async init() {
     const tasks = [];
     for (const im of Object.values(this.project.images)) {
-      const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, frames: [] })) };
+      const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, end: a.end || '', frames: [] })) };
+      if (im.video) { entry.video = dataToBlobURL(im.video); entry.end = im.end || 'loop'; }
       this.images[im.id] = entry;
       im.anims.forEach((a, ai) => a.frames.forEach((src, fi) => {
         tasks.push(loadImage(src).then((img) => { entry.anims[ai].frames[fi] = img; }));
@@ -218,6 +285,7 @@ export class Runtime {
   }
 
   stop() {
+    this.clearVideos();
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.input?.destroy();
@@ -225,8 +293,8 @@ export class Runtime {
   }
 
   pause(p) {
-    if (p) { this.running = false; cancelAnimationFrame(this.raf); audio.suspend(); }
-    else { audio.resume(); this.start(); }
+    if (p) { this.running = false; cancelAnimationFrame(this.raf); audio.suspend(); for (const v of this.videos.keys()) v.pause(); }
+    else { audio.resume(); this.start(); for (const [v, sh] of this.videos) if (!sh.done) v.play().catch(() => {}); }
   }
 
   /** Avança um quadro com o jogo pausado (depurador). */
@@ -262,6 +330,7 @@ export class Runtime {
   loadScene(id) {
     const sc = this.project.scenes.find((s) => s.id === id) || this.project.scenes[0];
     this.scene = sc;
+    this.clearVideos();
     this.instances = [];
     this.byType = new Map();
     this.tweens = [];
@@ -379,6 +448,7 @@ export class Runtime {
   destroy(inst) {
     if (inst.dead) return;
     inst.dead = true;
+    if (inst.video) this.releaseVideo(inst);
     for (const b of inst.behs) {
       if (!b.enabled) continue;
       const def = BEHAVIORS[b.type];
@@ -870,6 +940,7 @@ export class Runtime {
         if (a.loop) inst.frame = f % a.frames.length;
         else if (f >= a.frames.length) { inst.frame = a.frames.length - 1; if (!inst.animEnded) { inst.animEnded = true; inst.animJustEnded = this.frame; } }
         else inst.frame = f;
+        if (inst.animEnded && a.end === 'hide') inst.visible = false;
       }
       inst.pressedPrev = inst.pressed;
     }
