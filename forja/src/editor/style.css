@@ -709,3 +709,17 @@ h4 { margin: 18px 0 8px; font-size: 10.5px; }
 
 .scene-tabs { flex-wrap: wrap; overflow: visible; }
 .strip { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; max-height: 128px; align-content: flex-start; }
+
+/* O que ele faz? */
+.does { margin: 14px 0 12px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line2); background: color-mix(in srgb, var(--card) 70%, transparent); }
+.does .idt-label { margin-bottom: 2px; font-size: 13.5px; }
+.does-help { display: block; color: var(--dim); font-size: 11.5px; margin-bottom: 8px; }
+.does-in { width: 100%; resize: none; font: inherit; font-size: 14px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); }
+.does-in:focus { outline: none; border-color: var(--accent); }
+.does-said { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.does-said:empty { display: none; }
+.does-chip { padding: 3px 9px; border-radius: 99px; font-size: 11.5px; background: #3fae6a22; border: 1px solid #3fae6a66; color: #9fe6b9; }
+.does-chip.miss { background: #e8823a1c; border-color: #e8823a66; color: #f0a35e; }
+.does-row { display: flex; justify-content: flex-end; margin: 10px 0 8px; }
+.does-ex { display: flex; flex-wrap: wrap; gap: 6px; }
+.does-ex .rw-chip { white-space: nowrap; }

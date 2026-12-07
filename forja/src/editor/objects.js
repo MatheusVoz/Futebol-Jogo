@@ -16,6 +16,7 @@ import { loadImage, uid, uniqueName } from '../core/util.js';
 import { iconSvg } from './icons.js';
 import { removeBackground, checker } from './bgremove.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
+import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
 
 let current = null; // id do objeto aberto
 
@@ -164,6 +165,7 @@ function renderDetail(el, o) {
       body.appendChild(paramsForm(def.params, values, { project: p, obj: o, scene: app.scene }, (id, v) => { b.params[id] = v; ch(); }));
       bs.appendChild(card);
     });
+    bs.appendChild(doesBox(o, p));
     bs.appendChild(btn('Adicionar comportamento', () => addBehavior(o), { icon: 'plus', cls: 'primary wide' }));
     el.appendChild(bs);
   }
@@ -453,6 +455,39 @@ function identityBox(o, p, done) {
     chips, result);
 }
 
+/** Caixinha "O que ele faz?": escrever o que o objeto faz e ele ganha os comportamentos. */
+function doesBox(o, p, done) {
+  const said = h('div.does-said');
+  const input = h('textarea.does-in', { rows: 2, placeholder: 'Ex.: voa de um lado para o outro e machuca o jogador', maxlength: 120 });
+  input.value = o.doesText || '';
+  const preview = () => {
+    clear(said);
+    const t = input.value.trim();
+    if (!t) return;
+    const r = understandActions(p, o, t);
+    for (const l of r.labels) said.appendChild(h('span.does-chip', l));
+    for (const m of r.missed) said.appendChild(h('span.does-chip.miss', 'não entendi: ' + m));
+  };
+  const run = () => {
+    const t = input.value.trim();
+    if (!t) { input.focus(); return; }
+    const r = applyActions(p, o, t);
+    if (!r.behaviors.length) { toast('Não entendi. Tente uma das ideias abaixo.', 'err'); return; }
+    toast(o.name + ' agora ' + r.labels.join(', '));
+    app.commit({ render: true });
+    done && done();
+  };
+  input.addEventListener('input', preview);
+  const chips = h('div.does-ex', ACTION_EXAMPLES.slice(0, 4).map((t) => h('button.rw-chip', { type: 'button', onclick: () => { input.value = t; preview(); } }, t)));
+  preview();
+  return h('div.does',
+    h('label.idt-label', 'O que ele faz?'),
+    h('small.does-help', 'Escreva com as suas palavras. Os comportamentos aparecem na lista acima.'),
+    input, said,
+    h('div.does-row', btn('Aplicar', run, { cls: 'primary', icon: 'magic' })),
+    chips);
+}
+
 /** Adicionar comportamento: primeiro a caixinha "O que é isto?", depois a lista completa. */
 function addBehavior(o, focusIdentity = false) {
   const p = app.project;
@@ -467,6 +502,7 @@ function addBehavior(o, focusIdentity = false) {
     full: true,
     content(body, api) {
       body.appendChild(identityBox(o, p, () => api.close()));
+      body.appendChild(doesBox(o, p, () => api.close()));
       body.appendChild(h('h3', 'Ou escolha um comportamento'));
       const search = h('input.inp.beh-search', { type: 'search', placeholder: 'Buscar (pular, atirar, seguir...)' });
       body.appendChild(search);

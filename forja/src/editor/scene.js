@@ -676,7 +676,11 @@ function pasteClip() {
   const c = toWorld(S.canvas.clientWidth / 2, S.canvas.clientHeight / 2);
   let dx = Math.round((c.x - S.clip.cx) / G) * G, dy = Math.round((c.y - S.clip.cy) / G) * G;
   // colar no mesmo lugar deslocado, se a origem ainda está visível
-  if (Math.abs(dx) < G && Math.abs(dy) < G) { dx = G; dy = G; }
+  if (Math.abs(dx) < G && Math.abs(dy) < G) {
+    let x0 = Infinity, x1 = -Infinity;
+    for (const it of S.clip.items) { const hw = Math.abs(it.inst.w) / 2; x0 = Math.min(x0, it.inst.x - hw); x1 = Math.max(x1, it.inst.x + hw); }
+    dx = Math.round(x1 - x0) || G; dy = 0;
+  }
   const hudL = sc.layers.find((l) => l.hud);
   const ids = [];
   for (const it of S.clip.items) {
@@ -701,12 +705,15 @@ function pasteClip() {
 function duplicateSel() {
   const list = selList();
   if (!list.length) return;
-  const G = gridSize();
+  // a cópia vai encostada ao lado direito da seleção (largura de verdade, não a grade)
+  let x0 = Infinity, x1 = -Infinity;
+  for (const i of list) { const hw = Math.abs(i.w) / 2; x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); }
+  const dx = Math.max(1, Math.round(x1 - x0)) || gridSize();
   const ids = [];
   for (const i of list) {
     const n = clone(i);
     n.id = uid('in');
-    n.x += G;
+    n.x += dx;
     app.scene.instances.push(n);
     ids.push(n.id);
   }

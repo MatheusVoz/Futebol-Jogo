@@ -42,6 +42,13 @@ para renomear, duplicar ou mudar o fundo; "Nova cena" cria outra.
 atrás da bola sozinho; "moeda" some e soma pontos; "chão" vira sólido; "gol" conta gols e devolve a bola ao meio;
 "chegada" leva para a próxima fase. Não precisa escrever fórmula nenhuma.
 
+**"O que ele faz?":** embaixo dos comportamentos há outra caixinha. Escreva o que o objeto faz, por exemplo "voa de
+um lado para o outro e machuca o jogador", "persegue o jogador", "atira no jogador a cada 2 segundos", "gira",
+"flutua e pode ser pego", "tem 3 vidas" ou "some depois de 5 segundos". A Forja mostra o que entendeu antes de
+aplicar e coloca os comportamentos certos. "Rápido" e "devagar" mudam a velocidade.
+
+**Duplicar encostado:** ao duplicar um bloco (ou vários), a cópia vai exatamente do lado, na largura real dele.
+
 **Tempo sem complicação:** "Esperar" conta segundos de verdade (1, 2, 3...), mesmo com o jogo parado.
 "Contagem 3, 2, 1, VAI!" mostra os números bem grandes, e o "Cronômetro" faz o tempo de uma fase cair até 0.
 
