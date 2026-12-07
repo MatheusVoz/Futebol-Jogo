@@ -185,8 +185,8 @@ async function openVideo(file) {
   return { v, dur: dur || 0, cleanup };
 }
 
-const VIDEO_DIM = 480;   // lado maior do vídeo dentro do jogo
-const KEEP_BYTES = 8 * 1024 * 1024; // até isso o arquivo entra como está
+const VIDEO_DIM = 1280;  // lado maior do vídeo regravado (720p)
+const KEEP_BYTES = 25 * 1024 * 1024; // até isso o arquivo entra como está (qualidade original)
 
 /**
  * Modo vídeo: o vídeo toca liso dentro do jogo.
@@ -216,7 +216,7 @@ export async function prepareVideo(file, { onProgress } = {}) {
 /** Regrava o vídeo menor tocando e gravando um canvas (leva o tempo do vídeo). */
 async function reencode(v, dur, w, h, onProgress) {
   const c = canvasOf(w, h);
-  if (!c.captureStream || typeof MediaRecorder === 'undefined') throw new Error('Vídeo grande demais (mais de 8 MB). Corte ou diminua o vídeo, ou importe como GIF.');
+  if (!c.captureStream || typeof MediaRecorder === 'undefined') throw new Error('Vídeo grande demais (mais de 25 MB). Corte ou diminua o vídeo, ou importe como GIF.');
   const g = c.getContext('2d');
   const type = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
   const stream = c.captureStream(30);
@@ -231,7 +231,7 @@ async function reencode(v, dur, w, h, onProgress) {
     for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
     v.muted = false;
   } catch (e) { actx = null; }
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1500000 });
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5000000 });
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise((res) => { rec.onstop = res; });
@@ -313,6 +313,6 @@ export async function decodeMedia(file, opts) {
     if (w !== r.w || h !== r.h) list = list.map((f) => { const c = canvasOf(w, h); const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(f, 0, 0, w, h); return c; });
     return { kind, frames: list, fps, w, h };
   }
-  if (kind === 'video') return { kind, ...(await decodeVideo(file, { fps: 15, maxFrames: 120, maxDim: 200, ...opts })) };
+  if (kind === 'video') return { kind, ...(await decodeVideo(file, { fps: 15, maxFrames: 120, maxDim: 320, ...opts })) };
   return null;
 }

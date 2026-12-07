@@ -228,7 +228,7 @@ export class Runtime {
     const v = sh.v;
     if (sh.cv && sh.lastT === v.currentTime) return sh.cv;
     if (!sh.cv) {
-      const k = Math.min(1, 320 / Math.max(v.videoWidth, v.videoHeight));
+      const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
       sh.cv = document.createElement('canvas');
       sh.cv.width = Math.max(1, Math.round(v.videoWidth * k)); sh.cv.height = Math.max(1, Math.round(v.videoHeight * k));
       sh.g = sh.cv.getContext('2d', { willReadFrequently: true });

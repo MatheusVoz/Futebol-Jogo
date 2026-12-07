@@ -114,7 +114,14 @@ export function drawKind(ctx, obj, s, img) {
 
   switch (obj.kind) {
     case 'sprite': {
-      if (img) ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      if (img) {
+        // fotos e vídeos (imagens grandes) sempre suaves, mesmo em jogo de pixel art
+        const big = (img.videoWidth || img.naturalWidth || img.width || 0) > 96;
+        const prev = ctx.imageSmoothingEnabled;
+        if (big && !prev) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; }
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        if (big && !prev) ctx.imageSmoothingEnabled = false;
+      }
       else { ctx.fillStyle = '#ff8a3d'; ctx.fillRect(-w / 2, -h / 2, w, h); }
       if (s.tint) {
         ctx.globalCompositeOperation = 'source-atop';
