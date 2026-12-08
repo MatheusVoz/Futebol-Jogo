@@ -205,7 +205,10 @@ export async function prepareVideo(file, { onProgress } = {}) {
     const first = await grabAt(0.05);
     const last = await grabAt(dur);
     let blob = file;
-    if (file.size > KEEP_BYTES) blob = await reencode(v, dur, w, h, onProgress);
+    // 4K ou maior trava o celular para decodificar: regrava em até 1920 px
+    if (file.size > KEEP_BYTES || Math.max(v.videoWidth, v.videoHeight) > VIDEO_DIM) {
+      try { blob = await reencode(v, dur, w, h, onProgress); } catch (e) { if (file.size > KEEP_BYTES) throw e; }
+    }
     const src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
     const ext = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
     const fixed = src.startsWith('data:application/octet-stream') || src.startsWith('data:;') ? src.replace(/^data:[^;,]*/, 'data:' + (VIDEO_TYPES[ext] || 'video/mp4')) : src;

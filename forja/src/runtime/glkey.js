@@ -9,7 +9,7 @@
 const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*0.5+0.5,0.5-p.y*0.5);gl_Position=vec4(p,0.0,1.0);}';
 const FS = [
   'precision mediump float;',
-  'varying vec2 uv;uniform sampler2D t;uniform vec3 k;uniform float tol;uniform float green;',
+  'varying vec2 uv;uniform sampler2D t;uniform vec3 k;uniform float tol;uniform float green;uniform float blue;',
   'void main(){',
   '  vec4 c=texture2D(t,uv);',
   '  float d=length((c.rgb-k)*255.0);',
@@ -19,6 +19,11 @@ const FS = [
   '  else if(d<tol+soft){',
   '    a=a*((d-tol)/soft);',
   '    if(green>0.5){float m=max(c.r,c.b);c.g=min(c.g,m);}',
+  '  }',
+  // fundo azul: brilhos e bordas misturados com o azul ficam meio transparentes e sem o tom azul
+  '  if(blue>0.5&&a>0.0&&d<tol*4.0){',
+  '    float m=max(c.r,c.g);float s=c.b-m;',
+  '    if(s>0.0){float ks=max(k.b-max(k.r,k.g),0.2)*0.4;float f=clamp(1.0-s/ks,0.0,1.0);a=a*f;c.rgb=clamp((c.rgb-(1.0-f)*k)/max(f,0.05),0.0,1.0);c.b=min(c.b,max(c.r,c.g));}',
   '  }',
   '  gl_FragColor=vec4(c.rgb,a);',
   '}',
@@ -53,7 +58,7 @@ function setup() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    U = { k: gl.getUniformLocation(prog, 'k'), tol: gl.getUniformLocation(prog, 'tol'), green: gl.getUniformLocation(prog, 'green'), t: gl.getUniformLocation(prog, 't') };
+    U = { blue: gl.getUniformLocation(prog, 'blue'), k: gl.getUniformLocation(prog, 'k'), tol: gl.getUniformLocation(prog, 'tol'), green: gl.getUniformLocation(prog, 'green'), t: gl.getUniformLocation(prog, 't') };
     gl.uniform1i(U.t, 0);
     return true;
   } catch (e) {
@@ -77,6 +82,7 @@ export function glKey(src, key, out, outG) {
   gl.uniform3f(U.k, key.r / 255, key.g / 255, key.b / 255);
   gl.uniform1f(U.tol, key.tol || 70);
   gl.uniform1f(U.green, green ? 1 : 0);
+  gl.uniform1f(U.blue, key.b > key.r + 40 && key.b > key.g + 40 ? 1 : 0);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

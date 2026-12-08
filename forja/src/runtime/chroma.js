@@ -31,6 +31,8 @@ export function applyKey(g, w, h, key) {
   const t2 = tol * tol, s2 = (tol + soft) * (tol + soft);
   const { r, g: gg, b } = key;
   const green = gg > r + 40 && gg > b + 40; // fundo verde: tira o reflexo verde das bordas
+  const blue = b > r + 40 && b > gg + 40;   // fundo azul: brilhos misturados com o azul ficam transparentes
+  const ks = Math.max(b - Math.max(r, gg), 50) * 0.4, b2 = (tol * 4) * (tol * 4);
   for (let i = 0; i < d.length; i += 4) {
     const dr = d[i] - r, dg = d[i + 1] - gg, db = d[i + 2] - b;
     const q = dr * dr + dg * dg + db * db;
@@ -38,6 +40,15 @@ export function applyKey(g, w, h, key) {
     if (q < s2) {
       d[i + 3] = Math.round(d[i + 3] * ((Math.sqrt(q) - tol) / soft));
       if (green) { const m = Math.max(d[i], d[i + 2]); if (d[i + 1] > m) d[i + 1] = m; }
+    }
+    if (blue && q < b2) {
+      const m = Math.max(d[i], d[i + 1]), sp = d[i + 2] - m;
+      if (sp > 0) {
+        const f = Math.max(0, 1 - sp / ks), fi = Math.max(f, 0.05);
+        d[i + 3] = Math.round(d[i + 3] * f);
+        const nr = (d[i] - (1 - f) * r) / fi, ng = (d[i + 1] - (1 - f) * gg) / fi, nb = (d[i + 2] - (1 - f) * b) / fi;
+        d[i] = nr; d[i + 1] = ng; d[i + 2] = Math.min(nb, Math.max(nr, ng)); // Uint8Clamped corta em 0..255
+      }
     }
   }
   g.putImageData(im, 0, 0);

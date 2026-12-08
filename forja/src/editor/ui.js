@@ -13,6 +13,13 @@ if (typeof Element !== 'undefined' && !Element.prototype.__forjaAppend) {
 }
 
 /** h('div.classe#id', {attrs}, ...filhos) */
+// replaceChildren(null) escreveria "null" na tela; aqui null e false são ignorados, como em h().
+if (typeof Element !== 'undefined' && !Element.prototype.__rcSafe) {
+  const rc = Element.prototype.replaceChildren;
+  Element.prototype.replaceChildren = function (...k) { return rc.apply(this, k.filter((x) => x != null && x !== false)); };
+  Element.prototype.__rcSafe = true;
+}
+
 export function h(sel, attrs, ...kids) {
   if (attrs == null || typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs)) { kids.unshift(attrs); attrs = {}; }
   const m = /^([a-z0-9]+)?([^]*)$/i.exec(sel);
