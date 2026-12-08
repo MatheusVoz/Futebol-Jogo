@@ -92,16 +92,20 @@ export class Instance {
   hasAnim(name) { return !!this.anims && this.anims.some((a) => a.name === name); }
 }
 
-/** data:video/...;base64 -> blob: (o celular toca melhor e gasta menos memória). */
-function dataToBlobURL(src) {
+/**
+ * Vídeo pronto para tocar: data: (editor) ou arquivo do APK (media/...) vira blob:,
+ * lido em segundo plano pelo navegador (sem travar a tela).
+ */
+async function videoURL(src) {
+  if (!src || src.startsWith('blob:') || typeof fetch === 'undefined') return src;
   try {
-    if (!src.startsWith('data:') || typeof Blob === 'undefined') return src;
-    const i = src.indexOf(',');
-    const mime = src.slice(5, i).split(';')[0] || 'video/mp4';
-    const bin = atob(src.slice(i + 1));
-    const u8 = new Uint8Array(bin.length);
-    for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
-    return URL.createObjectURL(new Blob([u8], { type: mime }));
+    const r = await fetch(src);
+    let b = await r.blob();
+    if (!b.type || b.type === 'application/octet-stream') {
+      const ext = (src.match(/\.([a-z0-9]+)$/i) || [])[1] || 'mp4';
+      b = new Blob([b], { type: ext === 'webm' ? 'video/webm' : 'video/mp4' });
+    }
+    return URL.createObjectURL(b);
   } catch (e) { return src; }
 }
 
@@ -260,7 +264,7 @@ export class Runtime {
     const tasks = [];
     for (const im of Object.values(this.project.images)) {
       const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, end: a.end || '', frames: [] })) };
-      if (im.video) { entry.video = dataToBlobURL(im.video); entry.end = im.end || 'loop'; entry.sound = !!im.sound; entry.key = im.key || null; }
+      if (im.video) { tasks.push(videoURL(im.video).then((u) => { entry.video = u; })); entry.end = im.end || 'loop'; entry.sound = !!im.sound; entry.key = im.key || null; }
       this.images[im.id] = entry;
       im.anims.forEach((a, ai) => a.frames.forEach((src, fi) => {
         tasks.push(loadImage(src).then((img) => { entry.anims[ai].frames[fi] = img; }));

@@ -22,7 +22,10 @@ export async function saveVersion(project, label = '', auto = false) {
     updatedAt: now, savedAt: project.updatedAt || now, scenes: project.scenes.length, objects: project.objectOrder.length,
     size: 0, orientation: project.settings.orientation,
   };
-  const json = JSON.stringify(project);
+  // vídeos não são copiados: a versão aponta para o vídeo guardado do projeto
+  const images = {};
+  for (const [iid, im] of Object.entries(project.images)) images[iid] = im.video && im.video.startsWith('data:') ? { ...im, video: '@part:' + project.id + '__' + iid } : im;
+  const json = JSON.stringify({ ...project, images });
   meta.size = json.length;
   await storage.saveRaw(id, json, meta);
   await prune(project.id);
@@ -42,6 +45,10 @@ export async function autoVersion(project) {
 
 export async function loadVersion(vid) {
   const p = await storage.load(vid);
+  if (p) for (const im of Object.values(p.images || {})) {
+    if (typeof im.video === 'string' && im.video.startsWith('@part:')) im.video = (await storage.partVideo(im.video.slice(6))) || null;
+    if (!im.video) delete im.video;
+  }
   return p;
 }
 

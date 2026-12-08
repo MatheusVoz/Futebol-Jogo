@@ -28,7 +28,10 @@ public class ExportTest {
         info.versionCode = 7;
         File unsigned = new File(out.getPath() + ".unsigned");
         long t0 = System.currentTimeMillis();
-        ApkBuilder.assemble(template, info, game, icon, adaptive, ExportTest::scale, unsigned,
+        java.util.Map<String, byte[]> media = null;
+        String mf = System.getenv("FORJA_TEST_MEDIA"); // vídeo de teste: entra como assets/www/media/teste.mp4
+        if (mf != null && !mf.isEmpty()) { media = new java.util.LinkedHashMap<>(); media.put("assets/www/media/teste.mp4", Files.readAllBytes(new File(mf).toPath())); }
+        ApkBuilder.assemble(template, info, game, media, icon, adaptive, ExportTest::scale, unsigned,
             (pct, msg) -> { });
         SigningKey key = SigningKey.loadOrCreate(new File(a[4]));
         ApkBuilder.sign(unsigned, out, key.key, key.cert);

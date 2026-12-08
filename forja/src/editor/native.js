@@ -150,6 +150,8 @@ export const storage = {
     await tx('projects', 'readwrite', (st) => st.delete(id));
     await tx('meta', 'readwrite', (st) => st.delete(id));
   },
+  /** Vídeo guardado numa parte (para restaurar versões). */
+  async partVideo(key) { try { const raw = await partLoad(key); return raw ? JSON.parse(raw).video || null : null; } catch (e) { return null; } },
   /** Preferências pequenas do editor. */
   getPref(k, def) { try { const v = localStorage.getItem('forja.' + k); return v == null ? def : JSON.parse(v); } catch (_) { return def; } },
   setPref(k, v) { try { localStorage.setItem('forja.' + k, JSON.stringify(v)); } catch (_) { /* */ } },

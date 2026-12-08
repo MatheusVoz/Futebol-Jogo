@@ -21,7 +21,9 @@ export function openPreview(project, sceneId = null) {
 
   let rt = null;
   let errTimer = 0;
-  const data = clone(project);
+  // sem copiar as imagens: vídeos grandes travariam a cópia (o jogo só lê as imagens)
+  const { images, ...rest } = project;
+  const data = { ...clone(rest), images };
 
   async function run(sc) {
     if (rt) rt.stop();

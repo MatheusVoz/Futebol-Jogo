@@ -6,7 +6,7 @@ import { h, icon, iconBtn, btn, clear, sheet, choose, confirmDlg, promptDlg, toa
 import { app, registerPanel } from './app.js';
 import { RESOLUTIONS, objList, objThumb } from '../core/project.js';
 import { makeIcon } from './images.js';
-import { exportHtml, gameDataJs, validPackage } from './export.js';
+import { exportHtml, gameDataJs, apkGameData, validPackage } from './export.js';
 import { isNative, buildApk, installApk, saveApk, shareApk, saveTextFile, shareTextFile } from './native.js';
 import { safeFile } from './home.js';
 import { shrinkImage } from './scene.js';
@@ -237,7 +237,9 @@ async function exportApk() {
     const iconB64 = await makeIcon(p, 512);
     const info = { name: p.name, packageId: s.packageId, versionName: String(s.versionName || '1.0'), versionCode: s.versionCode, orientation: s.orientation, file: safeFile(p.name) };
     info.adaptiveIcon = await makeIcon(p, 432, true);
-    const res = await buildApk(info, gameDataJs(p), iconB64, (pct, m) => { bar.style.width = Math.round(pct) + '%'; if (m) msg.textContent = m.toLowerCase(); });
+    const g = apkGameData(p);
+    info.media = g.media;
+    const res = await buildApk(info, g.js, iconB64, (pct, m) => { bar.style.width = Math.round(pct) + '%'; if (m) msg.textContent = m.toLowerCase(); });
     prog.close();
     apkDone(res, info);
   } catch (e) {

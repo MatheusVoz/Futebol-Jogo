@@ -52,7 +52,7 @@ public final class ApkBuilder {
     private ApkBuilder() {}
 
     /** Gera o APK sem assinatura em out. */
-    public static void assemble(File template, Info info, byte[] gameJs, byte[] icon, byte[] adaptiveIcon,
+    public static void assemble(File template, Info info, byte[] gameJs, Map<String, byte[]> media, byte[] icon, byte[] adaptiveIcon,
                                 IconScaler scaler, File out, Progress progress) throws Exception {
         if (!validPackage(info.packageId)) throw new IllegalArgumentException("ID do aplicativo inválido: " + info.packageId);
         if (info.name == null || info.name.trim().isEmpty()) info.name = "Jogo";
@@ -105,6 +105,8 @@ public final class ApkBuilder {
                 zw.add(name, data, !stored, 4);
             }
             if (!sawGame) zw.add("assets/www/game-data.js", gameJs, true, 4);
+            // vídeos já são comprimidos: entram sem compressão (o Android lê direto)
+            if (media != null) for (Map.Entry<String, byte[]> m : media.entrySet()) zw.add(m.getKey(), m.getValue(), false, 4);
             zw.finish();
         }
         if (!sawManifest) throw new IOException("Modelo do APK sem AndroidManifest.xml");

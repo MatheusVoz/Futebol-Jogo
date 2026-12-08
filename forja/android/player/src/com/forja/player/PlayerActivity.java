@@ -89,7 +89,7 @@ public class PlayerActivity extends Activity {
     static {
         MIME.put("html", "text/html"); MIME.put("js", "application/javascript"); MIME.put("css", "text/css");
         MIME.put("png", "image/png"); MIME.put("jpg", "image/jpeg"); MIME.put("json", "application/json");
-        MIME.put("mp3", "audio/mpeg"); MIME.put("ogg", "audio/ogg"); MIME.put("wav", "audio/wav");
+        MIME.put("mp3", "audio/mpeg"); MIME.put("mp4", "video/mp4"); MIME.put("webm", "video/webm"); MIME.put("mov", "video/mp4"); MIME.put("ogg", "audio/ogg"); MIME.put("wav", "audio/wav");
     }
 
     private WebResourceResponse serveAsset(Uri u) {

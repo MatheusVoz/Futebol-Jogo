@@ -320,7 +320,6 @@ public class MainActivity extends Activity {
         }
 
         // ---- partes do projeto (imagens e vídeos guardados à parte: só regrava o que mudou)
-        private File partsDir() { File d = new File(projectsDir(), "parts"); if (!d.isDirectory()) d.mkdirs(); return d; }
 
         @JavascriptInterface
         public String partSave(String key, String data) {
@@ -456,6 +455,41 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ gerar APK
+    private File partsDir() { File d = new File(projectsDir(), "parts"); if (!d.isDirectory()) d.mkdirs(); return d; }
+
+    /** Tira o vídeo (base64 dentro do JSON da parte salva) e devolve os bytes do arquivo. */
+    private byte[] videoFromPart(String key) throws IOException {
+        File f = new File(partsDir(), safeId(key) + ".part");
+        byte[] all = readAll(new FileInputStream(f));
+        byte[] mark = "\"video\":\"data:".getBytes(StandardCharsets.US_ASCII);
+        int at = indexOf(all, mark, 0);
+        if (at < 0) throw new IOException("vídeo não encontrado no projeto");
+        int comma = at + mark.length;
+        while (comma < all.length && all[comma] != ',') comma++;
+        int start = comma + 1, end = start;
+        while (end < all.length && all[end] != '"') end++;
+        return Base64.decode(all, start, end - start, Base64.DEFAULT);
+    }
+
+    private static int indexOf(byte[] a, byte[] m, int from) {
+        outer:
+        for (int i = from; i <= a.length - m.length; i++) {
+            for (int k = 0; k < m.length; k++) if (a[i + k] != m[k]) continue outer;
+            return i;
+        }
+        return -1;
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        try (InputStream is = in) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(1 << 20);
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            return bo.toByteArray();
+        }
+    }
+
     private void doBuildApk(String cb, String infoJson, String gameJs, String iconB64) {
         File tpl = new File(getCacheDir(), "player-template.apk");
         File unsigned = new File(getCacheDir(), "jogo-sem-assinatura.apk");
@@ -473,7 +507,17 @@ public class MainActivity extends Activity {
             byte[] icon = iconB64 == null || iconB64.isEmpty() ? null : Base64.decode(iconB64, Base64.DEFAULT);
             String ad = j.optString("adaptiveIcon", "");
             byte[] adaptive = ad.isEmpty() ? null : Base64.decode(ad, Base64.DEFAULT);
-            ApkBuilder.assemble(tpl, info, gameJs.getBytes(StandardCharsets.UTF_8), icon, adaptive,
+            // vídeos: arquivos de verdade dentro do APK (lidos do projeto salvo, sem passar pela página)
+            java.util.LinkedHashMap<String, byte[]> media = new java.util.LinkedHashMap<>();
+            JSONArray ms = j.optJSONArray("media");
+            if (ms != null) for (int k = 0; k < ms.length(); k++) {
+                JSONObject m = ms.getJSONObject(k);
+                String name = m.optString("name");
+                if (!name.matches("media/[A-Za-z0-9_\\-]{1,80}\\.(mp4|webm|mov)")) continue;
+                progress(cb, 5, "Juntando os vídeos");
+                media.put("assets/www/" + name, videoFromPart(m.optString("part")));
+            }
+            ApkBuilder.assemble(tpl, info, gameJs.getBytes(StandardCharsets.UTF_8), media, icon, adaptive,
                 MainActivity::scalePng, unsigned, (pct, msg) -> progress(cb, pct, msg));
             progress(cb, 65, "Preparando a assinatura");
             SigningKey key = SigningKey.loadOrCreate(new File(getFilesDir(), "assinatura"));

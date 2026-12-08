@@ -7,11 +7,14 @@ import { clone } from '../core/util.js';
 
 /** Cópia do projeto só com o que o jogo precisa (sem imagens não usadas). */
 export function gameData(project) {
-  const p = clone(project);
+  // as imagens não são copiadas (vídeos podem ter dezenas de MB): só as usadas entram
+  const { images, ...rest } = project;
+  const p = clone(rest);
   const used = new Set();
   for (const o of Object.values(p.objects)) if (o.image) used.add(o.image);
   for (const s of p.scenes) if (s.background?.image) used.add(s.background.image);
-  for (const id of Object.keys(p.images)) if (!used.has(id)) delete p.images[id];
+  p.images = {};
+  for (const id of used) if (images[id]) p.images[id] = images[id];
   // sons não usados ficam (são pequenos), exceto arquivos importados sem uso
   const ref = JSON.stringify([p.scenes.map((s) => s.events), p.globalEvents, Object.values(p.objects).map((o) => o.behaviors)]);
   for (const s of Object.values(p.sounds)) if (s.data && !ref.includes(s.id)) delete p.sounds[s.id];
@@ -23,6 +26,25 @@ const esc = (s) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--
 
 export function gameDataJs(project) {
   return 'window.FORJA_GAME=' + esc(JSON.stringify(gameData(project))) + ';\n';
+}
+
+/**
+ * Para o APK: os vídeos viram arquivos de verdade dentro do APK (media/<id>.mp4),
+ * em vez de texto gigante no game-data.js. O app lê cada vídeo direto do projeto salvo.
+ * Devolve { js, media: [{ name, part }] }.
+ */
+export function apkGameData(project) {
+  const p = gameData(project);
+  const media = [];
+  for (const [id, im] of Object.entries(p.images)) {
+    if (!im.video || !im.video.startsWith('data:')) continue;
+    const mime = im.video.slice(5, im.video.indexOf(';'));
+    const ext = mime.includes('webm') ? 'webm' : mime.includes('quicktime') ? 'mov' : 'mp4';
+    const name = 'media/' + id + '.' + ext;
+    p.images[id] = { ...im, video: name };
+    media.push({ name, part: project.id + '__' + id });
+  }
+  return { js: 'window.FORJA_GAME=' + esc(JSON.stringify(p)) + ';\n', media };
 }
 
 const STYLE = 'html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;outline:none}#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 16px system-ui,sans-serif;background:#0d0b14}';

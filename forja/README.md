@@ -59,7 +59,8 @@ pergunta como usar:
 
 - **Vídeo:** o próprio vídeo toca dentro do jogo, liso, na velocidade certa e **com som** (dá para desligar). **Tirar o
   fundo** deixa transparente a cor lisa das bordas (fundo verde, azul, branco), com força fraca, média ou forte.
-  O vídeo entra na qualidade original até 25 MB; maiores são regravados em 720p, com o som. Objetos iguais criados juntos dividem um só vídeo.
+  O vídeo entra na qualidade original até 25 MB; maiores são regravados em 720p, com o som. No APK exportado o vídeo
+  vai como arquivo de vídeo de verdade (não como texto dentro do jogo), então o jogo abre e toca sem travar. Objetos iguais criados juntos dividem um só vídeo.
 - **GIF (animação):** o vídeo vira quadros de desenho, sem som (até 15 por segundo, no máximo 120), com velocidade
   ajustável e opção de tirar o fundo liso.
 
