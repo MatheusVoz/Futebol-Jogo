@@ -73,6 +73,28 @@ defCond('obj.tapped', {
     return out.length > 0;
   },
 });
+defCond('obj.heldTouch', {
+  cat: 'touch', scope: 'object', label: 'Quando o que está no dedo tocar em', text: 'Quando {held} no dedo tocar em {obj}', trigger: true, icon: 'touch', kinds: ALL,
+  help: 'Ex.: a planta está no dedo e o dedo toca (ou solta) num quadradinho do gramado. Depois coloque as ações, como "Soltar o que está no dedo em". Deixe "o que está no dedo" vazio para qualquer coisa.',
+  params: [{ id: 'held', label: 'o que está no dedo (opcional)', type: 'object', optional: true }],
+  custom: (rt, ctx, c, P) => {
+    const h = rt.held;
+    if (!h || h.dead) return false;
+    const want = P && P.raw('held');
+    if (want && h.obj.id !== want) return false;
+    if (h.heldSince === rt.frame) return false; // o toque que pegou não conta
+    const pts = rt.input.tapEvents.slice();
+    // arrastar com o dedo e soltar em cima também vale
+    for (const p of rt.input.releaseEvents) if (Math.hypot(p.x - p.sx, p.y - p.sy) > 12) pts.push(p);
+    if (!pts.length) return false;
+    let out = rt.picked(ctx, c.obj).filter((i) => i !== h && i.visible && pts.some((p) => rt.hitTest(i, p.x, p.y)));
+    if (out.length > 1) out = [out.reduce((a, b) => (a.z > b.z ? a : b))];
+    if (!out.length) return false;
+    ctx.sol.set(c.obj, out);
+    if (h.obj.id !== c.obj) ctx.sol.set(h.obj.id, [h]);
+    return true;
+  },
+});
 defCond('obj.holding', {
   cat: 'touch', scope: 'object', label: 'Enquanto toca no objeto', text: 'Enquanto toca em {obj}', icon: 'touch', kinds: ALL,
   pick: (rt, inst) => {
@@ -282,7 +304,7 @@ defAct('obj.followTouch', {
     if (oneShot) {
       if (rt.held && rt.held !== inst && !rt.held.dead) rt.dropHeld(null, true);
       if (!inst.held) inst.heldFrom = { x: inst.x, y: inst.y };
-      inst.held = true; inst.heldAxis = null; // grudado no dedo: segue para todo lado
+      inst.held = true; inst.heldAxis = null; inst.heldSince = rt.frame; // grudado no dedo: segue para todo lado
       inst.z = rt.zCounter++;
       rt.held = inst;
     }

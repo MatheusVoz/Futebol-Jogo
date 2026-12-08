@@ -102,11 +102,15 @@ Crie quantos pontos quiser, cada um com um nome. Nos eventos, use **Criar outro 
 **Pegar com o dedo (como escolher uma carta e plantar):** o bloco **Seguir o dedo** colocado num evento de um toque
 só ("Ao tocar em Carta") deixa o objeto grudado no dedo até ser solto. Também: nos eventos, "Ao tocar em Carta" com a ação **Objeto fica no
 dedo** faz uma cópia da planta seguir o dedo. Depois, "Ao tocar em Canteiro" com **Soltar o que está no dedo em
-Canteiro** coloca a planta no meio do canteiro tocado (e, se quiser, só se ele estiver vazio). Também há a condição
+Canteiro** coloca a planta no meio do canteiro tocado (e, se quiser, só se ele estiver vazio). Também há o gatilho **Quando o que está no dedo tocar em** (vale tocar ou arrastar e soltar em cima;
+depois é só colocar as ações), a condição
 **Tem algo no dedo**, o gatilho **Quando colocar o que estava no dedo** e a ação **Tirar do dedo** (cancelar).
 
 **Tipos de cena:** ao criar uma cena, escolha Fase, Menu ou carregamento, ou Cutscene. Toda cena nova começa vazia:
 sem objetos e sem eventos prontos, só com o que você colocar.
+
+**Leve no celular:** fotos grandes são reduzidas uma vez só para o tamanho em que aparecem (antes eram reduzidas a
+cada quadro), e o jogo desenha no máximo 1920 pixels no lado maior da tela.
 
 **Feito para ser fácil:** na primeira vez um guia de 4 passos explica tudo (e fica no botão de ajuda do topo).
 Na aba Eventos, as **Receitas** (no menu de três pontos) montam regras completas em poucos toques, como "Pegar um item dá pontos" ou

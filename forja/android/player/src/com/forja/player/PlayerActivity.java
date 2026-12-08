@@ -78,7 +78,7 @@ public class PlayerActivity extends Activity {
                 return !HOST.equals(req.getUrl().getHost());
             }
         });
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // sem camada extra: o WebView desenha direto na tela (mais leve)
         web.addJavascriptInterface(new Bridge(), "ForjaPlayer");
         web.loadUrl("https://" + HOST + "/www/index.html");
         setContentView(web);

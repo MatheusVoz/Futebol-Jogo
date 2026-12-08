@@ -98,6 +98,50 @@ export function drawIcon(ctx, icon, r, color) {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- imagens grandes
+/**
+ * Fotos grandes (ex.: 1000 px desenhadas com 120 px) eram reduzidas em alta
+ * qualidade a cada quadro, o que trava o celular. Aqui a redução é feita uma
+ * vez só (em degraus, com boa qualidade) e guardada; no quadro, a cópia já
+ * pequena é desenhada quase 1:1, o que é leve.
+ * dw/dh: tamanho na tela em pixels reais.
+ */
+export function fitImage(img, dw, dh) {
+  if (!img || img.tagName !== 'IMG') return img; // vídeos e quadros que mudam: não
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return img;
+  const tw0 = Math.abs(dw), th0 = Math.abs(dh);
+  if (tw0 * 1.4 >= iw && th0 * 1.4 >= ih) return img; // quase do tamanho: desenha direto
+  // degraus de ~19% para não refazer a cada mudança pequena de tamanho
+  const step = (v) => Math.min(iw, Math.ceil(Math.pow(1.19, Math.ceil(Math.log(Math.max(2, v)) / Math.log(1.19)))));
+  const tw = step(tw0);
+  const th = Math.max(1, Math.round((tw / iw) * ih));
+  const cache = img._fit || (img._fit = new Map());
+  let c = cache.get(tw);
+  if (c) return c;
+  if (cache.size >= 6) cache.delete(cache.keys().next().value);
+  // reduz pela metade até chegar perto (bem mais bonito que um salto só)
+  let src = img, sw = iw, sh = ih;
+  while (sw / 2 >= tw * 1.05) {
+    const nw = Math.max(tw, Math.round(sw / 2)), nh = Math.max(th, Math.round(sh / 2));
+    const t = document.createElement('canvas'); t.width = nw; t.height = nh;
+    const g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, nw, nh);
+    src = t; sw = nw; sh = nh;
+  }
+  c = document.createElement('canvas'); c.width = tw; c.height = th;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, tw, th);
+  cache.set(tw, c);
+  return c;
+}
+/** Escala atual do ctx (pixels reais por unidade). */
+function ctxScale(ctx) {
+  if (!ctx.getTransform) return 1;
+  const m = ctx.getTransform();
+  return Math.hypot(m.a, m.b) || 1;
+}
+
 /** Desenha um objeto. ctx já está no espaço onde (s.x, s.y) é o centro. */
 export function drawKind(ctx, obj, s, img) {
   const w = s.w, h = s.h;
@@ -118,7 +162,12 @@ export function drawKind(ctx, obj, s, img) {
         // fotos e vídeos (imagens grandes) sempre suaves, mesmo em jogo de pixel art
         const big = (img.videoWidth || img.naturalWidth || img.width || 0) > 96;
         const prev = ctx.imageSmoothingEnabled;
-        if (big && !prev) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; }
+        if (big) {
+          if (!prev) ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'low'; // a redução boa já foi feita uma vez em fitImage
+          const k = ctxScale(ctx);
+          img = fitImage(img, w * k, h * k);
+        }
         ctx.drawImage(img, -w / 2, -h / 2, w, h);
         if (big && !prev) ctx.imageSmoothingEnabled = false;
       }
@@ -331,17 +380,20 @@ export function drawBackground(ctx, scene, img, camLeft, camTop, visW, visH, tim
   if (mode === 'cover') {
     const sc = Math.max(visW / img.width, visH / img.height);
     const dw = img.width * sc, dh = img.height * sc;
-    ctx.drawImage(img, (visW - dw) / 2, (visH - dh) / 2, dw, dh);
+    const k = ctxScale(ctx);
+    ctx.drawImage(fitImage(img, dw * k, dh * k), (visW - dw) / 2, (visH - dh) / 2, dw, dh);
   } else {
     // parallax: escala para cobrir a altura e repete na horizontal
     const par = bg.parallax ?? 0.2;
     const sc = mode === 'tile' ? (bg.tileScale || 1) : visH / img.height;
     const dw = img.width * sc, dh = img.height * sc;
     const t = time || 0;
+    const k = ctxScale(ctx);
+    const im2 = fitImage(img, dw * k, dh * k);
     const ox = -((camLeft * par + t * (bg.scrollX || 0)) % dw + dw) % dw;
     const oy = mode === 'tile' ? -((camTop * par + t * (bg.scrollY || 0)) % dh + dh) % dh : 0;
     for (let y = oy; y < visH; y += dh) {
-      for (let x = ox; x < visW; x += dw) ctx.drawImage(img, x, y, dw + 0.5, dh + 0.5);
+      for (let x = ox; x < visW; x += dw) ctx.drawImage(im2, x, y, dw + 0.5, dh + 0.5);
       if (mode !== 'tile') break;
     }
   }

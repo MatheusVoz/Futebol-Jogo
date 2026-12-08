@@ -145,7 +145,7 @@ defAct('touch.grab', {
       inst = rt.createInstance(obj, p.x, p.y);
       inst.heldCopy = true;
     }
-    inst.held = true;
+    inst.held = true; inst.heldSince = rt.frame;
     inst.z = rt.zCounter++;
     rt.held = inst;
     ctx.sol.set(obj.id, [inst]);

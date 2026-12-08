@@ -467,7 +467,11 @@ export class Runtime {
 
   resize() {
     const c = this.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    // resolução de desenho: nítida, mas no máximo 1920 px no lado maior
+    // (telas de 3x desenhavam 2,5 milhões de pixels por quadro e travavam)
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const longest = Math.max(c.clientWidth, c.clientHeight) * dpr;
+    if (longest > 1920) dpr *= 1920 / longest;
     const cw = Math.max(1, Math.round(c.clientWidth * dpr));
     const ch = Math.max(1, Math.round(c.clientHeight * dpr));
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }

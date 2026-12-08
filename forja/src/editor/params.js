@@ -343,7 +343,7 @@ function paramSeg(id, def, node, project) {
   const v = node.params ? node.params[id] : undefined;
   if (!prm) return { chip: String(v ?? '') };
   switch (prm.type) {
-    case 'object': { const o = project.objects[v]; return { chip: o ? o.name : 'nenhum', thumb: o ? objThumb(project, o) : null, kind: 'obj' }; }
+    case 'object': { const o = project.objects[v]; return { chip: o ? o.name : prm.optional ? 'qualquer coisa' : 'nenhum', thumb: o ? objThumb(project, o) : null, kind: 'obj' }; }
     case 'point': { const o = project.objects[node.obj]; const q = o && o.points ? o.points.find((x) => x.id === v) : null; return { chip: q ? q.name : 'centro' }; }
     case 'compare': return { t: ' ' + (COMPARE_OPS.find((o) => o.value === v)?.sym || v) + ' ' };
     case 'choice': return { chip: prm.options?.find((o) => String(o.value) === String(v))?.label ?? String(v) };
