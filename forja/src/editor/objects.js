@@ -114,7 +114,7 @@ function renderDetail(el, o) {
       im.anims.forEach((a, idx) => {
         const row = h('div.anim-row',
           h('img.anim-th', { src: a.frames[0], alt: '' }),
-          h('div.anim-tx', h('b', a.name), h('small', `${a.frames.length} quadro(s) · ${a.fps} qps${a.loop ? ' · repete' : ''}`)),
+          h('div.anim-tx', h('b', a.name), h('small', a.vid || (idx === 0 && im.video) ? 'vídeo' + (a.loop ? ' · repete' : '') : `${a.frames.length} quadro(s) · ${a.fps} qps${a.loop ? ' · repete' : ''}`)),
           iconBtn('edit', () => editDrawing(o, idx), 'Desenhar'),
           iconBtn('more', () => animMenu(o, im, idx), 'Opções'));
         anims.appendChild(row);
@@ -129,9 +129,17 @@ function renderDetail(el, o) {
       im ? btn('Nova animação', async () => {
         const n = await promptDlg('Nome da animação', '', { placeholder: 'ex.: andar, pular, atacar', help: 'Nomes automáticos: parado, andar, pular, cair (usados pelos comportamentos Plataforma e 8 Direções).' });
         if (!n) return;
+        const how = await choose('Como fazer a animação "' + n.trim().slice(0, 20) + '"?', [
+          { value: 'import', icon: 'upload', label: 'Importar imagem, GIF ou vídeo', desc: 'Ex.: um vídeo da planta atirando.' },
+          { value: 'draw', icon: 'brush', label: 'Desenhar', desc: 'Abre o editor de desenho.' },
+        ]);
+        if (!how) return;
         im.anims.push({ name: n.trim().slice(0, 20), fps: 8, loop: true, frames: [im.anims[0].frames[0]] });
+        const ni = im.anims.length - 1;
+        if (how === 'draw') { ch(true); editDrawing(o, ni); return; }
+        const ok = await importArt(o, ni);
+        if (!ok) { im.anims.splice(ni, 1); }
         ch(true);
-        editDrawing(o, im.anims.length - 1);
       }, { icon: 'plus', cls: 'ghost wide' }) : null);
     if (o.kind === 'tiled') look.append(field('Escala do padrão', numberInput(o.props.tileScale || 1, (v) => { o.props.tileScale = Math.max(1, v); ch(); }, { min: 1, max: 8 })));
   } else if (o.kind === 'text') {
@@ -354,17 +362,46 @@ function pickArt() {
   });
 }
 
-async function importArt(o) {
+/**
+ * Em qual animação entra o que vai ser importado? Com 2 ou mais animações, pergunta.
+ * Devolve o índice, -1 (troca tudo: objeto sem animações ou com uma só) ou null (cancelou).
+ */
+async function pickTargetAnim(o) {
+  const im = o.image ? app.project.images[o.image] : null;
+  if (!im || !im.anims || im.anims.length < 2) return -1;
+  const v = await choose('Em qual animação?', im.anims.map((a, i) => ({
+    value: String(i), label: a.name, desc: a.vid || (i === 0 && im.video) ? 'Tem vídeo (vai ser trocado)' : a.frames.length + ' quadro(s)',
+  })));
+  return v == null ? null : +v;
+}
+/** A animação idx de o (ou null se é para trocar a imagem toda). */
+function targetAnim(o, idx) {
+  if (idx == null || idx < 0) return null;
+  const im = o.image ? app.project.images[o.image] : null;
+  return im && im.anims[idx] ? { im, a: im.anims[idx], idx } : null;
+}
+
+async function importArt(o, forceIdx = null) {
   const f = await pickFile('image/*,video/*,.gif,.mp4,.webm,.mov');
-  if (!f) return;
-  if (mediaKind(f) !== 'image' || (await sniffKind(f)) !== 'image') return importAnimated(o, f);
+  if (!f) return false;
+  const idx = forceIdx != null ? forceIdx : await pickTargetAnim(o);
+  if (idx == null) return false;
+  if (mediaKind(f) !== 'image' || (await sniffKind(f)) !== 'image') return importAnimated(o, f, idx);
   const src = await readAsDataURL(f);
   const im = await loadImage(src);
-  if (!im) { toast('Imagem inválida', 'err'); return; }
+  if (!im) { toast('Imagem inválida', 'err'); return false; }
   const frames = await splitDialog(im);
-  if (!frames) return;
+  if (!frames) return false;
   const p = app.project;
   const fw = frames.w, fh = frames.h;
+  const T = targetAnim(o, idx);
+  if (T) {
+    T.a.frames = frames.list; delete T.a.vid;
+    if (T.idx === 0) { delete T.im.video; delete T.im.end; }
+    app.commit();
+    toast('Imagem colocada na animação ' + T.a.name);
+    return true;
+  }
   o.image = addImage(p, { name: o.name, w: fw, h: fh, anims: [{ name: 'padrao', fps: 8, loop: true, frames: frames.list }] });
   // tamanho na cena: pixel art pequena ganha escala; imagens grandes cabem na tela
   const maxDim = Math.min(p.settings.width, p.settings.height) * 0.5;
@@ -372,6 +409,7 @@ async function importArt(o) {
   o.w = Math.round(fw * k); o.h = Math.round(fh * k);
   app.commit();
   toast('Imagem importada');
+  return true;
 }
 
 const END_OPTIONS = [
@@ -394,7 +432,7 @@ function fitObject(o, w, h) {
 }
 
 /** GIF ou vídeo. Para vídeo, pergunta antes: tocar como vídeo ou virar GIF? */
-async function importAnimated(o, file) {
+async function importAnimated(o, file, idx = -1) {
   let kind = mediaKind(file);
   if (kind === 'image') kind = await sniffKind(file);
   if (kind === 'video') {
@@ -402,34 +440,45 @@ async function importAnimated(o, file) {
       { value: 'video', icon: 'play', label: 'Vídeo', desc: 'Toca liso, na velocidade certa e com som. Dá para tirar o fundo.' },
       { value: 'gif', icon: 'image', label: 'GIF (animação)', desc: 'Vira quadros de desenho, sem som. Fica mais leve e menos liso.' },
     ]);
-    if (!how) return;
-    if (how === 'video') return importVideo(o, file);
+    if (!how) return false;
+    if (how === 'video') return importVideo(o, file, idx);
   }
   const what = kind === 'video' ? 'Lendo o vídeo' : 'Lendo o GIF';
   toast(what + '...');
   let m;
   try { m = await decodeMedia(file, { onProgress: (k) => toast(what + '... ' + Math.round(k * 100) + '%') }); }
-  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
-  if (!m || !m.frames.length) { toast('Nenhum quadro encontrado', 'err'); return; }
+  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return false; }
+  if (!m || !m.frames.length) { toast('Nenhum quadro encontrado', 'err'); return false; }
   const res = await animDialog(m);
-  if (!res) return;
+  if (!res) return false;
   const p = app.project;
   const anim = { name: 'padrao', fps: res.fps, loop: res.end === 'loop', frames: res.list };
   if (res.end === 'hide') anim.end = 'hide';
+  const T = targetAnim(o, idx);
+  if (T) {
+    Object.assign(T.a, { fps: anim.fps, loop: anim.loop, frames: anim.frames });
+    if (anim.end) T.a.end = anim.end; else delete T.a.end;
+    delete T.a.vid;
+    if (T.idx === 0) { delete T.im.video; delete T.im.end; }
+    app.commit();
+    toast('GIF colocado na animação ' + T.a.name);
+    return true;
+  }
   o.image = addImage(p, { name: o.name, w: m.w, h: m.h, anims: [anim] });
   fitObject(o, m.w, m.h);
   app.commit();
   toast('GIF importado: ' + res.list.length + ' quadros');
+  return true;
 }
 
 /** Modo vídeo: guarda o próprio vídeo, que toca liso no jogo. */
-async function importVideo(o, file) {
+async function importVideo(o, file, idx = -1) {
   toast('Lendo o vídeo...');
   let m;
   try { m = await prepareVideo(file, { onProgress: (k) => toast('Deixando o vídeo mais leve... ' + Math.round(k * 100) + '%') }); }
-  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return; }
+  catch (e) { toast('Não foi possível abrir: ' + (e.message || e), 'err'); return false; }
   const res = await videoDialog(m);
-  if (!res) return;
+  if (!res) return false;
   const p = app.project;
   const poster = (cv) => {
     if (!res.key) return cv.toDataURL('image/jpeg', 0.85);
@@ -438,10 +487,22 @@ async function importVideo(o, file) {
     return c.toDataURL('image/png');
   };
   const frames = [poster(m.first)]; // a foto do vídeo é sempre o começo
+  const T = targetAnim(o, idx);
+  if (T) {
+    // o vídeo fica numa imagem só dele; a animação aponta para ela
+    const vid = addImage(p, { name: o.name + ' ' + T.a.name, w: m.w, h: m.h, video: m.src, end: res.end, sound: res.sound, key: res.key, anims: [{ name: 'padrao', fps: 1, loop: true, frames: frames.slice() }] });
+    Object.assign(T.a, { vid, frames, fps: 1, loop: res.end === 'loop' });
+    if (res.end === 'hide') T.a.end = 'hide'; else delete T.a.end;
+    if (T.idx === 0) { delete T.im.video; delete T.im.end; }
+    app.commit();
+    toast('Vídeo colocado na animação ' + T.a.name + ' (' + m.duration.toFixed(1).replace('.', ',') + ' s)');
+    return true;
+  }
   o.image = addImage(p, { name: o.name, w: m.w, h: m.h, video: m.src, end: res.end, sound: res.sound, key: res.key, anims: [{ name: 'padrao', fps: 1, loop: true, frames }] });
   fitObject(o, m.w, m.h);
   app.commit();
   toast('Vídeo importado (' + m.duration.toFixed(1).replace('.', ',') + ' s)');
+  return true;
 }
 
 /** Prévia do vídeo tocando: som, tirar o fundo e o que fazer quando acabar. */

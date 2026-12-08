@@ -250,11 +250,17 @@ export function walkEvents(list, fn, parent = null) {
   }
 }
 
+/** Vídeos de animações (a.vid) das imagens usadas também contam como usados. */
+export function addAnimVideos(images, used) {
+  for (const id of [...used]) { const im = images[id]; if (im && im.anims) for (const a of im.anims) if (a.vid) used.add(a.vid); }
+}
+
 /** Remove imagens não usadas por nenhum objeto/cena/ícone. */
 export function pruneImages(p) {
   const used = new Set();
   for (const o of Object.values(p.objects)) if (o.image) used.add(o.image);
   for (const s of p.scenes) if (s.background?.image) used.add(s.background.image);
+  addAnimVideos(p.images, used);
   for (const id of Object.keys(p.images)) if (!used.has(id)) delete p.images[id];
 }
 

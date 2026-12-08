@@ -2,7 +2,7 @@
 // runtime/cat_object.js — Blocos de objeto: colisão, toque no objeto, posição,
 // variáveis da instância, aparência, movimento simples, criação e destruição.
 // =============================================================================
-import { defCond, defAct, compare, EASES, BUTTON_KEYS } from './catalog.js';
+import { defCond, defAct, compare, EASES, BUTTON_KEYS, CONDS } from './catalog.js';
 import { particleOptions } from './cat_system.js';
 
 const cmpParam = { id: 'op', label: 'comparação', type: 'compare', default: '=' };
@@ -272,11 +272,20 @@ defAct('obj.moveToObj', {
 });
 defAct('obj.followTouch', {
   cat: 'move', scope: 'object', label: 'Seguir o dedo', text: '{obj} segue o dedo ({axis})', icon: 'touch', kinds: ALL,
-  help: 'Use com "Enquanto toca a tela". O objeto não sai da cena.',
-  params: [{ id: 'axis', label: 'direção', type: 'choice', default: 'x', options: [{ value: 'x', label: 'só para os lados' }, { value: 'y', label: 'só para cima e baixo' }, { value: 'xy', label: 'para todo lado' }] }],
-  run: (rt, inst, P) => {
+  help: 'Com "Ao tocar em..." o objeto gruda no dedo até ser solto (use "Soltar o que está no dedo em..."). Com "Enquanto toca a tela" ele segue o dedo enquanto o dedo estiver na tela.',
+  params: [{ id: 'axis', label: 'direção', type: 'choice', default: 'xy', options: [{ value: 'xy', label: 'para todo lado' }, { value: 'x', label: 'só para os lados' }, { value: 'y', label: 'só para cima e baixo' }] }],
+  run: (rt, inst, P, ctx) => {
     const p = rt.screenToWorld(rt.input.lastX, rt.input.lastY);
-    const ax = P.raw('axis');
+    const ax = P.raw('axis') || 'xy';
+    // bloco de um toque só (ex.: "Ao tocar em Carta"): o objeto fica grudado no dedo
+    const oneShot = ctx && ctx.ev && ctx.ev.conds && ctx.ev.conds.some((c) => CONDS[c.type] && CONDS[c.type].trigger);
+    if (oneShot) {
+      if (rt.held && rt.held !== inst && !rt.held.dead) rt.dropHeld(null, true);
+      if (!inst.held) inst.heldFrom = { x: inst.x, y: inst.y };
+      inst.held = true; inst.heldAxis = null; // grudado no dedo: segue para todo lado
+      inst.z = rt.zCounter++;
+      rt.held = inst;
+    }
     const hw = Math.abs(inst.w) / 2, hh = Math.abs(inst.h) / 2;
     const W = rt.scene.width, H = rt.scene.height;
     if (ax !== 'y') inst.x = Math.max(hw, Math.min(W - hw, p.x));

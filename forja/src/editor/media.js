@@ -185,8 +185,8 @@ async function openVideo(file) {
   return { v, dur: dur || 0, cleanup };
 }
 
-const VIDEO_DIM = 1280;  // lado maior do vídeo regravado (720p)
-const KEEP_BYTES = 25 * 1024 * 1024; // até isso o arquivo entra como está (qualidade original)
+const VIDEO_DIM = 1920;  // lado maior do vídeo regravado (1080p)
+const KEEP_BYTES = 80 * 1024 * 1024; // até isso o arquivo entra como está (qualidade original)
 
 /**
  * Modo vídeo: o vídeo toca liso dentro do jogo.
@@ -231,7 +231,7 @@ async function reencode(v, dur, w, h, onProgress) {
     for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
     v.muted = false;
   } catch (e) { actx = null; }
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5000000 });
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12000000 });
   const chunks = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise((res) => { rec.onstop = res; });

@@ -20,6 +20,7 @@ import { compile, fmt } from '../core/expr.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
 import { applyKey } from './chroma.js';
+import { glKey } from './glkey.js';
 import { Particles } from './particles.js';
 import { drawKind, drawBackground } from './render.js';
 import { drawPixelText, setSmoothText } from './pixelfont.js';
@@ -53,7 +54,9 @@ export class Instance {
     this.anims = im ? im.anims : null;
     this.anim = this.anims ? (obj.props.anim && this.anims.find((a) => a.name === obj.props.anim) ? obj.props.anim : this.anims[0]?.name) : null;
     this.frame = 0; this.animT = 0; this.animSpeed = 1; this.animPaused = false; this.animEnded = false;
-    this.video = im && im.video ? rt.makeVideo(this, im) : null;
+    // vídeo: cada animação pode ter o seu (a.vid); o da imagem vale para a primeira
+    this.im = im; this.video = null; this.videoShare = null; this.videoSrc = null; this.prevShare = null;
+    this._syncVideo();
     // variáveis de instância (chave minúscula)
     this.vars = {};
     for (const v of obj.vars) this.vars[v.name.toLowerCase()] = v.value;
@@ -77,8 +80,36 @@ export class Instance {
 
   get isHud() { return this.rt.layerById[this.layer]?.hud; }
   animDef() { return this.anims ? this.anims.find((a) => a.name === this.anim) || this.anims[0] : null; }
+  /** Vídeo da animação atual (entrada de imagem com .video) ou null. */
+  videoEntry() {
+    const im = this.im;
+    if (!im) return null;
+    const a = this.animDef();
+    if (a && a.vid) { const e = this.rt.images[a.vid]; return e && e.video ? e : null; }
+    return im.video && (!a || a === this.anims[0]) ? im : null;
+  }
+  /** Troca o vídeo quando a animação muda (o anterior fica na tela até o novo ter imagem: sem piscar). */
+  _syncVideo(restart = false) {
+    const e = this.videoEntry();
+    const src = e ? e.video : null;
+    if (src === this.videoSrc) { if (restart && this.videoShare) this.rt.restartVideo(this.videoShare); return; }
+    if (this.prevShare) { this.rt.releaseShare(this, this.prevShare); this.prevShare = null; }
+    const old = this.videoShare;
+    if (old) {
+      if (src) { old.insts.delete(this); (old.keep || (old.keep = new Set())).add(this); this.prevShare = old; }
+      else this.rt.releaseShare(this, old);
+    }
+    this.videoShare = null; this.video = null; this.videoSrc = src;
+    if (e) this.video = this.rt.makeVideo(this, e);
+  }
   frameImage() {
-    if (this.video && this.video.readyState >= 2 && this.video.videoWidth) return this.videoShare && this.videoShare.chroma ? this.rt.keyedFrame(this.videoShare) : this.video;
+    const sh = this.videoShare;
+    if (sh) {
+      const img = this.rt.videoImage(sh);
+      if (img) { if (this.prevShare) { this.rt.releaseShare(this, this.prevShare); this.prevShare = null; } return img; }
+    }
+    if (this.prevShare) { const img = this.rt.videoImage(this.prevShare); if (img) return img; }
+    if (sh) return null; // vídeo ainda carregando: não mostra nada, para começar do início
     const a = this.animDef();
     if (!a || !a.frames.length) return null;
     return a.frames[Math.min(this.frame, a.frames.length - 1)];
@@ -97,6 +128,7 @@ export class Instance {
     if (this.anim === name && !restart) return;
     if (!this.anims.find((a) => a.name === name)) return;
     this.anim = name; this.frame = 0; this.animT = 0; this.animEnded = false;
+    this._syncVideo(restart);
   }
   hasAnim(name) { return !!this.anims && this.anims.some((a) => a.name === name); }
 }
@@ -227,7 +259,7 @@ export class Runtime {
     const h = this.held;
     this.held = null;
     if (!h || h.dead) return;
-    h.held = false;
+    h.held = false; h.heldAxis = null;
     if (cancel) {
       if (h.heldCopy) this.destroy(h);
       else if (h.heldFrom) { h.x = h.heldFrom.x; h.y = h.heldFrom.y; }
@@ -294,28 +326,61 @@ export class Runtime {
     inst.videoShare = sh;
     return sh.v;
   }
-  /** Quadro do vídeo sem o fundo (refeito só quando o vídeo anda). */
-  keyedFrame(sh) {
+  /**
+   * Imagem para desenhar do vídeo (o próprio vídeo, ou o quadro sem fundo), ou null
+   * se ainda não tem. Depois do primeiro quadro, nunca some: na volta do "repetir"
+   * o vídeo passa um instante sem quadro novo e o último continua na tela.
+   */
+  videoImage(sh) {
     const v = sh.v;
-    if (sh.cv && sh.lastT === v.currentTime) return sh.cv;
-    if (!sh.cv) {
-      const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+    const ok = v.readyState >= 2 && v.videoWidth > 0 && !v.seeking;
+    if (sh.chroma) { if (ok) this._keyFrame(sh); return sh.ready ? sh.cv : null; }
+    if (ok) sh.ready = true;
+    return sh.ready ? v : null;
+  }
+  /** Tira o fundo do quadro atual (na placa de vídeo; só quando o vídeo anda). */
+  _keyFrame(sh) {
+    const v = sh.v;
+    if (sh.ready && sh.lastT === v.currentTime) return;
+    if (!sh.cv || sh.cvW !== v.videoWidth) {
+      sh.cvW = v.videoWidth;
+      const k = Math.min(1, 1920 / Math.max(v.videoWidth, v.videoHeight));
+      sh.cv = document.createElement('canvas');
+      sh.cv.width = Math.max(1, Math.round(v.videoWidth * k)); sh.cv.height = Math.max(1, Math.round(v.videoHeight * k));
+      sh.g = sh.cv.getContext('2d');
+      sh.cpu = false;
+    }
+    if (!sh.cpu && glKey(v, sh.chroma, sh.cv, sh.g)) { sh.lastT = v.currentTime; sh.ready = true; return; }
+    // sem WebGL: jeito antigo, menor para não travar
+    if (!sh.cpu) {
+      const k = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
       sh.cv = document.createElement('canvas');
       sh.cv.width = Math.max(1, Math.round(v.videoWidth * k)); sh.cv.height = Math.max(1, Math.round(v.videoHeight * k));
       sh.g = sh.cv.getContext('2d', { willReadFrequently: true });
+      sh.cpu = true;
     }
     sh.g.clearRect(0, 0, sh.cv.width, sh.cv.height);
     sh.g.drawImage(v, 0, 0, sh.cv.width, sh.cv.height);
     applyKey(sh.g, sh.cv.width, sh.cv.height, sh.chroma);
-    sh.lastT = v.currentTime;
-    return sh.cv;
+    sh.lastT = v.currentTime; sh.ready = true;
   }
-  /** Uma instância saiu: o vídeo só para quando ninguém mais usa. */
-  releaseVideo(inst) {
-    const sh = inst.videoShare;
+  restartVideo(sh) {
+    if (sh.insts.size > 1) return;
+    const v = sh.v;
+    try { v.currentTime = 0; } catch (e) { /* */ }
+    sh.done = false;
+    v.play().catch(() => {});
+  }
+  /** Uma instância largou o vídeo: ele só para quando ninguém mais usa. */
+  releaseShare(inst, sh) {
     if (!sh) return;
     sh.insts.delete(inst);
-    if (!sh.insts.size) this.dropVideo(sh.v);
+    if (sh.keep) sh.keep.delete(inst);
+    if (!sh.insts.size && !(sh.keep && sh.keep.size)) this.dropVideo(sh.v);
+  }
+  releaseVideo(inst) {
+    if (inst.prevShare) { this.releaseShare(inst, inst.prevShare); inst.prevShare = null; }
+    if (inst.videoShare) this.releaseShare(inst, inst.videoShare);
   }
   dropVideo(v) {
     const sh = this.videos.get(v);
@@ -330,7 +395,7 @@ export class Runtime {
   async init() {
     const tasks = [];
     for (const im of Object.values(this.project.images)) {
-      const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, end: a.end || '', frames: [] })) };
+      const entry = { anims: im.anims.map((a) => ({ name: a.name, fps: a.fps || 8, loop: a.loop !== false, end: a.end || '', vid: a.vid || null, frames: [] })) };
       if (im.video) { tasks.push(videoURL(im.video).then((u) => { entry.video = u; })); entry.end = im.end || 'loop'; entry.sound = !!im.sound; entry.key = im.key || null; }
       this.images[im.id] = entry;
       im.anims.forEach((a, ai) => a.frames.forEach((src, fi) => {
@@ -545,7 +610,7 @@ export class Runtime {
   destroy(inst) {
     if (inst.dead) return;
     inst.dead = true;
-    if (inst.video) this.releaseVideo(inst);
+    if (inst.videoShare || inst.prevShare) this.releaseVideo(inst);
     for (const b of inst.behs) {
       if (!b.enabled) continue;
       const def = BEHAVIORS[b.type];
@@ -1030,7 +1095,11 @@ export class Runtime {
     if (this.held) {
       const h = this.held;
       if (h.dead) this.held = null;
-      else { const p = this.screenToWorld(this.input.lastX, this.input.lastY, this.layerById[h.layer]); h.x = p.x; h.y = p.y; }
+      else {
+        const p = this.screenToWorld(this.input.lastX, this.input.lastY, this.layerById[h.layer]);
+        if (h.heldAxis !== 'y') h.x = p.x;
+        if (h.heldAxis !== 'x') h.y = p.y;
+      }
     }
     // animações, piscar, tweens
     for (const inst of this.instances) {
@@ -1093,7 +1162,7 @@ export class Runtime {
   }
 
   runEvent(ev, sol) {
-    const ctx = { sol: new Map(sol) };
+    const ctx = { sol: new Map(sol), ev };
     if (ev.mode === 'or' && ev.conds.length > 1) {
       let any = false;
       const union = new Map();
@@ -1525,7 +1594,9 @@ export class Runtime {
     const obj = inst.obj;
     if (inst.blinkT > 0 && Math.floor(inst.blinkT * 12) % 2 === 0) return;
     // vídeo ainda carregando: não mostra nada (nem a foto guardada), para começar direto do início
-    if (inst.video && !(inst.video.readyState >= 2 && inst.video.videoWidth)) return;
+    const isImg = obj.kind === 'sprite' || obj.kind === 'tiled';
+    const img = isImg ? inst.frameImage() : null;
+    if (isImg && !img && (inst.videoShare || inst.prevShare)) return;
     let text = null, ratio = null;
     if (obj.kind === 'text') text = this.interp(inst.text, inst, null);
     let value = null, max = null;
@@ -1543,11 +1614,11 @@ export class Runtime {
       if (opacity <= 0.002 || Math.abs(w) < 0.01) return;
     }
     const sh = inst.videoShare;
-    if (sh && sh.dom && sh.insts.size === 1 && !this.noDomVideo) { this._drawVideoDom(g, sh, x, y, w, h, angle, inst.flip, opacity); return; }
+    if (sh && sh.dom && sh.insts.size === 1 && !this.noDomVideo && img === sh.v) { this._drawVideoDom(g, sh, x, y, w, h, angle, inst.flip, opacity); return; }
     drawKind(g, obj, {
       x, y, w, h, angle, flip: inst.flip, opacity,
       text, ratio, value, max, pressed: inst.pressed, knobX: inst.knobX, knobY: inst.knobY, tint: inst.tint,
-    }, obj.kind === 'sprite' || obj.kind === 'tiled' ? inst.frameImage() : null);
+    }, img);
   }
 
   /**

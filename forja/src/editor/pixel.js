@@ -41,7 +41,7 @@ export async function openPixelEditor(project, imageId, opts = {}) {
       frames.push(c);
     }
     if (!frames.length) frames.push(mk(IW, IH));
-    anims.push({ name: a.name, fps: a.fps, loop: a.loop, end: a.end, frames });
+    anims.push({ name: a.name, fps: a.fps, loop: a.loop, end: a.end, vid: a.vid, frames });
   }
   const st = {
     W: IW, H: IH, ai: Math.min(opts.anim || 0, anims.length - 1), fi: 0,
@@ -262,6 +262,7 @@ export async function openPixelEditor(project, imageId, opts = {}) {
 
   // ------------------------------------------------------------ desfazer
   function pushUndo() {
+    if (anims[st.ai]) anims[st.ai].drawn = true; // desenhou nesta animação: o vídeo dela sai
     st.undo.push({ ai: st.ai, f: frame(), data: frame().getContext('2d').getImageData(0, 0, st.W, st.H) });
     if (st.undo.length > 80) st.undo.shift();
     st.redo = [];
@@ -503,8 +504,9 @@ export async function openPixelEditor(project, imageId, opts = {}) {
 
   function save() {
     im.w = st.W; im.h = st.H;
-    im.anims = anims.map((a) => ({ name: a.name, fps: a.fps, loop: a.loop, ...(a.end ? { end: a.end } : {}), frames: a.frames.map((f) => f.toDataURL('image/png')) }));
-    delete im.video; delete im.end; // desenhou por cima: vira desenho
+    const firstDrawn = anims[0] && anims[0].drawn;
+    im.anims = anims.map((a) => ({ name: a.name, fps: a.fps, loop: a.loop, ...(a.end ? { end: a.end } : {}), ...(a.vid && !a.drawn ? { vid: a.vid } : {}), frames: a.frames.map((f) => f.toDataURL('image/png')) }));
+    if (firstDrawn) { delete im.video; delete im.end; } // desenhou por cima: vira desenho
     opts.onSave && opts.onSave({ resized: st.resized, w: st.W, h: st.H });
   }
 

@@ -86,7 +86,7 @@ function findMentions(p, t) {
 const COND_RULES = [
   { re: /(cena|fase|jogo|partida) (comecar|comeca|iniciar|inicia|abrir|abre|carregar)|^comecar|^iniciar|no inicio|no comeco/, build: () => ({ conds: [newCond('sys.start')], kind: 'start' }) },
   { re: /(video|animacao|filme|gif) (acabar|terminar|acaba|termina|parar|chegar ao fim)|(acabar|terminar) o (video|filme)/, build: (m, c) => {
-    const vids = objList(c.p).filter((o) => o.image && c.p.images[o.image] && c.p.images[o.image].video);
+    const vids = objList(c.p).filter((o) => o.image && c.p.images[o.image] && (c.p.images[o.image].video || c.p.images[o.image].anims.some((a) => a.vid)));
     const A = c.before(m)[0]?.o || c.after(m)[0]?.o || vids[0] || null;
     if (!A) return { error: 'Não achei nenhum vídeo neste jogo. Importe um vídeo num objeto primeiro.' };
     return { conds: [newCond('obj.animEnded', A.id)], kind: 'animend', A };

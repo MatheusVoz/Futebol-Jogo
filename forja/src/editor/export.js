@@ -4,6 +4,7 @@
 // =============================================================================
 import { PLAYER_JS } from '../gen/player_bundle.js';
 import { clone } from '../core/util.js';
+import { addAnimVideos } from '../core/project.js';
 
 /** Cópia do projeto só com o que o jogo precisa (sem imagens não usadas). */
 export function gameData(project) {
@@ -13,6 +14,7 @@ export function gameData(project) {
   const used = new Set();
   for (const o of Object.values(p.objects)) if (o.image) used.add(o.image);
   for (const s of p.scenes) if (s.background?.image) used.add(s.background.image);
+  addAnimVideos(images, used);
   p.images = {};
   for (const id of used) if (images[id]) p.images[id] = images[id];
   // sons não usados ficam (são pequenos), exceto arquivos importados sem uso
