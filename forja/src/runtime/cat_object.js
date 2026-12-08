@@ -95,6 +95,11 @@ defCond('obj.heldTouch', {
     return true;
   },
 });
+defCond('obj.isHeld', {
+  cat: 'touch', scope: 'object', label: 'Está no dedo', text: '{obj} está no dedo', icon: 'touch', kinds: ALL,
+  help: 'Use "não" (inverter) para "não está no dedo": ex.: a planta só atira depois de plantada.',
+  pick: (rt, inst) => !!inst.held,
+});
 defCond('obj.holding', {
   cat: 'touch', scope: 'object', label: 'Enquanto toca no objeto', text: 'Enquanto toca em {obj}', icon: 'touch', kinds: ALL,
   pick: (rt, inst) => {

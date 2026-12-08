@@ -160,7 +160,7 @@ defAct('touch.dropOn', {
   ],
   run: (rt, _, P, ctx) => {
     const h = rt.held;
-    if (!h || h.dead) return;
+    if (!h || h.dead || h.heldSince === rt.frame) return;
     const tid = P.raw('target');
     const p = rt.screenToWorld(rt.input.lastX, rt.input.lastY);
     const under = (i) => Math.abs(p.x - i.x) <= Math.abs(i.w) / 2 + 6 && Math.abs(p.y - i.y) <= Math.abs(i.h) / 2 + 6;
@@ -177,7 +177,7 @@ defAct('touch.dropOn', {
 defAct('touch.unhold', {
   cat: 'touch', label: 'Tirar do dedo', text: 'Tirar do dedo ({how})', icon: 'touch',
   params: [{ id: 'how', label: 'como', type: 'choice', default: 'cancel', options: [{ value: 'cancel', label: 'cancelar (a cópia some)' }, { value: 'here', label: 'deixar onde está' }] }],
-  run: (rt, _, P) => { if (rt.held && !rt.held.dead) rt.dropHeld(null, P.raw('how') !== 'here'); },
+  run: (rt, _, P) => { if (rt.held && !rt.held.dead && rt.held.heldSince !== rt.frame) rt.dropHeld(null, P.raw('how') !== 'here'); }, // o toque que acabou de pegar não solta
 });
 defCond('touch.swipe', {
   cat: 'touch', label: 'Ao deslizar o dedo', text: 'Ao deslizar o dedo para {dir}', trigger: true, icon: 'swipe',
