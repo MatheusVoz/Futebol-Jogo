@@ -6,6 +6,9 @@ jogado no **Avesso** — a dimensão dos brinquedos perdidos — onde precisa do
 - **APK pronto:** [`release/StitchedWorlds.apk`](release/StitchedWorlds.apk) (um único arquivo, funciona offline)
 - Toda a arte e todo o som são gerados por código (pixel art procedural + sintetizador WebAudio) — nenhum arquivo de imagem ou áudio.
 
+> **Também neste repositório:** [**Craque da Curva**](craque-da-curva/README.md), jogo de futebol 3D (faltas com curva
+> desenhada pelo dedo, carreira, campeonatos, loja de chapéus e máscaras). APK: [`release/CraqueDaCurva.apk`](release/CraqueDaCurva.apk).
+
 ## Como jogar
 | Ação | Celular | Teclado | Controle |
 |---|---|---|---|

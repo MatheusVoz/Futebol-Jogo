@@ -1,0 +1,20 @@
+{
+  "name": "craque-da-curva",
+  "version": "1.0.0",
+  "description": "Craque da Curva — faltas e chutes impossíveis em 3D. Jogo de futebol para Android.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node tools/gen_models.mjs",
+    "build": "node tools/build.mjs",
+    "viewer": "node tools/build.mjs --entry viewer",
+    "shot": "node tools/shot.mjs",
+    "apk": "bash android/build_apk.sh"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

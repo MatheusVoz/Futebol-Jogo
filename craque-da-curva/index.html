@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06140c">
+<title>Craque da Curva</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #06140c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui"></div>
+<div id="boot" style="position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#07150e;font-family:'Roboto Condensed',sans-serif-condensed,Arial Narrow,sans-serif;color:#e7ffd6;transition:opacity .4s">
+  <div style="font-size:44px;font-weight:900;font-style:italic;line-height:.9;color:#fff">CRAQUE DA</div>
+  <div style="font-size:56px;font-weight:900;font-style:italic;line-height:.9;color:#9be15d">CURVA</div>
+  <div style="margin-top:26px;width:150px;height:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden"><i style="display:block;height:100%;width:40%;background:#9be15d;border-radius:4px;animation:bootbar 1s ease-in-out infinite alternate"></i></div>
+  <div style="margin-top:12px;font-weight:800;letter-spacing:2px;font-size:13px">PREPARANDO O ESTÁDIO</div>
+  <style>@keyframes bootbar{from{margin-left:0}to{margin-left:60%}}</style>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
