@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createRenderer, makeEnvironment } from '../engine/renderer.js';
 import { Stadium } from '../world/stadium.js';
+import { photoEnvironment } from '../world/backdrop.js';
 import { Ball } from '../world/ball.js';
 import { Kicker, Keeper, Wall, Defender } from './actors.js';
 import { CameraRig } from './camera.js';
@@ -20,6 +21,8 @@ export class World3D {
     this.scene = new THREE.Scene();
     this.scene.environment = makeEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.35;
+    // reflexos do estádio real (foto) assim que a textura carregar
+    photoEnvironment(this.renderer, (env) => { const old = this.scene.environment; this.scene.environment = env; this.scene.environmentIntensity = 0.55; old && old.dispose(); });
     this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
     this.rig = new CameraRig(this.camera);
     loadCharacterAssets();

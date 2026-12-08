@@ -1,5 +1,9 @@
 // Bola: aparência (vários modelos para a loja) e física (gravidade, arrasto, efeito Magnus, quique, rolagem).
 import * as THREE from 'three';
+// Bola "Retrô de Couro": modelo e texturas reais escaneados ("Football", Poly Haven, CC0)
+import leatherBin from '../assets/photo/ball_leather.bin';
+import leatherDiff from '../assets/photo/ball_diff.jpg';
+import leatherNor from '../assets/photo/ball_nor_gl.jpg';
 
 export const BALL_R = 0.11;
 export const BALL_SKINS = {
@@ -10,13 +14,13 @@ export const BALL_SKINS = {
   fogo: { name: 'Fogo', a: '#ff7a1a', b: '#c81e1e', c: '#ffe066', mode: 3, glow: 0.35 },
   tricolor: { name: 'Tricolor', a: '#ffffff', b: '#16a34a', c: '#dc2626', mode: 4 },
   galaxia: { name: 'Galáxia', a: '#1e1b4b', b: '#c084fc', c: '#f0abfc', mode: 5, glow: 0.5 },
-  retro: { name: 'Retrô', a: '#8a5a2b', b: '#5a3a1a', c: '#e8d5b0', mode: 6 },
+  retro: { name: 'Retrô de Couro', a: '#8a5a2b', b: '#5a3a1a', c: '#e8d5b0', mode: 6, photo: true },
 };
 
 function ballMaterial(skin) {
   const s = BALL_SKINS[skin] || BALL_SKINS.classica;
   const uniforms = { uA: { value: new THREE.Color(s.a) }, uB: { value: new THREE.Color(s.b) }, uC: { value: new THREE.Color(s.c) }, uMode: { value: s.mode }, uGlow: { value: s.glow || 0 } };
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: s.metal ? 0.25 : 0.38, metalness: s.metal || 0.0 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: s.metal ? 0.3 : 0.5, metalness: s.metal || 0.0 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvON = normalize(position);');
@@ -24,14 +28,19 @@ function ballMaterial(skin) {
 uniform vec3 uA, uB, uC; uniform int uMode; uniform float uGlow;
 varying vec3 vON;
 const float PHI = 1.618034;
+vec3 FACE[20] = vec3[20](vec3(0.35682,0,0.93417), vec3(-0.35682,0,0.93417), vec3(0,0.93417,0.35682), vec3(0.57735,0.57735,0.57735), vec3(-0.57735,0.57735,0.57735), vec3(0,-0.93417,0.35682), vec3(0.57735,-0.57735,0.57735), vec3(-0.57735,-0.57735,0.57735), vec3(0.35682,0,-0.93417), vec3(-0.35682,0,-0.93417), vec3(0,0.93417,-0.35682), vec3(0.57735,0.57735,-0.57735), vec3(-0.57735,0.57735,-0.57735), vec3(0,-0.93417,-0.35682), vec3(0.57735,-0.57735,-0.57735), vec3(-0.57735,-0.57735,-0.57735), vec3(0.93417,0.35682,0), vec3(-0.93417,0.35682,0), vec3(0.93417,-0.35682,0), vec3(-0.93417,-0.35682,0));
 vec3 ICO[12] = vec3[12](vec3(0,1,PHI), vec3(0,-1,PHI), vec3(0,1,-PHI), vec3(0,-1,-PHI), vec3(1,PHI,0), vec3(-1,PHI,0), vec3(1,-PHI,0), vec3(-1,-PHI,0), vec3(PHI,0,1), vec3(-PHI,0,1), vec3(PHI,0,-1), vec3(-PHI,0,-1));
 `).replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
 vec3 n = normalize(vON);
 float best = -2.0, second = -2.0; int bi = 0;
 for (int i = 0; i < 12; i++) { float d = dot(n, normalize(ICO[i])); if (d > best) { second = best; best = d; bi = i; } else if (d > second) second = d; }
-float fw = fwidth(best) * 1.5 + 1e-4;
-float pent = smoothstep(0.935 - fw, 0.935 + fw, best);
-float seam = 1.0 - smoothstep(0.0, 0.012 + fw, best - second);
+// gomos de bola real (icosaedro truncado): pentágonos nos vértices, costuras entre hexágonos nas arestas
+float dv = best - second; float fw = fwidth(dv) * 1.2 + 1e-4;
+float pent = smoothstep(0.212 - fw, 0.212 + fw, dv);
+float bf = -2.0, sf = -2.0;
+for (int i = 0; i < 20; i++) { float d = dot(n, FACE[i]); if (d > bf) { sf = bf; bf = d; } else if (d > sf) sf = d; }
+float fw3 = fwidth(bf - sf) * 1.2 + 1e-4;
+float seam = max((1.0 - smoothstep(0.0, 0.004 + fw3, bf - sf)) * (1.0 - pent), 1.0 - smoothstep(0.0, 0.01 + fw, abs(dv - 0.212)));
 vec3 col = uA; vec3 glow = vec3(0.0);
 if (uMode == 0) { col = mix(uA, uB, pent); }
 else if (uMode == 1) { float sw = sin(atan(n.z, n.x) * 3.0 + n.y * 4.0); col = mix(uA, uB, smoothstep(0.82, 0.86, sw)); col = mix(col, uC, smoothstep(0.82, 0.86, -sw) * step(0.0, n.y)); col = mix(col, uB, pent * 0.0); }
@@ -40,18 +49,45 @@ else if (uMode == 3) { float f = sin(n.y * 9.0 + sin(atan(n.z, n.x) * 5.0) * 1.5
 else if (uMode == 4) { col = (bi < 4) ? uB : (bi < 8 ? uC : uA); col = mix(col, uA, 1.0 - smoothstep(0.80, 0.82, best)); }
 else if (uMode == 5) { float st = step(0.995, fract(sin(dot(floor(n * 60.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453)); col = mix(uA, uB, smoothstep(0.6, 1.0, sin(n.x * 5.0 + n.y * 3.0) * 0.5 + 0.5) * 0.6) + vec3(st); glow = uC * pent * 0.6; col = mix(col, uC, pent * 0.5); }
 else if (uMode == 6) { float lc = abs(fract(atan(n.z, n.x) / 6.2831 * 6.0) - 0.5); col = mix(uA, uB, smoothstep(0.46, 0.5, lc)); col = mix(col, uC, smoothstep(0.03, 0.0, abs(n.y)) ); }
-col = mix(col, col * 0.35, seam * 0.85);
+col = mix(col, col * 0.45, seam * 0.8);
 vec4 diffuseColor = vec4( col, opacity );
 `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow * uGlow * 2.0;');
   };
-  m.customProgramCacheKey = () => 'ballmat-v1';
+  m.customProgramCacheKey = () => 'ballmat-v2';
   return m;
 }
+
+let LEATHER = null;
+function leather() {
+  if (LEATHER) return LEATHER;
+  const b = leatherBin.buffer.slice(leatherBin.byteOffset, leatherBin.byteOffset + leatherBin.byteLength);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, 0, 1187 * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b, 14244, 1187 * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b, 28488, 1187 * 2), 2));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, 37984, 5760), 1));
+  g.computeBoundingSphere();
+  const ld = new THREE.TextureLoader();
+  const map = ld.load(leatherDiff); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
+  const nor = ld.load(leatherNor); nor.flipY = false;
+  const mat = new THREE.MeshStandardMaterial({ map, normalMap: nor, roughness: 0.66, metalness: 0 });
+  mat.normalScale.set(1, -1);
+  mat.userData.shared = true;
+  LEATHER = { geo: g, mat };
+  return LEATHER;
+}
+function skinParts(skin, sphere) {
+  if ((BALL_SKINS[skin] || {}).photo) { const L = leather(); return { geo: L.geo, mat: L.mat }; }
+  return { geo: sphere, mat: ballMaterial(skin) };
+}
+// pré-carrega as texturas reais (miniaturas da loja são desenhadas logo no início)
+setTimeout(leather, 0);
 
 export class Ball {
   constructor(skin = 'classica') {
     this.geo = new THREE.SphereGeometry(BALL_R, 40, 28);
-    this.mesh = new THREE.Mesh(this.geo, ballMaterial(skin));
+    const sp = skinParts(skin, this.geo);
+    this.mesh = new THREE.Mesh(sp.geo, sp.mat);
     this.mesh.castShadow = true;
     this.pos = new THREE.Vector3(0, BALL_R, 20);
     this.vel = new THREE.Vector3();
@@ -67,7 +103,11 @@ export class Ball {
     this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 1;
     this.trail = [];
   }
-  setSkin(skin) { this.skin = skin; this.mesh.material.dispose(); this.mesh.material = ballMaterial(skin); }
+  setSkin(skin) {
+    this.skin = skin;
+    if (!this.mesh.material.userData.shared) this.mesh.material.dispose();
+    const sp = skinParts(skin, this.geo); this.mesh.geometry = sp.geo; this.mesh.material = sp.mat;
+  }
   place(p) { this.pos.copy(p); this.pos.y = Math.max(this.pos.y, BALL_R); this.vel.set(0, 0, 0); this.spin.set(0, 0, 0); this.mode = 'rest'; this.path = null; this.sync(); }
   // segue uma trajetória desenhada: pts (Vector3[]), cum (comprimentos acumulados), v0, a (desaceleração)
   followPath(path) { this.path = path; this.path.t = 0; this.mode = 'path'; }

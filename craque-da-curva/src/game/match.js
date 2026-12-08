@@ -87,7 +87,7 @@ export class Match {
     const dist = Math.round(bp.distanceTo(new THREE.Vector3(0, BALL_R, 0)));
     const label = kind === 'penalti' ? 'PÊNALTI' : kind === 'jogada' ? 'JOGADA' : `FALTA  ${dist} m`;
     this.ui.attemptIntro(label, a.note || '');
-    this.ui.hint(kind === 'jogada' ? 'Deslize pelo gramado para conduzir. Deslize até o gol para chutar.' : 'Deslize da bola até o gol. Faça a curva com o dedo!');
+    this.ui.hint(kind === 'jogada' ? 'Arraste no gramado para conduzir, até o gol para chutar' : 'Arraste da bola até o gol desenhando a curva');
     sfx.whistle();
   }
   hudData() {

@@ -12,6 +12,7 @@ import { WORLDS, LEVELS, starsFor, isUnlocked } from './meta/levels.js';
 import { CUPS, ROUNDS, newCupRun, opponentOf, advance, oppChance } from './meta/cups.js';
 import { HAIR_STYLES, BEARD_STYLES } from './chars/player.js';
 import { sfx } from './engine/audio.js';
+import { PHOTO } from './ui/photos.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // enquadramentos da vitrine (jogador em x=0, z=18, de frente para +Z)
@@ -75,7 +76,7 @@ function kindSummary(attempts) {
   if (c.falta) out.push(`${c.falta} falta${c.falta > 1 ? 's' : ''}`);
   if (c.penalti) out.push(`${c.penalti} pênalti${c.penalti > 1 ? 's' : ''}`);
   if (c.jogada) out.push(`${c.jogada} jogada${c.jogada > 1 ? 's' : ''}`);
-  return out.join('  ·  ');
+  return out.join(', ');
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 function fkSpot(minD, maxD, maxAng) {
@@ -103,7 +104,7 @@ function trainingAttempts(id) {
   if (id === 'faltas') for (let i = 0; i < 10; i++) out.push({ kind: 'falta', ...fkSpot(18, 30, 0.6), wall: 3 + Math.floor(Math.random() * 3), jump: 0.35, keeper: 0.45 });
   if (id === 'impossivel') for (let i = 0; i < 8; i++) {
     if (i % 2 === 0) { const sx = Math.random() < 0.5 ? -1 : 1; out.push({ kind: 'falta', x: +(sx * rnd(17, 26)).toFixed(1), z: +rnd(4, 10).toFixed(1), wall: 5, jump: 0.5, keeper: 0.55, note: 'Quase na linha de fundo!' }); }
-    else out.push({ kind: 'falta', ...fkSpot(32, 40, 0.35), wall: 6, jump: 0.55, keeper: 0.55, wallMove: Math.random() < 0.5 ? 1.1 : 0, note: 'De muito longe!' });
+    else out.push({ kind: 'falta', ...fkSpot(32, 40, 0.35), wall: 6, jump: 0.55, keeper: 0.55, wallMove: Math.random() < 0.5 ? 1.1 : 0, note: 'De muito longe' });
   }
   if (id === 'alvos') for (let i = 0; i < 8; i++) out.push({ kind: 'falta', ...fkSpot(19, 26, 0.45), wall: 4, jump: 0.3, keeper: 0.35, targets: [{ x: (Math.random() < 0.5 ? -1 : 1) * rnd(2.4, 3.1), y: rnd(1.3, 2.05), r: 0.5 }] });
   if (id === 'penaltis') for (let i = 0; i < 10; i++) out.push({ kind: 'penalti', keeper: 0.55 });
@@ -200,10 +201,10 @@ export class App {
   title() {
     this.showcase('title', true);
     const el = h('div', { class: 'screen scrim' },
-      h('div', { class: 'logo', style: { marginTop: '7vh' } }, h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA'), h('div', { class: 'c' }, 'Faltas  ·  Curvas  ·  Campeonatos')),
+      h('div', { class: 'logo', style: { marginTop: '6vh' } }, h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA'), h('div', { class: 'bar' }), h('div', { class: 'c' }, 'Faltas e chutes de efeito')),
       h('div', { class: 'grow' }),
-      h('button', { class: 'btn big', style: { animation: 'pulse 1.6s infinite' }, onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios  ·  v1.0'),
+      h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.1'),
     );
     this.show(el, null);
   }
@@ -312,7 +313,7 @@ export class App {
   topbar() {
     const s = this.save, frac = s.xp / xpToNext(s.level);
     return h('div', { class: 'topbar' }, levelBadge(s.level, frac),
-      h('div', { class: 'col grow', style: { gap: '4px' } }, h('div', { class: 'h1 title-s' }, s.name || 'Craque'), h('div', { class: 'xpbar' }, h('i', { style: { width: `${frac * 100}%` } })), h('div', { class: 'muted', style: { fontSize: '12px', fontWeight: 800 } }, `NÍVEL ${s.level}  ·  ${s.xp}/${xpToNext(s.level)} XP`)),
+      h('div', { class: 'col grow', style: { gap: '4px' } }, h('div', { class: 'h1 title-s' }, s.name || 'Craque'), h('div', { class: 'xpbar' }, h('i', { style: { width: `${frac * 100}%` } })), h('div', { class: 'muted', style: { fontSize: '12px', fontWeight: 800 } }, `NÍVEL ${s.level}   ${s.xp}/${xpToNext(s.level)} XP`)),
       coinPill(s.coins), h('div', { class: 'iconbtn', onclick: () => { sfx.click(); this.settings(); } }, icon('gear')));
   }
   home() {
@@ -323,13 +324,15 @@ export class App {
     const el = h('div', { class: 'screen scrim' },
       this.topbar(),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('img', { src: t.crestURL, class: 'crest', style: { width: '46px', height: '46px' } }),
-        h('div', { class: 'col', style: { gap: '1px' } }, h('div', { class: 'h1 title-s' }, t.name), h('div', { class: 'muted', style: { fontSize: '13px', fontWeight: 700 } }, `Camisa ${s.number}  ·  ${t.city}`)),
+        h('div', { class: 'col', style: { gap: '1px' } }, h('div', { class: 'h1 title-s' }, t.name), h('div', { class: 'muted', style: { fontSize: '13px', fontWeight: 700 } }, `Camisa ${s.number}, ${t.city}`)),
         h('div', { class: 'grow' }),
         s.skillPts > 0 ? h('div', { class: 'tag', style: { cursor: 'pointer', pointerEvents: 'auto' }, onclick: () => this.profile() }, `+${s.skillPts} HABILIDADE`) : null),
       this.rotator(h('div', { class: 'grow' })),
       h('div', { class: 'col', style: { gap: '11px' } },
-        h('button', { class: 'btn big', onclick: () => { sfx.click(); this.career(); } }, 'CARREIRA', h('span', { class: 'tag gray', style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } }, icon('star', 'mini'), `${this.totalStars()}/120`)),
-        h('button', { class: 'btn gold', onclick: () => { sfx.click(); this.cups(); } }, icon('trophy', 'mid'), run ? `CAMPEONATO: ${ROUNDS[run.round].toUpperCase()}` : 'CAMPEONATOS'),
+        h('div', { class: 'photocard', style: { backgroundImage: `url(${PHOTO.career})` }, onclick: () => { sfx.click(); this.career(); } }, h('i', { class: 'edge' }),
+          h('div', { class: 't' }, 'Carreira'), h('div', { class: 's' }, icon('star', 'mini'), `${this.totalStars()} de 120 estrelas`)),
+        h('div', { class: 'photocard gold', style: { backgroundImage: `url(${PHOTO.cups})` }, onclick: () => { sfx.click(); this.cups(); } }, h('i', { class: 'edge' }),
+          h('div', { class: 't' }, 'Campeonatos'), h('div', { class: 's' }, icon('trophy', 'mini'), run ? `Em andamento: ${ROUNDS[run.round]}` : 'Mata-mata com 8 times')),
         h('div', { class: 'row', style: { gap: '8px' } },
           h('button', { class: 'btn sec grow small tall', onclick: () => { sfx.click(); this.training(); } }, icon('target'), 'TREINO'),
           h('button', { class: 'btn sec grow small tall', onclick: () => { sfx.click(); this.shop(); } }, icon('bag'), 'LOJA'),
@@ -343,12 +346,27 @@ export class App {
     const days = h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', width: '100%' } });
     for (let i = 1; i <= 7; i++) days.append(h('div', { class: 'daycell' + (i < d.streak ? ' got' : i === d.streak ? ' today' : '') }, h('div', {}, `DIA ${i}`), icon('coin'), h('b', {}, 80 * i)));
     const m = this.modal(h('div', { class: 'col center', style: { gap: '12px' } },
-      h('div', { class: 'h1 title-l' }, 'Recompensa diária'), h('div', { class: 'muted', style: { fontWeight: 700 } }, 'Volte todo dia: a recompensa aumenta até o dia 7.'),
+      h('div', { class: 'h1 title-l' }, 'Recompensa diária'), h('div', { class: 'muted' }, 'Aumenta a cada dia seguido, até o dia 7.'),
       days, h('div', { class: 'price', style: { fontSize: '30px' } }, icon('coin'), `+${d.coins}`),
       h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { m.close(); sfx.coin(); this.home(); } }, 'PEGAR')), () => this.home());
   }
 
   // ================================================================ CONFIGURAÇÕES
+  credits() {
+    const it = (t, d) => h('p', {}, h('b', {}, t), h('br'), d);
+    const body = h('div', { class: 'col', style: { gap: '10px' } },
+      h('div', { class: 'h1 title-l', style: { textAlign: 'center' } }, 'Créditos'),
+      h('div', { class: 'scroll credits', style: { maxHeight: '58vh' } },
+        it('Estádio do jogo, céu e reflexos', 'Panorama "Stadium 01", foto de Sergej Majboroda. Poly Haven (polyhaven.com), licença CC0. Faixas de publicidade apagadas.'),
+        it('Gramado', 'Chão do mesmo panorama "Stadium 01", reprojetado de cima. Poly Haven, CC0.'),
+        it('Fotos do menu', 'Panorama "Orlando Stadium", fotos de Dimitrios Savva e processamento de Greg Zaal. Poly Haven, CC0. Cartão de campeonatos: "Stadium 01".'),
+        it('Bola Retrô de Couro', 'Modelo 3D escaneado "Football", de Amal Kumar. Poly Haven, CC0.'),
+        it('Fontes', 'Barlow e Barlow Condensed, de Jeremy Tribby. SIL Open Font License.'),
+        it('Motor 3D', 'three.js (licença MIT).'),
+        it('Times e marcas', 'Todos os times, escudos, jogadores e patrocinadores são fictícios e desenhados pelo próprio jogo.')),
+      h('button', { class: 'btn small', onclick: () => m.close() }, 'FECHAR'));
+    const m = this.modal(body, () => {});
+  }
   settings() {
     const s = this.save;
     const chip = (label, on, fn) => h('div', { class: 'tab' + (on ? ' on' : ''), onclick: fn }, label);
@@ -362,7 +380,8 @@ export class App {
         h('div', { class: 'row' }, chip('LIGADO', !!s.settings.sound, () => { s.settings.sound = 1; sfx.setVolume(1); this.persist(); render(); sfx.click(); }), chip('DESLIGADO', !s.settings.sound, () => { s.settings.sound = 0; sfx.setVolume(0); this.persist(); render(); })),
         h('div', { class: 'sect' }, 'VIBRAÇÃO'),
         h('div', { class: 'row' }, chip('LIGADA', !!s.settings.vibrate, () => { s.settings.vibrate = true; this.persist(); render(); navigator.vibrate && navigator.vibrate(40); }), chip('DESLIGADA', !s.settings.vibrate, () => { s.settings.vibrate = false; this.persist(); render(); })),
-        h('div', { class: 'muted', style: { fontSize: '13px', fontWeight: 700 } }, 'Todos os times, escudos e patrocinadores do jogo são fictícios.'),
+        h('button', { class: 'btn sec small', onclick: () => { m.close(); this.credits(); } }, 'CRÉDITOS DAS IMAGENS'),
+        h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Times, escudos e patrocinadores do jogo são fictícios.'),
         h('div', { class: 'row' }, h('button', { class: 'btn red small grow', onclick: () => this.confirmReset() }, 'APAGAR PROGRESSO'), h('button', { class: 'btn small grow', onclick: () => m.close() }, 'FECHAR')));
     };
     render();
@@ -456,7 +475,7 @@ export class App {
       h('div', { class: 'tag' }, `+${ups.length} ponto${ups.length > 1 ? 's' : ''} de habilidade`),
       unlocks.length ? h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '14px' } }, 'Liberado na loja: ' + unlocks.join(', ')) : null,
       cupUnlock.length ? h('div', { style: { fontWeight: 800, color: 'var(--gold)' } }, 'Novo campeonato: ' + cupUnlock.join(', ')) : null,
-      h('button', { class: 'btn', style: { width: '100%' }, onclick: () => m.close() }, 'BOA!')), () => {});
+      h('button', { class: 'btn', style: { width: '100%' }, onclick: () => m.close() }, 'CONTINUAR')), () => {});
   }
   oppFor(seedN) { const others = TEAMS.filter((t) => t.id !== this.save.team); return others[seedN % others.length]; }
 
@@ -490,7 +509,7 @@ export class App {
         h('div', { class: 'row' }, h('div', { class: 'col grow', style: { gap: '3px' } }, h('div', { class: 'h1 title-l' }, `Mundo ${W.id}: ${W.name}`), h('div', { class: 'muted', style: { fontWeight: 700 } }, W.desc)),
           h('div', { class: 'col center', style: { gap: '0' } }, h('div', { class: 'h1', style: { fontSize: '26px' } }, `${wStars}/30`), icon('star', 'mid')))),
       h('div', { class: 'scroll grow', style: { marginTop: '12px' } }, grid,
-        h('div', { class: 'muted', style: { marginTop: '14px', fontWeight: 700, fontSize: '13px', textAlign: 'center' } }, 'Cada fase tem várias cobranças. Faça gols para ganhar até 3 estrelas.')),
+        h('div', { class: 'muted', style: { marginTop: '14px', fontWeight: 700, fontSize: '13px', textAlign: 'center' } }, 'Até 3 estrelas por fase.')),
     );
     this.show(el, () => this.home());
   }
@@ -498,7 +517,7 @@ export class App {
     const s = this.save, st = s.career.stars[L.id] || 0;
     const need = (n, k) => h('div', { class: 'col center', style: { gap: '2px' } }, starsEl(k), h('div', { style: { fontWeight: 900 } }, `${n} gol${n > 1 ? 's' : ''}`));
     const m = this.modal(h('div', { class: 'col', style: { gap: '10px' } },
-      h('div', { class: 'row' }, h('div', { class: 'col grow', style: { gap: '2px' } }, h('div', { class: 'muted h1', style: { fontSize: '16px' } }, `Fase ${L.id}  ·  ${WORLDS[L.world - 1].name}`), h('div', { class: 'h1 title-l' }, L.title)), starsEl(st)),
+      h('div', { class: 'row' }, h('div', { class: 'col grow', style: { gap: '2px' } }, h('div', { class: 'muted h1', style: { fontSize: '16px' } }, `Fase ${L.id}   ${WORLDS[L.world - 1].name}`), h('div', { class: 'h1 title-l' }, L.title)), starsEl(st)),
       diagramEl(L.attempts),
       h('div', { style: { fontWeight: 800, textAlign: 'center' } }, kindSummary(L.attempts)),
       L.note ? h('div', { class: 'muted', style: { fontWeight: 700, textAlign: 'center' } }, L.note) : null,
@@ -509,7 +528,7 @@ export class App {
   startCareer(L) {
     this.startMatch({
       opp: this.oppFor(L.id * 5), attempts: L.attempts, title: `Fase ${L.id}: ${L.title}`,
-      objectiveText: `Fase ${L.id}  ·  ${L.need} gol${L.need > 1 ? 's' : ''} = 1 estrela`,
+      objectiveText: `Fase ${L.id}  |  ${L.need} gol${L.need > 1 ? 's' : ''} = 1 estrela`,
       onEnd: (sum) => this.careerEnd(L, sum), retry: () => this.startCareer(L), quit: () => this.career(L.world - 1),
     });
   }
@@ -527,8 +546,8 @@ export class App {
     if (stars > 0 && next) buttons.push(['PRÓXIMA FASE', () => this.levelModal2(next), '']);
     buttons.push(['JOGAR DE NOVO', () => this.startCareer(L), stars > 0 ? 'sec' : '']);
     buttons.push(['MAPA DA CARREIRA', () => this.career(L.world - 1), 'sec']);
-    this.results({ title: stars > 0 ? 'Fase concluída!' : 'Não foi dessa vez', good: stars > 0, stars, sum, coins, xp, ups, buttons,
-      note: stars === 0 ? `Faça ${L.need} gol${L.need > 1 ? 's' : ''} para passar. Use a curva em volta da barreira!` : null });
+    this.results({ title: stars > 0 ? 'Fase concluída' : 'Não foi dessa vez', good: stars > 0, stars, sum, coins, xp, ups, buttons,
+      note: stars === 0 ? `Faça ${L.need} gol${L.need > 1 ? 's' : ''} para passar. Contorne a barreira com a curva.` : null });
   }
   levelModal2(L) { this.career(L.world - 1); this.levelModal(L); }
 
@@ -546,14 +565,14 @@ export class App {
       } },
         h('div', { class: 'trophy-s' + (tro ? '' : ' off') }, icon('trophy')),
         h('div', { class: 'col grow', style: { gap: '3px' } }, h('div', { class: 'h1 title-m' }, c.name),
-          h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, '8 times  ·  mata-mata  ·  pênaltis no empate'),
+          h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, '8 times, mata-mata, pênaltis no empate'),
           h('div', { class: 'row', style: { gap: '10px' } }, h('div', { class: 'price' }, icon('coin'), c.prize.toLocaleString('pt-BR')), c.reward ? h('div', { class: 'tag' }, 'Coroa de Louros') : null, tro ? h('div', { class: 'tag gray' }, `${tro}x campeão`) : null)),
         locked ? h('div', { class: 'lock' }, icon('lock'), `NÍVEL ${c.level}`) : null);
       list.append(card);
     });
     const el = h('div', { class: 'screen dark' },
       this.header('Campeonatos', () => this.home(), coinPill(s.coins)),
-      h('div', { class: 'muted', style: { margin: '8px 2px 10px', fontWeight: 700 } }, 'Cada jogo tem 5 chances suas. O adversário também ataca: faça mais gols que ele para avançar.'),
+      h('div', { class: 'muted', style: { margin: '8px 2px 10px', fontWeight: 700 } }, '5 chutes por jogo. Faça mais gols que o rival para avançar.'),
       h('div', { class: 'scroll grow' }, list));
     this.show(el, () => this.home());
   }
@@ -586,7 +605,7 @@ export class App {
           h('div', { class: 'col center', style: { gap: '2px' } }, h('img', { src: mine.crestURL, class: 'crest', style: { width: '74px', height: '74px' } }), h('b', {}, mine.short)),
           h('div', { class: 'h1', style: { fontSize: '30px' } }, 'X'),
           h('div', { class: 'col center', style: { gap: '2px' } }, h('img', { src: opp.crestURL, class: 'crest', style: { width: '74px', height: '74px' } }), h('b', {}, opp.short))),
-        h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, `${opp.name}  ·  força ${opp.rating}`),
+        h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, `${opp.name}  |  força ${opp.rating}`),
         h('button', { class: 'btn big', style: { width: '100%' }, onclick: () => { sfx.click(); this.cupMatch(); } }, icon('play'), 'JOGAR'),
         h('button', { class: 'btn sec small', style: { width: '100%' }, onclick: () => this.confirmAbandon() }, 'ABANDONAR CAMPEONATO')),
     );
@@ -602,8 +621,8 @@ export class App {
     const chance = oppChance(cup, s.team, opp.id, run.round);
     let oppGoals = 0;
     this.startMatch({
-      opp, attempts: cupAttempts(cup, run.round), title: `${cup.name}  ·  ${ROUNDS[run.round]}`,
-      hudExtra: (m) => ({ board: { myCrest: me.crestURL, oppCrest: opp.crestURL, my: m.goals, opp: oppGoals, sub: `${ROUNDS[run.round].toUpperCase()}  ·  CHANCE ${Math.min(m.i + 1, 5)}/5` } }),
+      opp, attempts: cupAttempts(cup, run.round), title: `${cup.name}  |  ${ROUNDS[run.round]}`,
+      hudExtra: (m) => ({ board: { myCrest: me.crestURL, oppCrest: opp.crestURL, my: m.goals, opp: oppGoals, sub: `${ROUNDS[run.round].toUpperCase()}  |  CHANCE ${Math.min(m.i + 1, 5)}/5` } }),
       between: (m, go) => {
         const scored = Math.random() < chance;
         if (scored) { oppGoals++; sfx.ooh(); } else sfx.cheer();
@@ -619,7 +638,7 @@ export class App {
     });
   }
   shootoutIntro(sum, oppGoals) {
-    const m = this.modal(h('div', { class: 'col center', style: { gap: '12px' } }, h('div', { class: 'h1 title-l' }, `Empate: ${sum.goals} x ${oppGoals}`), h('div', { style: { fontWeight: 800 } }, 'Decisão por pênaltis! Cinco cobranças para cada lado.'),
+    const m = this.modal(h('div', { class: 'col center', style: { gap: '12px' } }, h('div', { class: 'h1 title-l' }, `Empate: ${sum.goals} x ${oppGoals}`), h('div', { style: { fontWeight: 800 } }, 'Pênaltis: cinco cobranças para cada lado.'),
       h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { m.close(); this.shootout(sum, oppGoals); } }, 'BATER OS PÊNALTIS')), () => this.shootout(sum, oppGoals));
   }
   shootout(sum, oppGoals) {
@@ -629,10 +648,10 @@ export class App {
     let po = 0;
     this.startMatch({
       opp, attempts: Array.from({ length: 10 }, () => ({ kind: 'penalti', keeper: kr })), title: 'Disputa de pênaltis',
-      hudExtra: (m) => ({ board: { myCrest: me.crestURL, oppCrest: opp.crestURL, my: m.goals, opp: po, sub: `PÊNALTIS  ·  ${m.results.length}/${Math.max(5, m.results.length)}` } }),
+      hudExtra: (m) => ({ board: { myCrest: me.crestURL, oppCrest: opp.crestURL, my: m.goals, opp: po, sub: `PÊNALTIS  |  ${m.results.length}/${Math.max(5, m.results.length)}` } }),
       between: (m, go) => {
         const sc = Math.random() < 0.7; if (sc) { po++; sfx.ooh(); } else sfx.cheer();
-        this.hud && this.hud.message(sc ? `${opp.short} converteu` : `${opp.short} errou!`, sc ? 'Gol do adversário' : 'Bola pra fora!', !sc);
+        this.hud && this.hud.message(sc ? `${opp.short} converteu` : `${opp.short} errou`, sc ? 'Gol do adversário' : 'Pra fora', !sc);
         m.ui.hud(m.hudData()); setTimeout(go, 1700);
       },
       stopWhen: (m) => { const n = m.results.length, g = m.goals; if (n < 5) return g + (5 - n) < po || po + (5 - n) < g; return g !== po; },
@@ -653,7 +672,7 @@ export class App {
     if (champion) {
       coins += cup.prize; xp += 150;
       s.cups.trophies[cup.id] = (s.cups.trophies[cup.id] || 0) + 1; s.stats.cupWins++;
-      if (cup.reward && !s.owned.includes(cup.reward)) { s.owned.push(cup.reward); note = 'Você ganhou a Coroa de Louros! Equipe na loja.'; }
+      if (cup.reward && !s.owned.includes(cup.reward)) { s.owned.push(cup.reward); note = 'Prêmio: Coroa de Louros, já na loja.'; }
     }
     s.stats.matches++;
     const ups = grant(s, { xp, coins });
@@ -692,14 +711,14 @@ export class App {
     });
     const el = h('div', { class: 'screen dark' },
       this.header('Treino', () => this.home(), coinPill(this.save.coins)),
-      h('div', { class: 'muted', style: { margin: '8px 2px 10px', fontWeight: 700 } }, 'Pratique à vontade. O treino dá menos moedas e XP que a carreira.'),
+      h('div', { class: 'muted', style: { margin: '8px 2px 10px', fontWeight: 700 } }, 'Treino rende menos moedas e XP que a carreira.'),
       h('div', { class: 'scroll grow' }, list));
     this.show(el, () => this.home());
   }
   startTraining(t) {
     const attempts = trainingAttempts(t.id);
     this.startMatch({
-      opp: this.oppFor(Math.floor(Math.random() * 15)), attempts, title: `Treino: ${t.name}`, objectiveText: `Treino  ·  ${t.name}`,
+      opp: this.oppFor(Math.floor(Math.random() * 15)), attempts, title: `Treino: ${t.name}`, objectiveText: `Treino  |  ${t.name}`,
       curveMul: t.id === 'impossivel' ? 1.45 : 1,
       onEnd: (sum) => {
         const s = this.save, r = rewardsFor(sum.points, 0.35);
@@ -741,9 +760,9 @@ export class App {
       else {
         const can = s.coins >= it.price;
         btn = h('button', { class: 'btn gold', onclick: () => {
-          if (!can) { toast('Moedas insuficientes: jogue a carreira e os campeonatos!'); return; }
+          if (!can) { toast('Moedas insuficientes'); return; }
           s.coins -= it.price; s.owned.push(`${cat}:${it.id}`); s.equipped[cat] = it.id; this.persist();
-          sfx.coin(); this.w.kicker.celebrate(); toast(`${it.name} comprado!`);
+          sfx.coin(); this.w.kicker.celebrate(); toast(`${it.name} comprado`);
           coinEl.innerHTML = ''; coinEl.append(coinPill(s.coins)); renderAll();
         } }, icon('coin', 'mid'), it.price.toLocaleString('pt-BR'));
         if (!can) btn.style.filter = 'grayscale(.6) brightness(.8)';

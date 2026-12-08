@@ -1,6 +1,8 @@
 // Gramado com faixas de corte e linhas do campo desenhadas no shader (nítidas em qualquer distância).
 // Sistema de coordenadas: gol atacado na linha z = 0 (rede em z < 0), campo vai até z = 105, laterais em x = ±34.
 import * as THREE from 'three';
+// detalhe de grama real: chão do panorama "Stadium 01" (Poly Haven, CC0) reprojetado de cima e emendado
+import grassJpg from '../assets/photo/grass_detail.jpg';
 
 export const FIELD = { halfW: 34, length: 105, goalHalfW: 3.66, goalH: 2.44, boxDepth: 16.5, boxHalfW: 20.16, areaDepth: 5.5, areaHalfW: 9.16, penSpot: 11 };
 
@@ -9,13 +11,17 @@ export function createPitch() {
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, 52.5);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
+  const grass = new THREE.TextureLoader().load(grassJpg);
+  grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.anisotropy = 8;
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrass = { value: grass };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWP;
+uniform sampler2D uGrass;
 float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vns(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hsh(i), hsh(i + vec2(1, 0)), u.x), mix(hsh(i + vec2(0, 1)), hsh(i + vec2(1, 1)), u.x), u.y); }
@@ -47,20 +53,24 @@ vec2 p = vWP.xz;
 float inside = step(-37.5, p.x) * step(p.x, 37.5) * step(-4.0, p.y) * step(p.y, 109.0);
 float band = mod(floor((p.y + 2.625) / 5.25), 2.0);
 float cross = mod(floor((p.x + 100.0) / 6.8), 2.0);
-vec3 g1 = vec3(0.16, 0.42, 0.10), g2 = vec3(0.22, 0.52, 0.13);
+vec3 g1 = vec3(0.075, 0.215, 0.022), g2 = vec3(0.105, 0.285, 0.03);
 vec3 gc = mix(g1, g2, band);
 gc *= 0.96 + 0.05 * cross;
-float n = vns(p * 0.35) * 0.6 + vns(p * 2.3) * 0.3 + vns(p * 11.0) * 0.1;
-gc *= 0.86 + 0.24 * n;
+float n = vns(p * 0.35) * 0.7 + vns(p * 2.3) * 0.3;
+gc *= 0.9 + 0.18 * n;
+// textura de grama real em duas escalas (quebra a repetição)
+float gd1 = texture2D(uGrass, p * 0.3125).r * 2.0 - 1.0;
+float gd2 = texture2D(uGrass, p.yx * 0.11 + 0.37).r * 2.0 - 1.0;
+gc *= 1.0 + 0.22 * gd1 + 0.10 * gd2;
 // gramado gasto perto do gol e da marca do pênalti
 float wear = exp(-pow(length((p - vec2(0.0, 2.5)) / vec2(5.0, 3.0)), 2.0)) * 0.35 + exp(-pow(length(p - vec2(0.0, 11.0)) / 1.2, 2.0)) * 0.25;
-gc = mix(gc, vec3(0.36, 0.40, 0.16), wear * (0.5 + 0.5 * vns(p * 3.0)));
-vec3 outside = vec3(0.13, 0.33, 0.09) * (0.9 + 0.15 * n);
+gc = mix(gc, vec3(0.20, 0.21, 0.07), wear * (0.5 + 0.5 * vns(p * 3.0)));
+vec3 outside = vec3(0.075, 0.2, 0.022) * (0.9 + 0.15 * n) * (1.0 + 0.2 * gd1);
 vec3 col = mix(outside, gc, inside);
-col = mix(col, vec3(0.93, 0.95, 0.93), fieldLines(p) * 0.92);
+col = mix(col, vec3(0.80, 0.82, 0.80), fieldLines(p) * 0.9);
 vec4 diffuseColor = vec4( col, opacity );`);
   };
-  mat.customProgramCacheKey = () => 'pitch-v1';
+  mat.customProgramCacheKey = () => 'pitch-v2';
   const m = new THREE.Mesh(geo, mat);
   m.receiveShadow = true;
   return m;

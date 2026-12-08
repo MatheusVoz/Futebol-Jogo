@@ -1,25 +1,32 @@
 // Estádio: arquibancadas com torcida animada (instanciada), placas de LED, cobertura, luzes e céu.
 import * as THREE from 'three';
+import { createBackdrop } from './backdrop.js';
 import { createPitch } from './pitch.js';
 import { Goal } from './goal.js';
 
 const BRANDS = [
-  ['VOLTA', '#0f172a', '#22d3ee'], ['NOVA ENERGIA', '#7c3aed', '#ffffff'], ['ARCO BANK', '#ffffff', '#1d4ed8'], ['RAIO', '#facc15', '#111111'],
-  ['PULSO', '#e11d48', '#ffffff'], ['TERRA', '#14532d', '#a3e635'], ['ONDA SPORTS', '#0369a1', '#ffffff'], ['FAROL', '#f97316', '#111111'],
-  ['CRAQUE DA CURVA', '#0b1020', '#9be15d'],
+  ['VOLTA', '#0d1117', '#ffffff'], ['NOVA ENERGIA', '#0d1117', '#7dd3fc'], ['ARCO', '#ffffff', '#111111'], ['RAIO', '#0d1117', '#f2c230'],
+  ['PULSO', '#b91c1c', '#ffffff'], ['TERRA', '#0d1117', '#86efac'], ['ONDA', '#1e3a8a', '#ffffff'], ['FAROL', '#0d1117', '#fb923c'],
 ];
+const AD_FONT = '"Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
 
-function adTexture(text = null) {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 64;
+function drawAds(c, text) {
   const g = c.getContext('2d');
   const n = 8; const w = c.width / n;
   for (let i = 0; i < n; i++) {
-    const [name, bg, fg] = text ? [text, i % 2 ? '#e11d48' : '#facc15', i % 2 ? '#ffffff' : '#111111'] : BRANDS[i % BRANDS.length];
+    const [name, bg, fg] = text ? [text, i % 2 ? '#0d1117' : '#3fcf6e', i % 2 ? '#ffffff' : '#08130c'] : BRANDS[i % BRANDS.length];
     g.fillStyle = bg; g.fillRect(i * w, 0, w, 64);
-    g.fillStyle = fg; g.font = 'italic 900 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.save(); g.translate(i * w + w / 2, 33); const tw = g.measureText(name).width; g.scale(Math.min(1, (w - 30) / tw), 1); g.fillText(name, 0, 0); g.restore();
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(i * w, 0, 2, 64);
+    g.fillStyle = fg; g.font = `700 44px ${AD_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.translate(i * w + w / 2, 34); const tw = g.measureText(name).width; g.scale(Math.min(1, (w - 40) / tw), 1); g.fillText(name, 0, 0); g.restore();
   }
+}
+function adTexture(text = null) {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 64;
+  drawAds(c, text);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  // redesenha quando a fonte embutida terminar de carregar
+  if (document.fonts && document.fonts.load) document.fonts.load(`700 44px ${AD_FONT}`).then(() => { drawAds(c, text); t.needsUpdate = true; }).catch(() => {});
   return t;
 }
 
@@ -93,7 +100,7 @@ function steppedStand(len, rows, rd, rh, base) {
 }
 
 export class Stadium {
-  constructor(scene, { quality = 'alta', crowdColors = ['#f2c14e', '#1b5e20'] } = {}) {
+  constructor(scene, { quality = 'alta', crowdColors = ['#f2c14e', '#1b5e20'], photo = true } = {}) {
     this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -105,7 +112,9 @@ export class Stadium {
     this.group.add(this.farGoal.group);
     this.time = 0;
     this.excite = 0;
-    this._buildStands(quality, crowdColors);
+    this.photo = photo;
+    if (photo) { this.backdrop = createBackdrop(); this.group.add(this.backdrop); }
+    else this._buildStands(quality, crowdColors);
     this._buildBoards();
     this._buildExtras();
     this._lights(quality);
@@ -189,10 +198,10 @@ export class Stadium {
     this.group.add(crowd);
     this.crowd = crowd;
   }
-  setCrowdColors(colors) { const old = this.crowdMat.uniforms.uMap.value; this.crowdMat.uniforms.uMap.value = crowdAtlas(colors); old.dispose(); }
+  setCrowdColors(colors) { if (!this.crowdMat) return; const old = this.crowdMat.uniforms.uMap.value; this.crowdMat.uniforms.uMap.value = crowdAtlas(colors); old.dispose(); }
   _buildBoards() {
     this.adTex = adTexture();
-    this.goalTex = adTexture('GOOOL!');
+    this.goalTex = adTexture('GOL');
     const mat = new THREE.MeshBasicMaterial({ map: this.adTex, toneMapped: false });
     mat.color.setScalar(0.92);
     this.adMat = mat;
@@ -242,8 +251,8 @@ export class Stadium {
     gr.addColorStop(0, '#5c8fd6'); gr.addColorStop(0.55, '#a9c8ee'); gr.addColorStop(1, '#e8d9c0');
     g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace;
-    this.scene.background = sky;
-    this.scene.fog = new THREE.Fog(0xb8cbe0, 90, 260);
+    this.scene.background = this.photo ? new THREE.Color(0xc9d8e8) : sky;
+    this.scene.fog = this.photo ? new THREE.Fog(0x6a962d, 75, 200) : new THREE.Fog(0xb8cbe0, 90, 260);
   }
   focus(p) {
     this.sun.target.position.set(p.x, 0, p.z - 8);
@@ -253,8 +262,10 @@ export class Stadium {
   update(dt) {
     this.time += dt;
     this.excite = Math.max(0, this.excite - dt * 0.25);
-    this.crowdMat.uniforms.uTime.value = this.time;
-    this.crowdMat.uniforms.uExcite.value = Math.min(1, this.excite);
+    if (this.crowdMat) {
+      this.crowdMat.uniforms.uTime.value = this.time;
+      this.crowdMat.uniforms.uExcite.value = Math.min(1, this.excite);
+    }
     this.adMat.map.offset.x = (this.time * 0.05) % 1;
     this.goal.update(dt);
   }

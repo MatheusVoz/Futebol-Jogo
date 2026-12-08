@@ -15,7 +15,7 @@ try {
   const r = await esbuild.build({
     entryPoints: [`src/${entry}.js`], bundle: true, format: 'iife', minify: !dev, sourcemap: false,
     target: ['chrome87'], outfile: `dist/${js}`, legalComments: 'none', logLevel: 'warning',
-    loader: { '.bin': 'binary', '.json': 'json' },
+    loader: { '.bin': 'binary', '.json': 'json', '.jpg': 'dataurl', '.woff2': 'dataurl' },
     define: { __DEV__: dev ? 'true' : 'false' },
   });
   let page = fs.readFileSync('index.html', 'utf8');
