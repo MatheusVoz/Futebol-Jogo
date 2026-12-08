@@ -63,7 +63,7 @@ export class Input {
     };
     this.onMove = (e) => {
       const ptr = this.pointers.get(e.pointerId);
-      if (!ptr) return;
+      if (!ptr) { if (e.pointerType === 'mouse') { const q = pos(e); this.lastX = q.x; this.lastY = q.y; } return; }
       e.preventDefault();
       const p = pos(e);
       ptr.x = p.x; ptr.y = p.y;

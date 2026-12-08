@@ -18,6 +18,8 @@ import { removeBackground, checker } from './bgremove.js';
 import { mediaKind, decodeMedia, sniffKind, prepareVideo } from './media.js';
 import { findKey, applyKey, KEY_STRENGTH } from '../runtime/chroma.js';
 import { lazySrc } from './lazy.js';
+import { ENTER_EFFECTS } from '../runtime/motion.js';
+import { pointsCard } from './points.js';
 import { artStyle } from '../assets/pix.js';
 import { IDENTITIES, matchIdentity, applyIdentity } from '../assets/identity.js';
 import { understandActions, applyActions, ACTION_EXAMPLES } from '../assets/actions.js';
@@ -63,6 +65,30 @@ function kindPreview(o) {
 export function openObject(id) {
   current = id;
   if (app.tab === 'objects') render();
+}
+
+// ---------------------------------------------------------------- movimento
+/** Card "Movimento": efeito de início e animação por keyframes. */
+function motionCard(o, ch) {
+  const card = h('section.card', h('h3', 'Efeito de início'));
+  const body = h('div');
+  card.appendChild(body);
+  const paint = () => {
+    const en = o.props.enter || null;
+    const type = en ? en.type : 'none';
+    body.replaceChildren(
+      field('Como aparece', select(type, ENTER_EFFECTS, (v) => {
+        if (v === 'none') delete o.props.enter;
+        else o.props.enter = { type: v, dur: en ? en.dur : 0.6, delay: en ? en.delay : 0 };
+        ch(); paint();
+      }), 'Toda vez que a cena começar (ou o objeto for criado), ele aparece assim.'),
+      type !== 'none' ? h('div.row2',
+        field('Duração (s)', numberInput(en.dur ?? 0.6, (v) => { o.props.enter.dur = Math.max(0.1, v); ch(); }, { min: 0.1, max: 10, step: 0.1 })),
+        field('Esperar antes (s)', numberInput(en.delay ?? 0, (v) => { o.props.enter.delay = Math.max(0, v); ch(); }, { min: 0, max: 30, step: 0.5 }))) : null,
+      h('p.help', 'Para fazer o objeto andar pela cena com keyframes: na aba Cena, toque no objeto e depois no botão Movimento.'));
+  };
+  paint();
+  return card;
 }
 
 // ---------------------------------------------------------------- detalhe
@@ -147,6 +173,8 @@ function renderDetail(el, o) {
       field('Altura padrão', numberInput(o.h, (v) => { o.h = Math.max(1, v); ch(); }, { min: 1, step: 8 }))),
     o.kind !== 'joystick' && o.kind !== 'button' ? h('div.tgl-row', h('span', 'Invisível no jogo'), toggle(!!o.props.hidden, (v) => { o.props.hidden = v; ch(); })) : null);
   el.appendChild(look);
+  if (o.kind !== 'joystick' && o.kind !== 'button') el.appendChild(motionCard(o, ch));
+  if (o.kind === 'sprite' || o.kind === 'shape' || o.kind === 'tiled') el.appendChild(pointsCard(p, o, ch));
 
   // ---- comportamentos
   if (o.kind !== 'joystick' && o.kind !== 'button') {

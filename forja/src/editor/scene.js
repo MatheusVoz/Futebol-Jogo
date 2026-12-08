@@ -15,6 +15,7 @@ import { lazySrc, smallThumb } from './lazy.js';
 import { storage } from './native.js';
 import { uid, clone, uniqueName, loadImage } from '../core/util.js';
 import { addObjectDialog, openObject } from './objects.js';
+import { km, kmEnter, kmExit, kmProxy, kmDrawPath, kmMountBar, kmMoveTo, kmRotateTo, kmScaleTo, kmEndEdit } from './keyframes.js';
 
 const TOOLS = [
   { id: 'select', icon: 'select', label: 'Mover' },
@@ -87,7 +88,9 @@ function mount(el) {
   const layerChip = h('button.layer-chip', { type: 'button' });
   layerChip.addEventListener('click', layersSheet);
   const scTabs = h('div.scene-tabs');
-  el.append(scTabs, h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar, info), strip);
+  const wrap = h('div.scene-wrap', S.canvas, h('div.scene-top', toolbar, layerChip), right, selbar, info);
+  el.append(scTabs, wrap, strip);
+  kmMountBar(wrap);
   S.scTabs = scTabs;
   S.toolbar = toolbar; S.selbar = selbar; S.strip = strip; S.layerChip = layerChip;
 
@@ -129,6 +132,7 @@ function onKey(e) {
 }
 
 function setTool(t) {
+  if (km.inst && t !== 'select') kmExit();
   S.tool = t;
   for (const b of S.toolbar.children) b.classList.toggle('on', b.dataset.tool === t);
   if (t === 'paint' && !app.objSel) {
@@ -152,10 +156,24 @@ function render() {
   S.layerChip.append(icon('layers', 16), h('span', 'Camada: ' + (L ? L.name : '')));
   // só aparece quando não é a camada de sempre
   S.layerChip.style.display = L && L.id !== 'principal' ? '' : 'none';
+  // modo keyframe: o objeto sumiu da cena (desfazer, trocar de cena)
+  if (km.inst && !sc.instances.includes(km.inst)) kmExit();
   renderSceneTabs();
   renderStrip();
   renderSelbar();
   S.dirty = true;
+}
+
+const KM_HOOKS = {
+  redraw: () => { S.dirty = true; },
+  commit: () => app.commit({ render: false }),
+  objOf: (i) => app.project.objects[i.obj],
+  exit: () => renderSelbar(),
+};
+function startMotion(i) {
+  setTool('select');
+  kmEnter(i, KM_HOOKS);
+  renderSelbar();
 }
 
 /** Fileira de cenas sempre à vista: toque para trocar; na cena atual, abre as opções. */
@@ -213,8 +231,8 @@ function renderSelbar() {
   const bar = clear(S.selbar);
   if (S.pasteBtn) S.pasteBtn.style.display = S.clip ? '' : 'none';
   const list = selList();
-  bar.classList.toggle('show', list.length > 0);
-  if (!list.length) return;
+  bar.classList.toggle('show', list.length > 0 && !km.inst);
+  if (!list.length || km.inst) return;
   if (list.length > 1) {
     bar.append(
       h('div.selname', list.length + ' objetos'),
@@ -235,6 +253,7 @@ function renderSelbar() {
     iconBtn('flipH', () => { i.flip = !i.flip; app.commit({ render: false }); S.dirty = true; }, 'Espelhar'),
     iconBtn('front', () => zOrder(1), 'Para frente'),
     iconBtn('back2', () => zOrder(-1), 'Para trás'),
+    iconBtn('move', () => startMotion(i), 'Movimento (keyframes)', i.motion ? 'on' : ''),
     iconBtn('gear', instanceProps, 'Propriedades'),
     iconBtn('edit', () => { app.showTab('objects'); openObject(i.obj); }, 'Editar objeto'),
     iconBtn('trash', deleteSel, 'Excluir', 'danger'));
@@ -304,7 +323,7 @@ function draw() {
       const o = p.objects[inst.obj];
       if (!o) continue;
       if (inst.x + Math.abs(inst.w) < v.x || inst.y + Math.abs(inst.h) < v.y || inst.x - Math.abs(inst.w) > v.x + cw / k || inst.y - Math.abs(inst.h) > v.y + ch / k) continue;
-      drawInstance(g, p, inst, o);
+      drawInstance(g, p, km.inst === inst ? kmProxy(inst) : inst, o);
       if (o.props.hidden || (o.kind === 'shape' && o.props.hidden)) {
         g.save(); g.setLineDash([4 / k, 3 / k]); g.strokeStyle = '#ff6bd6'; g.lineWidth = 1.5 / k;
         g.strokeRect(inst.x - inst.w / 2, inst.y - inst.h / 2, inst.w, inst.h); g.restore();
@@ -335,7 +354,9 @@ function draw() {
       g.restore();
     }
   }
-  const i = list.length === 1 ? list[0] : null;
+  if (km.inst) kmDrawPath(g, k);
+  const i0 = list.length === 1 ? list[0] : null;
+  const i = i0 && km.inst === i0 ? kmProxy(i0) : i0;
   if (i) {
     const hw = Math.abs(i.w) / 2, hh = Math.abs(i.h) / 2;
     g.save();
@@ -470,6 +491,22 @@ function onDown(e) {
   if (S.ptrs.size > 2) return;
   const w = toWorld(pt.sx, pt.sy);
   const tool = e.button === 1 || e.button === 2 ? 'pan' : S.tool;
+  if (tool === 'select' && km.inst) {
+    // modo keyframe: só o objeto escolhido mexe; arrastar cria/muda o keyframe do tempo atual
+    const px = kmProxy(km.inst);
+    const ang = -(px.angle || 0) * Math.PI / 180;
+    const dx = w.x - px.x, dy = w.y - px.y;
+    const lx = dx * Math.cos(ang) - dy * Math.sin(ang), ly = dx * Math.sin(ang) + dy * Math.cos(ang);
+    // o corpo do objeto vem primeiro (objetos pequenos: a alça fica em cima dele)
+    if (Math.abs(lx) <= Math.max(Math.abs(px.w) / 2, 8) && Math.abs(ly) <= Math.max(Math.abs(px.h) / 2, 8)) {
+      S.act = { type: 'kmove', ox: w.x - px.x, oy: w.y - px.y, sx: pt.sx, sy: pt.sy, moved: false };
+      return;
+    }
+    const hd = hitHandle(px, w.x, w.y);
+    if (hd) { S.act = { type: 'k' + hd, px, sx: pt.sx, sy: pt.sy, w0: px.w, h0: px.h, moved: false }; return; }
+    S.act = { type: 'pan', sx: pt.sx, sy: pt.sy, vx: S.view.x, vy: S.view.y, moved: false };
+    return;
+  }
   if (tool === 'select') {
     const cur = selInst();
     const hd = cur ? hitHandle(cur, w.x, w.y) : null;
@@ -558,6 +595,24 @@ function onMove(e) {
     if (S.snap) ang = Math.round(ang / 15) * 15;
     i.angle = Math.round(((ang % 360) + 360) % 360);
     S.dirty = true;
+  } else if (a.type === 'kmove') {
+    if (!a.moved && Math.hypot(pt.sx - a.sx, pt.sy - a.sy) < 4) return;
+    a.moved = true;
+    kmMoveTo(w.x - a.ox, w.y - a.oy);
+    S.dirty = true;
+  } else if (a.type === 'krotate') {
+    const c = kmProxy(km.inst);
+    let ang = Math.atan2(w.y - c.y, w.x - c.x) * 180 / Math.PI + 90;
+    if (S.snap) ang = Math.round(ang / 15) * 15;
+    kmRotateTo(ang); a.moved = true;
+    S.dirty = true;
+  } else if (a.type === 'kresize') {
+    const ang = (a.px.angle || 0) * Math.PI / 180;
+    const dx = (pt.sx - a.sx) / S.view.z, dy = (pt.sy - a.sy) / S.view.z;
+    const lx = dx * Math.cos(-ang) - dy * Math.sin(-ang), ly = dx * Math.sin(-ang) + dy * Math.cos(-ang);
+    const r = Math.max((Math.abs(a.w0) + lx * 2) / Math.abs(a.w0), (Math.abs(a.h0) + ly * 2) / Math.abs(a.h0));
+    kmScaleTo(Math.max(4, Math.abs(a.w0) * r)); a.moved = true;
+    S.dirty = true;
   } else if (a.type === 'box') { a.x1 = w.x; a.y1 = w.y; S.dirty = true; }
   else if (a.type === 'paint') paintAt(w.x, w.y);
   else if (a.type === 'erase') eraseAt(w.x, w.y);
@@ -573,6 +628,7 @@ function onUp(e) {
   if (e.pointerType !== 'mouse') S.cursor = null;
   if (a.type === 'pan' && a.deselect && !a.moved) setSel([]);
   if (a.type === 'box') { finishBox(a); return; }
+  if (a.type[0] === 'k' && a.moved) { kmEndEdit(); S.dirty = true; return; }
   if ((a.type === 'move' && a.moved) || a.type === 'resize' || a.type === 'rotate' || ((a.type === 'paint' || a.type === 'erase') && a.changed)) {
     app.commit({ render: false });
     S.dirty = true;

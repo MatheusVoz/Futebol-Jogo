@@ -67,7 +67,7 @@ defCond('obj.tapped', {
     const list = rt.picked(ctx, c.obj);
     let out;
     if (rt.project.objects[c.obj]?.kind === 'button') out = list.filter((i) => i.pressed && !i.pressedPrev);
-    else out = list.filter((i) => i.visible && taps.some((p) => rt.hitTest(i, p.x, p.y)));
+    else out = list.filter((i) => i.visible && !i.held && taps.some((p) => rt.hitTest(i, p.x, p.y)));
     if (out.length > 1) out = [out.reduce((a, b) => (a.z > b.z ? a : b))];
     ctx.sol.set(c.obj, out);
     return out.length > 0;
@@ -211,6 +211,36 @@ defAct('obj.spawn', {
     const cur = ctx.sol.get(obj.id);
     ctx.sol.set(obj.id, cur && ctx.spawnedThis ? [...cur, n] : [n]);
     ctx.spawnedThis = true;
+  },
+});
+defAct('obj.spawnAt', {
+  cat: 'obj', scope: 'object', label: 'Criar outro objeto no ponto (pivô)', text: '{obj} cria {object} no ponto {point}', icon: 'plus', kinds: VISUAL,
+  help: 'Os pontos são marcados no objeto (aba Objetos, card "Pontos"). Ex.: a ervilha sai da boca da planta.',
+  params: [{ id: 'object', label: 'objeto', type: 'object' }, { id: 'point', label: 'ponto', type: 'point', default: '' }, { id: 'aim', label: 'mesmo ângulo/direção', type: 'bool', default: true }],
+  run: (rt, inst, P, ctx) => {
+    const obj = rt.project.objects[P.raw('object')];
+    if (!obj) return;
+    const pt = rt.pointOf(inst, P.raw('point'));
+    const n = rt.createInstance(obj, pt.x, pt.y, obj.kind === 'button' || obj.kind === 'joystick' ? null : inst.layer);
+    if (P.raw('aim') !== false && P.raw('aim') !== 'false') {
+      n.angle = inst.angle + (obj.defaultAngle || 0);
+      if (inst.flip && !inst.angle) { n.flip = true; n.angle = obj.defaultAngle ? 180 - obj.defaultAngle : 0; n.moveAngle = 180; }
+      const b = n.behs.find((x) => x.type === 'bullet');
+      if (b) { b.angle = inst.flip && !inst.angle ? 180 : n.angle; b.inited = false; if (inst.flip && !inst.angle && b.params.rotate) n.flip = false; }
+    }
+    const cur = ctx.sol.get(obj.id);
+    ctx.sol.set(obj.id, cur && ctx.spawnedThis ? [...cur, n] : [n]);
+    ctx.spawnedThis = true;
+  },
+});
+defAct('obj.toPoint', {
+  cat: 'obj', scope: 'object', label: 'Ir para o ponto de outro objeto', text: '{obj} vai para o ponto {point2} de {other}', icon: 'move', kinds: VISUAL,
+  params: [{ id: 'other', label: 'outro objeto', type: 'object' }, { id: 'point2', label: 'nome do ponto', type: 'text', default: '' }],
+  run: (rt, inst, P, ctx) => {
+    const o = rt.picked(ctx, P.raw('other')).find((i) => i !== inst);
+    if (!o) return;
+    const pt = rt.pointOf(o, String(P.s('point2') || '').trim());
+    inst.x = pt.x; inst.y = pt.y;
   },
 });
 defAct('obj.fadeOut', {

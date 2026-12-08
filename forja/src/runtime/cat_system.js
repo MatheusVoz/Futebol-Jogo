@@ -111,6 +111,74 @@ defCond('touch.holding', {
   cat: 'touch', label: 'Enquanto toca a tela', text: 'Enquanto um dedo está na tela', icon: 'touch',
   test: (rt) => rt.input.freePointers().length > 0,
 });
+// ---- Pegar com o dedo (como escolher uma carta e plantar no canteiro)
+defCond('touch.hasHeld', {
+  cat: 'touch', label: 'Tem algo no dedo', text: 'Tem {object} no dedo', icon: 'touch',
+  help: 'Deixe o objeto vazio para "qualquer coisa".',
+  params: [{ id: 'object', label: 'objeto (opcional)', type: 'object', optional: true }],
+  test: (rt, P) => { const h = rt.held; if (!h || h.dead) return false; const o = P.raw('object'); return !o || h.obj.id === o; },
+});
+defCond('touch.placed', {
+  cat: 'touch', label: 'Quando colocar o que estava no dedo', text: 'Quando colocar {object} no lugar', trigger: true, icon: 'touch',
+  params: [{ id: 'object', label: 'objeto (opcional)', type: 'object', optional: true }],
+  test: (rt, P) => { const d = rt.placedNow; if (!d || d.frame < rt.frame - 1) return false; const o = P.raw('object'); return !o || d.inst.obj.id === o; },
+});
+defAct('touch.grab', {
+  cat: 'touch', label: 'Objeto fica no dedo', text: '{object} fica no dedo ({mode})', icon: 'touch',
+  help: 'Ex.: ao tocar na carta, a planta fica no dedo. Depois use "Soltar o que está no dedo em..." ao tocar no lugar.',
+  params: [
+    { id: 'object', label: 'objeto', type: 'object' },
+    { id: 'mode', label: 'qual', type: 'choice', default: 'copy', options: [{ value: 'copy', label: 'uma cópia nova' }, { value: 'same', label: 'o próprio objeto' }] },
+  ],
+  run: (rt, _, P, ctx) => {
+    const obj = rt.project.objects[P.raw('object')];
+    if (!obj) return;
+    if (rt.held && !rt.held.dead) rt.dropHeld(null, true); // já tinha algo: larga
+    const p = rt.screenToWorld(rt.input.lastX, rt.input.lastY);
+    let inst;
+    if (P.raw('mode') === 'same') {
+      const list = rt.picked(ctx, obj.id);
+      inst = list.reduce((b, i) => (!b || Math.hypot(i.x - p.x, i.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? i : b), null);
+      if (!inst) return;
+      inst.heldFrom = { x: inst.x, y: inst.y };
+    } else {
+      inst = rt.createInstance(obj, p.x, p.y);
+      inst.heldCopy = true;
+    }
+    inst.held = true;
+    inst.z = rt.zCounter++;
+    rt.held = inst;
+    ctx.sol.set(obj.id, [inst]);
+  },
+});
+defAct('touch.dropOn', {
+  cat: 'touch', label: 'Soltar o que está no dedo em', text: 'Soltar o que está no dedo em {target}', icon: 'touch',
+  help: 'Use junto com "Ao tocar em (lugar)". O objeto vai para o meio do lugar tocado.',
+  params: [
+    { id: 'target', label: 'lugar (objeto)', type: 'object' },
+    { id: 'free', label: 'só se o lugar estiver vazio', type: 'bool', default: true },
+  ],
+  run: (rt, _, P, ctx) => {
+    const h = rt.held;
+    if (!h || h.dead) return;
+    const tid = P.raw('target');
+    const p = rt.screenToWorld(rt.input.lastX, rt.input.lastY);
+    const under = (i) => Math.abs(p.x - i.x) <= Math.abs(i.w) / 2 + 6 && Math.abs(p.y - i.y) <= Math.abs(i.h) / 2 + 6;
+    const list = tid ? rt.picked(ctx, tid).filter((i) => i !== h && i.visible && under(i)) : [];
+    const t = list.reduce((b, i) => (!b || Math.hypot(i.x - p.x, i.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? i : b), null);
+    if (tid && !t) return;
+    if (t && P.raw('free') !== false) {
+      const busy = rt.instances.some((i) => i !== h && !i.dead && i.obj.id === h.obj.id && Math.abs(i.x - t.x) < Math.abs(t.w) / 2 && Math.abs(i.y - t.y) < Math.abs(t.h) / 2);
+      if (busy) return; // lugar ocupado: continua no dedo
+    }
+    rt.dropHeld(t);
+  },
+});
+defAct('touch.unhold', {
+  cat: 'touch', label: 'Tirar do dedo', text: 'Tirar do dedo ({how})', icon: 'touch',
+  params: [{ id: 'how', label: 'como', type: 'choice', default: 'cancel', options: [{ value: 'cancel', label: 'cancelar (a cópia some)' }, { value: 'here', label: 'deixar onde está' }] }],
+  run: (rt, _, P) => { if (rt.held && !rt.held.dead) rt.dropHeld(null, P.raw('how') !== 'here'); },
+});
 defCond('touch.swipe', {
   cat: 'touch', label: 'Ao deslizar o dedo', text: 'Ao deslizar o dedo para {dir}', trigger: true, icon: 'swipe',
   params: [{ id: 'dir', label: 'direção', type: 'choice', options: DIRECTIONS, default: 'left' }],

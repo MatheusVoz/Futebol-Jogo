@@ -25,6 +25,7 @@ import { drawKind, drawBackground } from './render.js';
 import { drawPixelText, setSmoothText } from './pixelfont.js';
 import { Ease, loadImage, clamp } from '../core/util.js';
 import { SONGS } from '../assets/sounds.js';
+import { enterLook, motionAt } from './motion.js';
 
 let INST_UID = 0;
 
@@ -64,6 +65,14 @@ export class Instance {
     this.homeX = this.x; this.homeY = this.y;
     // comportamentos
     this.behs = obj.behaviors.map((b) => ({ type: b.type, enabled: b.enabled !== false, params: { ...behaviorDefaults(b.type), ...b.params } }));
+    // efeito de início e animação de movimento
+    const en = obj.props.enter;
+    this.enter = en && en.type && en.type !== 'none' ? { type: en.type, dur: Math.max(0.1, +en.dur || 0.6), t: -Math.max(0, +en.delay || 0) } : null;
+    // movimento por keyframes: o da cena (desta instância) ou, nas cópias criadas, o do objeto
+    const okM = (m) => m && m.keys && m.keys.length > 1 && m.on !== false;
+    this.motion = okM(d.motion) ? d.motion : okM(obj.motion) ? obj.motion : null;
+    this.mCopy = !!this.motion && !okM(d.motion);
+    this.motionT = 0; this.mLast = null;
   }
 
   get isHud() { return this.rt.layerById[this.layer]?.hud; }
@@ -184,6 +193,51 @@ export class Runtime {
     return typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0);
   }
 
+  /** Anda a animação de movimento (soma a diferença, então eventos e comportamentos continuam valendo). */
+  _stepMotion(inst, dt) {
+    inst.motionT += dt;
+    const m = motionAt(inst.motion, inst.motionT);
+    const L = inst.mLast || { x: 0, y: 0, a: 0, s: 1, o: 1 };
+    const fx = inst.mCopy && inst.flip ? -1 : 1; // cópia virada para o outro lado: caminho espelhado
+    inst.x += (m.x - L.x) * fx; inst.y += m.y - L.y;
+    inst.angle += m.a - L.a;
+    const ks = Math.max(0.001, m.s) / Math.max(0.001, L.s);
+    inst.w *= ks; inst.h *= ks;
+    if (L.o > 0.001) inst.opacity = clamp(inst.opacity * (m.o / L.o), 0, 1);
+    else inst.opacity = clamp(m.o, 0, 1);
+    inst.mLast = m;
+  }
+
+  /** Posição no mundo de um ponto (pivô) do objeto; sem nome ou não achado = centro. */
+  pointOf(inst, name) {
+    const pts = inst.obj.points || [];
+    const key = String(name || '').toLowerCase();
+    const p = key ? pts.find((q) => q.id === name || String(q.name).toLowerCase() === key) : null;
+    if (!p) return { x: inst.x, y: inst.y };
+    let lx = p.x * inst.w, ly = p.y * inst.h;
+    if (inst.flip) lx = -lx;
+    const a = (inst.angle * Math.PI) / 180;
+    if (a) { const c = Math.cos(a), s2 = Math.sin(a); const rx = lx * c - ly * s2, ry = lx * s2 + ly * c; lx = rx; ly = ry; }
+    return { x: inst.x + lx, y: inst.y + ly };
+  }
+
+  // ------------------------------------------------------------ dedo
+  /** Solta o que está no dedo: no meio de `target`, onde está, ou cancela. */
+  dropHeld(target, cancel = false) {
+    const h = this.held;
+    this.held = null;
+    if (!h || h.dead) return;
+    h.held = false;
+    if (cancel) {
+      if (h.heldCopy) this.destroy(h);
+      else if (h.heldFrom) { h.x = h.heldFrom.x; h.y = h.heldFrom.y; }
+      return;
+    }
+    if (target) { h.x = target.x; h.y = target.y; h.z = this.zCounter++; }
+    h.homeX = h.x; h.homeY = h.y;
+    this.placedNow = { inst: h, frame: this.frame };
+  }
+
   // ------------------------------------------------------------ vídeos
   /**
    * Vídeo de uma instância (toca mudo; o fim segue a escolha: repetir, parar ou sumir).
@@ -202,9 +256,22 @@ export class Runtime {
       v.muted = !withSound; v.defaultMuted = !withSound;
       if (withSound) v.removeAttribute('muted');
       // alguns celulares só decodificam vídeos que estão na página
-      Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
-      document.body.appendChild(v);
-      sh = { v, key, insts: new Set(), done: false, chroma: im.key, cv: null, lastT: -1 };
+      const c = this.canvas, p = c && c.parentNode;
+      const dom = !im.key && !!p && typeof c.getBoundingClientRect === 'function';
+      if (dom) {
+        // fica atrás do canvas; o desenho abre um buraco onde o vídeo aparece
+        Object.assign(v.style, { position: 'absolute', left: '0', top: '0', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none', transformOrigin: '0 0', objectFit: 'fill', zIndex: '0', margin: '0', padding: '0', border: '0', maxWidth: 'none', maxHeight: 'none' });
+        const ps = getComputedStyle(p);
+        if (ps.position === 'static') p.style.position = 'relative';
+        const cs = getComputedStyle(c);
+        if (cs.position === 'static') c.style.position = 'relative';
+        if (cs.zIndex === 'auto') c.style.zIndex = '1';
+        p.insertBefore(v, c);
+      } else {
+        Object.assign(v.style, { position: 'fixed', left: '-10px', top: '-10px', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+        document.body.appendChild(v);
+      }
+      sh = { v, key, insts: new Set(), done: false, chroma: im.key, cv: null, lastT: -1, dom };
       v.addEventListener('ended', () => {
         sh.done = true;
         for (const i of sh.insts) {
@@ -959,9 +1026,17 @@ export class Runtime {
       }
     }
 
+    // o que está no dedo segue o dedo
+    if (this.held) {
+      const h = this.held;
+      if (h.dead) this.held = null;
+      else { const p = this.screenToWorld(this.input.lastX, this.input.lastY, this.layerById[h.layer]); h.x = p.x; h.y = p.y; }
+    }
     // animações, piscar, tweens
     for (const inst of this.instances) {
       inst.created = false;
+      if (inst.enter) { inst.enter.t += dt; if (inst.enter.t >= inst.enter.dur) inst.enter = null; }
+      if (inst.motion && !inst.held) this._stepMotion(inst, dt);
       if (inst.blinkT > 0) inst.blinkT -= dt;
       const a = inst.animDef();
       if (a && a.frames.length > 1 && !inst.animPaused) {
@@ -1199,6 +1274,8 @@ export class Runtime {
   // ------------------------------------------------------------ desenho
   draw() {
     this.resize();
+    this._drawNo = (this._drawNo || 0) + 1;
+    this._vidRect = null;
     const g = this.g, v = this.view, c = this.cam;
     const cw = this.canvas.width, ch = this.canvas.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1277,6 +1354,8 @@ export class Runtime {
     if (this.msg) this._drawMessage(g, cw, ch);
     if (v.clip) g.restore();
     if (this.trans) this._drawTrans(g, cw, ch);
+    // vídeos que não apareceram neste quadro somem
+    for (const sh of this.videos.values()) if (sh.shown && sh.drawn !== this._drawNo) this._hideVideoDom(sh);
   }
 
   _cdBeep(last) {
@@ -1455,10 +1534,65 @@ export class Runtime {
       max = Number(this.eval(obj.props.max || '100', inst, null)) || 1;
       ratio = value / max;
     }
+    let w = inst.w, h = inst.h, angle = inst.angle, opacity = inst.opacity;
+    if (inst.enter) {
+      const e = inst.enter;
+      if (e.t < 0) return; // ainda esperando para entrar
+      const L = enterLook(e.type, e.t / e.dur, Math.max(160, Math.abs(inst.w) * 1.5));
+      x += L.dx; y += L.dy; w *= L.s; h *= L.s; angle += L.a; opacity *= L.o;
+      if (opacity <= 0.002 || Math.abs(w) < 0.01) return;
+    }
+    const sh = inst.videoShare;
+    if (sh && sh.dom && sh.insts.size === 1 && !this.noDomVideo) { this._drawVideoDom(g, sh, x, y, w, h, angle, inst.flip, opacity); return; }
     drawKind(g, obj, {
-      x, y, w: inst.w, h: inst.h, angle: inst.angle, flip: inst.flip, opacity: inst.opacity,
+      x, y, w, h, angle, flip: inst.flip, opacity,
       text, ratio, value, max, pressed: inst.pressed, knobX: inst.knobX, knobY: inst.knobY, tint: inst.tint,
     }, obj.kind === 'sprite' || obj.kind === 'tiled' ? inst.frameImage() : null);
+  }
+
+  /**
+   * Vídeo mostrado pelo próprio navegador (bem mais leve no celular que copiar
+   * cada quadro para o canvas): abre um buraco no desenho e põe o <video> atrás,
+   * exatamente no lugar e no tamanho do objeto.
+   */
+  _drawVideoDom(g, sh, x, y, w, h, angle, flip, opacity) {
+    const v = sh.v;
+    w = Math.abs(w); h = Math.abs(h);
+    g.save();
+    g.translate(x, y);
+    if (angle) g.rotate((angle * Math.PI) / 180);
+    if (flip) g.scale(-1, 1);
+    const m = g.getTransform();
+    g.globalCompositeOperation = 'destination-out';
+    g.globalAlpha = Math.min(1, Math.max(0, opacity));
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.restore();
+    const r = this._vidRect || (this._vidRect = this._videoRect());
+    if (!r) return;
+    const k = r.k;
+    const st = v.style;
+    const tf = `matrix(${m.a * k},${m.b * k},${m.c * k},${m.d * k},${m.e * k + r.ox},${m.f * k + r.oy}) translate(${-w / 2}px,${-h / 2}px)`;
+    if (sh.tf !== tf) { st.transform = tf; sh.tf = tf; }
+    const ws = w + 'px', hs = h + 'px';
+    if (st.width !== ws) st.width = ws;
+    if (st.height !== hs) st.height = hs;
+    const os = String(Math.min(1, opacity));
+    if (st.opacity !== os) st.opacity = os;
+    sh.drawn = this._drawNo;
+    sh.shown = true;
+  }
+  /** Onde o canvas está, em relação ao elemento que guarda os vídeos. */
+  _videoRect() {
+    const c = this.canvas, p = c.parentNode;
+    if (!p || !p.getBoundingClientRect) return null;
+    const cr = c.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    if (!c.width || !cr.width) return null;
+    return { k: cr.width / c.width, ox: cr.left - pr.left - (p.clientLeft || 0) + (p.scrollLeft || 0), oy: cr.top - pr.top - (p.clientTop || 0) + (p.scrollTop || 0) };
+  }
+  _hideVideoDom(sh) {
+    const st = sh.v.style;
+    st.transform = 'none'; st.width = '2px'; st.height = '2px'; st.opacity = '0.01';
+    sh.tf = null; sh.shown = false;
   }
 
   _drawMessage(g, cw, ch) {

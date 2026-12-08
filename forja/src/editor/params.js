@@ -248,6 +248,11 @@ export function paramControl(param, value, onChange, ctx) {
       if (!anims.length) return h('div.muted', 'Este objeto não tem animações');
       return select(value || anims[0].value, anims, onChange);
     }
+    case 'point': {
+      const pts = ctx.obj && ctx.obj.points ? ctx.obj.points : [];
+      return h('div', select(value || '', [{ value: '', label: 'Centro' }, ...pts.map((q) => ({ value: q.id, label: q.name }))], onChange),
+        pts.length ? null : h('small.fh', 'Marque pontos no objeto: aba Objetos, card "Pontos".'));
+    }
     case 'behavior': {
       const list = ctx.obj ? ctx.obj.behaviors.map((b) => ({ value: b.type, label: BEHAVIORS[b.type]?.label || b.type })) : [];
       if (!list.length) return h('div.muted', 'Sem comportamentos');
@@ -339,6 +344,7 @@ function paramSeg(id, def, node, project) {
   if (!prm) return { chip: String(v ?? '') };
   switch (prm.type) {
     case 'object': { const o = project.objects[v]; return { chip: o ? o.name : 'nenhum', thumb: o ? objThumb(project, o) : null, kind: 'obj' }; }
+    case 'point': { const o = project.objects[node.obj]; const q = o && o.points ? o.points.find((x) => x.id === v) : null; return { chip: q ? q.name : 'centro' }; }
     case 'compare': return { t: ' ' + (COMPARE_OPS.find((o) => o.value === v)?.sym || v) + ' ' };
     case 'choice': return { chip: prm.options?.find((o) => String(o.value) === String(v))?.label ?? String(v) };
     case 'bool': return { chip: v === true || v === 'true' ? 'sim' : 'não' };

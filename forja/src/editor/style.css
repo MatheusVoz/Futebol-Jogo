@@ -728,3 +728,37 @@ h4 { margin: 18px 0 8px; font-size: 10.5px; }
 .vid-pv { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 8px; border-radius: 6px; background: repeating-conic-gradient(#333 0 25%, #444 0 50%) 0 0 / 16px 16px; }
 
 .tgl-row > span > b + small { display: block; margin-top: 2px; }
+
+/* animação de movimento */
+
+
+
+
+
+
+
+.mo-sum { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; }
+.mo-sum-tx { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.mo-sum-tx small { color: var(--mut, #8b8ba3); font-size: 12px; }
+
+/* pontos de pivô */
+.pt-stage { display: block; width: 100%; height: 300px; border-radius: 6px; border: 1px solid var(--line2); touch-action: none; margin: 6px 0 10px; }
+.pt-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.pt-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.pt-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; }
+.pt-row.on { border-color: var(--line2); background: var(--card2); }
+.pt-row .field { flex: 1; margin: 0; }
+
+/* keyframes na cena */
+.kbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: none; flex-direction: column; gap: 6px; background: #1d1e21f7; border: 1px solid var(--line2); border-radius: var(--r); padding: 8px; box-shadow: 0 8px 24px #0008; z-index: 5; }
+.kbar.show { display: flex; }
+.kbar.show ~ .scene-info { display: none; }
+.kb-row { display: flex; align-items: center; gap: 6px; }
+.kb-slot { display: contents; }
+.kb-time { font: 600 13px ui-monospace, Menlo, monospace; min-width: 44px; color: #ffb547; }
+.kb-tl { display: block; width: 100%; height: 44px; touch-action: none; border-radius: 4px; background: #100e17; }
+.kb-opts { flex-wrap: wrap; gap: 8px; }
+.kb-f { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--mut, #8b8ba3); }
+.kb-f .inp { min-width: 0; }
+.kb-f .num .inp { width: 46px; }
+.kb-tg { display: flex; align-items: center; gap: 6px; font-size: 12px; }

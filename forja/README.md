@@ -60,7 +60,9 @@ pergunta como usar:
 - **Vídeo:** o próprio vídeo toca dentro do jogo, liso, na velocidade certa e **com som** (dá para desligar). **Tirar o
   fundo** deixa transparente a cor lisa das bordas (fundo verde, azul, branco), com força fraca, média ou forte.
   O vídeo entra na qualidade original até 25 MB; maiores são regravados em 720p, com o som. No APK exportado o vídeo
-  vai como arquivo de vídeo de verdade (não como texto dentro do jogo), então o jogo abre e toca sem travar. Objetos iguais criados juntos dividem um só vídeo.
+  vai como arquivo de vídeo de verdade (não como texto dentro do jogo), então o jogo abre e toca sem travar. Na tela, o
+  vídeo é mostrado pelo próprio celular, atrás do desenho do jogo, em vez de ser copiado quadro a quadro, o que deixa
+  ele liso mesmo em aparelhos simples. Objetos iguais criados juntos dividem um só vídeo.
 - **GIF (animação):** o vídeo vira quadros de desenho, sem som (até 15 por segundo, no máximo 120), com velocidade
   ajustável e opção de tirar o fundo liso.
 
@@ -76,6 +78,25 @@ jogo. Ela entende tocar, encostar, pegar, pular em cima, cair no buraco, pontos 
 contagem. Do lado do "faz", entende morrer, sumir, ganhar pontos, perder vida, ir para a próxima fase, mostrar
 mensagem, tremer ou piscar a tela, efeitos de cortina, escurecer, clarão e círculo, parar a música, ficar super rápido e
 outros. Também entende "quando o vídeo acabar". Quando não entende uma frase, avisa em laranja o que falta.
+
+**Movimento com keyframes (na cena):** toque no objeto na cena e no botão **Movimento**. Mova a barrinha do tempo e
+arraste o objeto para onde ele deve estar naquele momento: o keyframe é criado sozinho, e o caminho aparece tracejado
+na cena. Também dá para girar e mudar o tamanho em cada keyframe, escolher a duração, se o movimento acontece uma vez,
+repete ou vai e volta, e usar movimentos prontos (círculo, oito, vai e volta, pulinho...). Ligando "Cópias criadas nos
+eventos também", as cópias criadas pelos eventos (por exemplo, cada ervilha disparada) fazem o mesmo caminho a partir
+de onde nasceram.
+
+**Efeito de início:** no objeto, escolha como ele aparece quando a cena começa ou quando é criado: fade in, zoom,
+pulo, entrando por um lado, caindo de cima, girando ou caindo e quicando, com duração e espera.
+
+**Pontos (pivô):** no objeto, toque em **Marcar pontos** e arraste o ponto para o lugar certo, como a boca da planta.
+Crie quantos pontos quiser, cada um com um nome. Nos eventos, use **Criar outro objeto no ponto (pivô)**, por exemplo:
+"A cada 1 segundo, Planta cria Ervilha no ponto Boca". O ponto acompanha o objeto quando ele gira ou é espelhado.
+
+**Pegar com o dedo (como escolher uma carta e plantar):** nos eventos, "Ao tocar em Carta" com a ação **Objeto fica no
+dedo** faz uma cópia da planta seguir o dedo. Depois, "Ao tocar em Canteiro" com **Soltar o que está no dedo em
+Canteiro** coloca a planta no meio do canteiro tocado (e, se quiser, só se ele estiver vazio). Também há a condição
+**Tem algo no dedo**, o gatilho **Quando colocar o que estava no dedo** e a ação **Tirar do dedo** (cancelar).
 
 **Tipos de cena:** ao criar uma cena, escolha Fase, Menu ou carregamento, ou Cutscene. Toda cena nova começa vazia:
 sem objetos e sem eventos prontos, só com o que você colocar.

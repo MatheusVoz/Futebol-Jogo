@@ -170,6 +170,8 @@ export function addObject(p, def) {
     vars: clone(def.vars || []),
     collision: clone(def.collision || { x: 0, y: 0, w: 1, h: 1 }),
     library: def.library || null,
+    ...(def.motion ? { motion: clone(def.motion) } : {}),
+    ...(def.points ? { points: clone(def.points) } : {}),
   };
   p.objects[id] = o;
   p.objectOrder.push(id);
