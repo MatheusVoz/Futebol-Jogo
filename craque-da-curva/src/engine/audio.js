@@ -1,4 +1,8 @@
-// Sons sintetizados (WebAudio): chute, trave, rede, apito, torcida, interface.
+// Sons (WebAudio): chute, trave, rede, apito e interface sintetizados; torcida com gravações reais:
+//   crowd_roar.mp3: "Arrowhead Stadium crowd noise", de Kj1595, Wikimedia Commons, CC BY-SA 4.0
+//   crowd_ooh.mp3: "Ohhh ahhh", de starlite, Wikimedia Commons, domínio público
+import roarMp3 from '../assets/sound/crowd_roar.mp3';
+import oohMp3 from '../assets/sound/crowd_ooh.mp3';
 export class Sfx {
   constructor() { this.ctx = null; this.volume = 1; this.musicOn = true; }
   ensure() {
@@ -14,6 +18,9 @@ export class Sfx {
     this.white = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const w2 = this.white.getChannelData(0); for (let i = 0; i < len; i++) w2[i] = Math.random() * 2 - 1;
     this.startCrowd();
+    this.samples = {};
+    const dec = (k, u8) => { const b = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength); this.ctx.decodeAudioData(b, (buf) => { this.samples[k] = buf; if (k === 'roar') this.startRealCrowd(); }, () => {}); };
+    dec('roar', roarMp3); dec('ooh', oohMp3);
     return true;
   }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
@@ -48,11 +55,30 @@ export class Sfx {
     const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
     const f2 = this.ctx.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 500; f2.gain.value = 6;
     this.crowdGain = this.ctx.createGain(); this.crowdGain.gain.value = 0.12;
-    n.connect(f); f.connect(f2); f2.connect(this.crowdGain); this.crowdGain.connect(this.master); n.start();
+    n.connect(f); f.connect(f2); f2.connect(this.crowdGain); this.crowdGain.connect(this.master); n.start(); this.synthCrowd = n;
+  }
+  startRealCrowd() {
+    // ambiente: gravação real de estádio em laço, abafada, no lugar do ruído sintetizado
+    const src = this.ctx.createBufferSource(); src.buffer = this.samples.roar; src.loop = true;
+    const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+    const g = this.ctx.createGain(); g.gain.value = 0.35;
+    src.connect(f); f.connect(g); g.connect(this.crowdGain);
+    if (this.synthCrowd) { try { this.synthCrowd.stop(); } catch (e) { /* ok */ } }
+    src.start(0, Math.random() * 8);
+  }
+  playSample(k, peak, attack, hold, release, rate = 1) {
+    const buf = this.samples && this.samples[k]; if (!buf) return false;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate; src.loop = buf.duration < attack + hold + release;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + attack + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+    src.connect(g); g.connect(this.master); src.start(t, k === 'roar' ? Math.random() * 6 : 0); src.stop(t + attack + hold + release + 0.1);
+    return true;
   }
   crowd(level) { if (!this.ctx || !this.crowdGain) return; this.crowdGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.4); }
   cheer() {
     if (!this.ensure()) return; const t = this.ctx.currentTime;
+    if (this.playSample('roar', 0.9, 0.2, 2.2, 2.5)) return;
     const n = this.ctx.createBufferSource(); n.buffer = this.white; n.loop = true;
     const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.5;
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.35); g.gain.exponentialRampToValueAtTime(0.25, t + 2.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5);
@@ -60,6 +86,7 @@ export class Sfx {
   }
   ooh() {
     if (!this.ensure()) return; const t = this.ctx.currentTime;
+    if (this.playSample('ooh', 0.8, 0.05, 1.6, 0.8)) return;
     const n = this.ctx.createBufferSource(); n.buffer = this.white; n.loop = true;
     const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(380, t + 1.2);
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);

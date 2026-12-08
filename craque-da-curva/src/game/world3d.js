@@ -7,15 +7,16 @@ import { Ball } from '../world/ball.js';
 import { Kicker, Keeper, Wall, Defender } from './actors.js';
 import { CameraRig } from './camera.js';
 import { PathLine, BallTrail, Confetti, Targets } from './fx.js';
-import { loadCharacterAssets, CHAR_CFG } from '../chars/player.js';
+import { loadCharacterAssets, CHAR_CFG, setPlayerBlobs } from '../chars/player.js';
 import * as Poses from '../chars/poses.js';
 
 export class World3D {
   constructor(canvas, { quality = 'alta' } = {}) {
     this.quality = quality;
     this.renderer = createRenderer(canvas, { quality });
-    CHAR_CFG.kickerLod = quality === 'baixa' ? 1 : 0;
-    CHAR_CFG.hairShadow = quality !== 'baixa';
+    CHAR_CFG.kickerLod = 0;
+    CHAR_CFG.hairShadow = quality === 'alta';
+    setPlayerBlobs(quality !== 'alta');
     // resolução adaptativa: se o aparelho não segurar ~40 fps, reduz a densidade de pixels
     this.prMax = this.renderer.getPixelRatio(); this.perf = { n: 0, acc: 0, cool: 4 };
     this.scene = new THREE.Scene();
@@ -83,7 +84,13 @@ export class World3D {
     const avg = P.acc / P.n; P.n = 0; P.acc = 0;
     if (P.cool > 0) { P.cool--; return; }
     const pr = this.renderer.getPixelRatio();
-    if (avg > 1 / 40 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); P.cool = 1; }
+    if (avg > 1 / 40 && pr > 0.75) { this.renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); this.resize(); P.cool = 1; }
+    else if (avg > 1 / 40 && this.renderer.shadowMap.enabled) {
+      // ainda lento: desliga as sombras de verdade e usa os discos
+      this.renderer.shadowMap.enabled = false; this.stadium.sun.castShadow = false; setPlayerBlobs(true);
+      this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+      P.cool = 2;
+    }
     else if (avg < 1 / 58 && pr < this.prMax) { this.renderer.setPixelRatio(Math.min(this.prMax, pr + 0.25)); this.resize(); P.cool = 3; }
   }
   frame(dt) {

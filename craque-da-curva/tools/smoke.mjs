@@ -30,8 +30,6 @@ try {
   await click('JOGAR');                       // título
   await click('VUL', { exact: true });        // escolhe um time
   await click('CONFIRMAR');
-  await p.locator('input.inp').first().fill('Teste');
-  await click('COMEÇAR A JOGAR');
   await click('PEGAR');                       // recompensa diária
   await shot('home');
   // carreira -> fase 1 -> pausa -> sair

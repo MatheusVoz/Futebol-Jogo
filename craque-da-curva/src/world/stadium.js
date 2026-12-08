@@ -237,7 +237,7 @@ export class Stadium {
     const hemi = new THREE.HemisphereLight(0xd6e6ff, 0x3d5a2f, 0.95);
     this.scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff1dc, 2.7);
-    sun.castShadow = quality !== 'baixa';
+    sun.castShadow = quality === 'alta';
     const ms = quality === 'alta' ? 2048 : 1024;
     sun.shadow.mapSize.set(ms, ms);
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 });

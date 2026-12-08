@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export function createRenderer(canvas, { quality = 'alta' } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'baixa', powerPreference: 'high-performance', preserveDrawingBuffer: false });
-  const maxPR = quality === 'alta' ? 2 : quality === 'media' ? 1.5 : 1;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'alta', powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  const maxPR = quality === 'alta' ? 1.75 : quality === 'media' ? 1.25 : 1;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPR));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = quality !== 'baixa';
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = quality === 'alta';
   renderer.shadowMap.type = THREE.PCFShadowMap;
   return renderer;
 }

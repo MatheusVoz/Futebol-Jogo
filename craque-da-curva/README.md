@@ -22,7 +22,7 @@ Bônus de pontos: no ângulo, cantinho, curva insana ou impossível, de longe, p
 alvo, sequência de gols (até x2).
 
 ## Modos
-- **Carreira:** 40 fases em 4 mundos (Várzea, Estadual, Nacional, Lendas). Faltas, pênaltis, jogadas individuais,
+- **Carreira:** 100 fases em 10 mundos (de Várzea a Lendas). Faltas, pênaltis, jogadas individuais,
   tiro ao alvo, barreira que pula e se mexe, e faltas quase da linha de fundo. Até 3 estrelas por fase.
 - **Campeonatos:** Copa Regional, Liga Nacional, Copa Continental e Mundial de Clubes. Chave com 8 times (quartas,
   semifinal e final). Em cada jogo você tem 5 chances e o adversário também ataca. Empate vai para os pênaltis.
@@ -60,6 +60,8 @@ aparecem no jogo, em Ajustes > Créditos das imagens.
 | Fundo e cartões do menu | `bg_menu.jpg`, `card_career.jpg`, `card_training.jpg` | Panorama [Orlando Stadium](https://polyhaven.com/a/orlando_stadium), fotos de Dimitrios Savva e processamento de Greg Zaal |
 | Cartão de campeonatos | `card_cups.jpg` | Panorama Stadium 01 |
 | Bola Retrô de Couro | `ball_leather.bin`, `ball_diff.jpg`, `ball_nor_gl.jpg` | Modelo escaneado [Football](https://polyhaven.com/a/football), de Amal Kumar |
+
+Sons da torcida (`src/assets/sound/`): [Arrowhead Stadium crowd noise](https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav), de Kj1595 (Wikimedia Commons, CC BY-SA 4.0), e [Ohhh ahhh](https://commons.wikimedia.org/wiki/File:Ohhh_ahhh.ogg), de starlite (domínio público). A torcida nas arquibancadas é desenhada por script sobre a foto do estádio.
 
 Fontes: Barlow e Barlow Condensed (Jeremy Tribby), SIL Open Font License, via `@fontsource`. Motor 3D: three.js (MIT).
 

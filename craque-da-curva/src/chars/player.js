@@ -48,19 +48,18 @@ function eyeMaterial(iris) {
   const key = new THREE.Color(iris).getHexString();
   if (!eyeMats.has(key)) {
     const ic = new THREE.Color(iris);
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uIris = { value: ic };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEP = normalize(position);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nvarying vec3 vEP;')
         .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `float zz = vEP.z;
-vec3 ec = vec3(0.93, 0.92, 0.9);
-ec = mix(ec, uIris, smoothstep(0.80, 0.83, zz));
-ec = mix(ec, uIris * 0.55, smoothstep(0.86, 0.9, zz) * 0.6);
-ec = mix(ec, vec3(0.02), smoothstep(0.93, 0.945, zz));
+// olho simples estilo desenho: escuro, com um ponto de brilho
+vec3 ec = uIris * 0.25 + vec3(0.03);
+ec = mix(ec, vec3(0.01), smoothstep(0.75, 0.9, zz));
 vec4 diffuseColor = vec4( ec, opacity );`);
     };
-    m.customProgramCacheKey = () => 'eyemat-v1';
+    m.customProgramCacheKey = () => 'eyemat-v2';
     eyeMats.set(key, m);
   }
   return eyeMats.get(key);
@@ -99,6 +98,18 @@ export function makeShirtDecal({ number = 10, name = '', crest = null, sponsor =
 
 // configuração global de detalhe (definida pelo World3D conforme a qualidade gráfica)
 export const CHAR_CFG = { kickerLod: 0, hairShadow: true };
+// sombra simples (disco) sob cada jogador: usada quando as sombras de verdade estão desligadas
+let BLOB = null;
+function blobParts() {
+  if (BLOB) return BLOB;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(0.9, 0.9); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  BLOB = { geo, mat }; return BLOB;
+}
+export function setPlayerBlobs(on) { blobParts().mat.visible = on; }
 
 export class Player {
   // look: { skin, hair, hairColor, beard, iris, kit, boots, gloves, number, name, crest, sponsor, cosmetics:{hat,mask} }
@@ -124,6 +135,8 @@ export class Player {
     mesh.castShadow = shadow; mesh.receiveShadow = false;
     this.mesh = mesh;
     this.root.add(mesh);
+    const B = blobParts(); this.blob = new THREE.Mesh(B.geo, B.mat); this.blob.position.y = 0.012; this.blob.renderOrder = 1;
+    this.mesh.add(this.blob);
     this.headGroup = new THREE.Group();
     this.bones.head.add(this.headGroup);
     this.pose = neutral();
@@ -153,7 +166,7 @@ export class Player {
     const em = eyeMaterial(look.iris || '#4a2e1a');
     for (const e of [EYE_L, EYE_R]) {
       const m = new THREE.Mesh(A.eye, em);
-      m.position.set(e[0] - JOINTS.head[0], e[1] - JOINTS.head[1], e[2] - JOINTS.head[2]);
+      m.position.set(e[0] - JOINTS.head[0], e[1] - JOINTS.head[1], e[2] - JOINTS.head[2] + 0.002); m.scale.set(1.3, 1.25, 1.1);
       this.headGroup.add(m);
     }
     const cos = look.cosmetics || {};

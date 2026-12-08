@@ -8,7 +8,7 @@ import { TEAMS, teamById, kitOf, randomLook } from './meta/teams.js';
 import { loadSave, writeSave, resetSave } from './meta/save.js';
 import { grant, rewardsFor, xpToNext, SKILL_INFO, MAX_SKILL, checkDaily } from './meta/progress.js';
 import { SHOP, findItem, bootColor, trailColor } from './meta/shop.js';
-import { WORLDS, LEVELS, starsFor, isUnlocked } from './meta/levels.js';
+import { WORLDS, LEVELS, MAX_STARS, starsFor, isUnlocked } from './meta/levels.js';
 import { CUPS, ROUNDS, newCupRun, opponentOf, advance, oppChance } from './meta/cups.js';
 import { HAIR_STYLES, BEARD_STYLES } from './chars/player.js';
 import { sfx } from './engine/audio.js';
@@ -204,7 +204,7 @@ export class App {
       h('div', { class: 'logo', style: { marginTop: '6vh' } }, h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA'), h('div', { class: 'bar' }), h('div', { class: 'c' }, 'Faltas e chutes de efeito')),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.1'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.2'),
     );
     this.show(el, null);
   }
@@ -237,7 +237,7 @@ export class App {
       if (s.team && s.team !== sel && s.cups.run) { s.cups.run = null; toast('Campeonato em andamento cancelado'); }
       s.team = sel; this.persist();
       this.refreshLook();
-      first ? this.appearance(true) : this.profile();
+      first ? this.home() : this.profile();
     };
     const el = h('div', { class: 'screen scrim' },
       this.header('Escolha seu time', first ? null : () => { this.refreshLook(); this.w.stadium.setCrowdColors([this.team().shirt, this.team().shirt2, this.team().trim]); this.profile(); }),
@@ -330,7 +330,7 @@ export class App {
       this.rotator(h('div', { class: 'grow' })),
       h('div', { class: 'col', style: { gap: '11px' } },
         h('div', { class: 'photocard', style: { backgroundImage: `url(${PHOTO.career})` }, onclick: () => { sfx.click(); this.career(); } }, h('i', { class: 'edge' }),
-          h('div', { class: 't' }, 'Carreira'), h('div', { class: 's' }, icon('star', 'mini'), `${this.totalStars()} de 120 estrelas`)),
+          h('div', { class: 't' }, 'Carreira'), h('div', { class: 's' }, icon('star', 'mini'), `${this.totalStars()} de ${MAX_STARS} estrelas`)),
         h('div', { class: 'photocard gold', style: { backgroundImage: `url(${PHOTO.cups})` }, onclick: () => { sfx.click(); this.cups(); } }, h('i', { class: 'edge' }),
           h('div', { class: 't' }, 'Campeonatos'), h('div', { class: 's' }, icon('trophy', 'mini'), run ? `Em andamento: ${ROUNDS[run.round]}` : 'Mata-mata com 8 times')),
         h('div', { class: 'row', style: { gap: '8px' } },
@@ -361,6 +361,8 @@ export class App {
         it('Gramado', 'Chão do mesmo panorama "Stadium 01", reprojetado de cima. Poly Haven, CC0.'),
         it('Fotos do menu', 'Panorama "Orlando Stadium", fotos de Dimitrios Savva e processamento de Greg Zaal. Poly Haven, CC0. Cartão de campeonatos: "Stadium 01".'),
         it('Bola Retrô de Couro', 'Modelo 3D escaneado "Football", de Amal Kumar. Poly Haven, CC0.'),
+        it('Som da torcida', '"Arrowhead Stadium crowd noise", de Kj1595, Wikimedia Commons, licença CC BY-SA 4.0. Reação "Ohhh ahhh", de starlite, Wikimedia Commons, domínio público.'),
+        it('Torcida nas arquibancadas', 'Desenhada pelo próprio jogo sobre a foto do estádio.'),
         it('Fontes', 'Barlow e Barlow Condensed, de Jeremy Tribby. SIL Open Font License.'),
         it('Motor 3D', 'three.js (licença MIT).'),
         it('Times e marcas', 'Todos os times, escudos, jogadores e patrocinadores são fictícios e desenhados pelo próprio jogo.')),
@@ -503,7 +505,7 @@ export class App {
         open ? h('div', {}, L.id) : icon('lock', 'mid'), open ? starsEl(st) : null));
     });
     const el = h('div', { class: 'screen dark' },
-      this.header('Carreira', () => this.home(), h('span', { class: 'pill' }, icon('star'), h('span', {}, `${this.totalStars()}/120`))),
+      this.header('Carreira', () => this.home(), h('span', { class: 'pill' }, icon('star'), h('span', {}, `${this.totalStars()}/${MAX_STARS}`))),
       h('div', { style: { marginTop: '10px' } }, tabs),
       h('div', { class: 'panel', style: { marginTop: '8px', borderColor: W.color, background: `linear-gradient(135deg, ${W.color}55, rgba(8,22,16,.9) 60%)` } },
         h('div', { class: 'row' }, h('div', { class: 'col grow', style: { gap: '3px' } }, h('div', { class: 'h1 title-l' }, `Mundo ${W.id}: ${W.name}`), h('div', { class: 'muted', style: { fontWeight: 700 } }, W.desc)),
@@ -559,7 +561,7 @@ export class App {
     const list = h('div', { class: 'col', style: { gap: '10px' } });
     CUPS.forEach((c) => {
       const locked = s.level < c.level, tro = s.cups.trophies[c.id] || 0;
-      const card = h('div', { class: 'panel row', style: { gap: '12px', cursor: 'pointer', pointerEvents: 'auto', position: 'relative', borderColor: c.color, background: `linear-gradient(120deg, ${c.color}50, rgba(8,22,16,.92) 55%)` }, onclick: () => {
+      const card = h('div', { class: 'panel row', style: { gap: '12px', cursor: 'pointer', pointerEvents: 'auto', position: 'relative', borderColor: c.color, background: `linear-gradient(120deg, ${c.color}50, rgba(20,60,180,.95) 55%)` }, onclick: () => {
         if (locked) { toast(`Chegue ao nível ${c.level}`); return; }
         sfx.click(); s.cups.run = newCupRun(c.id, s.team); this.persist(); this.cupBracket();
       } },
@@ -833,12 +835,12 @@ export class App {
       this.rotator(h('div', { class: 'grow', style: { minHeight: '24vh' } })),
       h('div', { class: 'panel col', style: { flex: '0 0 auto', maxHeight: '64vh', padding: '12px', gap: '10px' } },
         h('div', { class: 'row' }, levelBadge(s.level, frac), h('div', { class: 'col grow', style: { gap: '2px' } }, h('div', { class: 'h1 title-m' }, `${s.name}  #${s.number}`), h('div', { class: 'row', style: { gap: '6px' } }, h('img', { src: t.crestURL, style: { width: '22px', height: '22px' } }), h('span', { class: 'muted', style: { fontWeight: 800 } }, t.name)))),
-        h('div', { class: 'row' }, h('button', { class: 'btn sec small grow', onclick: () => { sfx.click(); this.appearance(false); } }, icon('user', 'mid'), 'VISUAL'), h('button', { class: 'btn sec small grow', onclick: () => { sfx.click(); this.teamSelect(false); } }, icon('shirt', 'mid'), 'TROCAR TIME')),
+        h('div', { class: 'row' }, h('button', { class: 'btn sec small grow', onclick: () => { sfx.click(); this.teamSelect(false); } }, icon('shirt', 'mid'), 'TROCAR TIME')),
         h('div', { class: 'scroll', style: { flex: '1' } },
           skills,
           h('div', { class: 'sect', style: { marginTop: '14px' } }, 'CONQUISTAS'), trophies,
           h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginTop: '10px' } },
-            statBox('GOLS', st.goals), statBox('CHUTES', st.shots), statBox('APROVEITAMENTO', `${acc}%`), statBox('MELHOR SEQUÊNCIA', st.bestStreak), statBox('PARTIDAS', st.matches), statBox('ESTRELAS', `${this.totalStars()}/120`)))),
+            statBox('GOLS', st.goals), statBox('CHUTES', st.shots), statBox('APROVEITAMENTO', `${acc}%`), statBox('MELHOR SEQUÊNCIA', st.bestStreak), statBox('PARTIDAS', st.matches), statBox('ESTRELAS', `${this.totalStars()}/${MAX_STARS}`)))),
     );
     this.show(el, () => this.home());
   }

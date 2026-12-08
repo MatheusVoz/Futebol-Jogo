@@ -55,17 +55,13 @@ if (rg == ${REGION.skin}) {
   if (vRest.y > 1.58 && vRest.z > 0.05) {
     float X = Pm.x, Y = vRest.y;
     float yb = 1.7158 + 0.0062 * sin(3.14159 * clamp((X - 0.011) / 0.046, 0.0, 1.0)) - 0.002 * clamp((X - 0.04) / 0.02, 0.0, 1.0);
-    float th = mix(0.0042, 0.0022, clamp((X - 0.012) / 0.045, 0.0, 1.0));
+    float th = mix(0.0058, 0.0036, clamp((X - 0.012) / 0.045, 0.0, 1.0));
     float bw = aaBand(Y - yb, -th, th) * aaBand(X, 0.0125, 0.058) * step(0.075, vRest.z);
     kc = mix(kc, uCol[10], bw * 0.92);
-    float up = length((vec2(X, Y) - vec2(0.0, 1.6272)) / vec2(0.0195, 0.0046));
-    float lo = length((vec2(X, Y) - vec2(0.0, 1.6172)) / vec2(0.0175, 0.0056));
-    float lip = (1.0 - smoothstep(0.85, 1.05, min(up, lo))) * step(0.085, vRest.z);
-    kc = mix(kc, uCol[0] * vec3(0.78, 0.52, 0.5), lip * 0.85);
-    float line = aaBand(Y, 1.6217, 1.6229) * (1.0 - smoothstep(0.016, 0.02, X)) * step(0.085, vRest.z);
-    kc = mix(kc, uCol[0] * vec3(0.35, 0.2, 0.18), line);
-    float cheek = 1.0 - smoothstep(0.0, 0.022, length(vec2(X - 0.048, Y - 1.662)));
-    kc = mix(kc, kc * vec3(1.05, 0.88, 0.86), cheek * 0.35);
+    // boca simples: um traço curto e levemente curvado
+    float my = 1.6225 + 0.0035 * (X / 0.016) * (X / 0.016);
+    float mouth = aaBand(Y - my, -0.0016, 0.0016) * (1.0 - smoothstep(0.014, 0.017, X)) * step(0.08, vRest.z);
+    kc = mix(kc, uCol[0] * vec3(0.45, 0.28, 0.25), mouth * 0.9);
   }
 }
 else if (rg == ${REGION.hands}) { kc = uCol[1]; rough = 0.6; }
@@ -114,7 +110,7 @@ vec4 diffuseColor = vec4( kc, opacity );`)
 float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
 totalEmissiveRadiance += uRim * rimF * uRimStrength;`);
   };
-  mat.customProgramCacheKey = () => 'kitmat-v2';
+  mat.customProgramCacheKey = () => 'kitmat-v3';
   return mat;
 }
 

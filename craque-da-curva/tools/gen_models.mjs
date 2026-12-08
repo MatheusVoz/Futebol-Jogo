@@ -79,15 +79,17 @@ const P = (f, bone, k = 0.02) => skin.push({ f, bone, k });
 const sides = (fn) => { fn('L', (p) => p, (d) => d); fn('R', mir, (d) => [-d[0], d[1], d[2]]); };
 
 // Tronco
-const pelvis = ellipsoid([0, 0.955, -0.012], [0.155, 0.112, 0.11]);
-const abdomen = ellipsoid([0, 1.105, 0.004], [0.138, 0.13, 0.098]);
-const ribcage = ellipsoid([0, 1.29, -0.008], [0.162, 0.165, 0.108]);
-const lats = ellipsoid([0, 1.315, -0.035], [0.172, 0.12, 0.088]);
-P(pelvis, 'hips', 0.04); P(abdomen, 'spine', 0.05); P(ribcage, 'chest', 0.05); P(lats, 'chest', 0.04);
+const pelvis = ellipsoid([0, 0.955, -0.012], [0.145, 0.112, 0.104]);
+const abdomen = ellipsoid([0, 1.105, 0.0], [0.155, 0.14, 0.102]);
+const ribcage = ellipsoid([0, 1.29, -0.008], [0.172, 0.165, 0.106]);
+const lats = ellipsoid([0, 1.33, -0.03], [0.19, 0.12, 0.09]);
+// bloco reto do tronco (sem cintura fina)
+const torsoBlock = (() => { const c = capsule([0, 1.07, 0], [0, 1.31, 0], 0.155); return (x, y, z) => c(x, y, (z + 0.008) * 1.5) / 1.25; })();
+P(pelvis, 'hips', 0.04); P(abdomen, 'spine', 0.05); P(torsoBlock, 'spine', 0.06); P(ribcage, 'chest', 0.05); P(lats, 'chest', 0.04);
 const torsoExtra = [];
 sides((s, m, md) => {
-  const glute = ellipsoid(m([0.066, 0.912, -0.058]), [0.08, 0.092, 0.074]); P(glute, 'hips', 0.03); torsoExtra.push({ f: glute, bone: 'hips', shirt: false });
-  const pec = ellipsoid(m([0.07, 1.318, 0.05]), [0.086, 0.066, 0.056]); P(pec, 'chest', 0.03); torsoExtra.push({ f: pec, bone: 'chest', shirt: true });
+  const glute = ellipsoid(m([0.06, 0.915, -0.05]), [0.068, 0.085, 0.06]); P(glute, 'hips', 0.03); torsoExtra.push({ f: glute, bone: 'hips', shirt: false });
+  const pec = ellipsoid(m([0.075, 1.33, 0.052]), [0.09, 0.058, 0.038]); P(pec, 'chest', 0.03); torsoExtra.push({ f: pec, bone: 'chest', shirt: true });
   const trapIn = capsule(m([0.045, 1.468, -0.032]), m([0.13, 1.437, -0.024]), 0.05); P(trapIn, 'chest', 0.03); torsoExtra.push({ f: trapIn, bone: 'chest', shirt: true });
   const trapOut = capsule(m([0.12, 1.44, -0.022]), m([0.175, 1.425, -0.016]), 0.052); P(trapOut, 'shoulder' + s, 0.03); torsoExtra.push({ f: trapOut, bone: 'shoulder' + s, shirt: true });
   const delt = ellipsoid(m([0.192, 1.402, -0.008]), [0.066, 0.074, 0.066]); P(delt, 'upperArm' + s, 0.03); torsoExtra.push({ f: delt, bone: 'upperArm' + s, shirt: true });
@@ -104,25 +106,10 @@ P(roundCone([0, 1.692, 0.09], [0, 1.655, 0.109], 0.009, 0.0135), 'head', 0.012);
 P(sphere([0, 1.654, 0.104], 0.011), 'head', 0.008);
 sides((s, m) => {
   P(ellipsoid(m([0.046, 1.67, 0.058]), [0.03, 0.022, 0.03]), 'head', 0.02);    // maçãs do rosto
-  P(ellipsoid(m([0.0105, 1.652, 0.1]), [0.0095, 0.008, 0.008]), 'head', 0.008); // asas do nariz
   P(ellipsoid(m([0.087, 1.678, -0.002]), [0.013, 0.03, 0.02]), 'head', 0.008);  // orelhas
 });
 P(capsule([-0.04, 1.719, 0.086], [0.04, 1.719, 0.086], 0.011), 'head', 0.02);  // arco das sobrancelhas
 const eyeSockets = [EYE_L, EYE_R].map((e) => sphere([e[0], e[1], e[2] + 0.005], 0.0158));
-// pálpebras: cobrem o topo e a base do globo ocular (olhar natural, sem "olho arregalado")
-sides((s, m) => {
-  const e = m(EYE_L);
-  const up = ellipsoid([e[0], e[1] + 0.0012, e[2] + 0.0008], [0.0168, 0.0142, 0.0141]);
-  const upCut = half([0, e[1] + 0.0042, 0], [0, -1, 0]);
-  skin.push({ f: (x, y, z) => Math.max(up(x, y, z), upCut(x, y, z)), bone: 'head', k: 0.004, lid: true });
-  const lo = ellipsoid([e[0], e[1] - 0.001, e[2] + 0.0004], [0.0158, 0.0132, 0.0134]);
-  const loCut = half([0, e[1] - 0.0072, 0], [0, 1, 0]);
-  skin.push({ f: (x, y, z) => Math.max(lo(x, y, z), loCut(x, y, z)), bone: 'head', k: 0.004, lid: true });
-});
-// volume dos lábios (a cor é pintada no shader)
-P(ellipsoid([0, 1.6275, 0.0955], [0.02, 0.0058, 0.0075]), 'head', 0.006);
-P(ellipsoid([0, 1.6175, 0.0935], [0.018, 0.0062, 0.0075]), 'head', 0.006);
-
 // Braços (pele) + mãos
 const hands = [];  // { f, bone }
 sides((s, m, md) => {
@@ -153,7 +140,7 @@ sides((s, m, md) => {
 // ---------------------------------------------------------------- roupas
 // Camisa: tronco inflado, barra na cintura, gola aberta, mangas curtas.
 const SHIRT_T = 0.011;
-const shirtTorsoParts = [pelvis, abdomen, ribcage, lats, ...torsoExtra.filter((t) => t.shirt).map((t) => t.f)];
+const shirtTorsoParts = [pelvis, abdomen, ribcage, lats, torsoBlock, ...torsoExtra.filter((t) => t.shirt).map((t) => t.f)];
 const shirtHem = half([0, 0.885, 0], [0, -1, 0]);       // mantém y >= 0.885
 const sleeves = [];
 sides((s, m, md) => {
@@ -524,7 +511,7 @@ const beardStyles = {
 // ---------------------------------------------------------------- execução
 const t0 = Date.now();
 const bmin = [-0.7, -0.004, -0.2], bmax = [0.7, 1.83, 0.24];
-for (const [file, h, ref] of [['body0.bin', 0.0095, 2], ['body1.bin', 0.017, 1]]) {
+for (const [file, h, ref] of [['body0.bin', 0.0125, 2], ['body1.bin', 0.022, 1]]) {
   const m = refineBorders(surfaceNets(bodySDF, bmin, bmax, h), bodySDF, regionAt, h, ref);
   const size = writeMesh(file, m, { skinned: true, regionFn: regionAt, weightFn: weightsAt });
   console.log(`${file}: ${m.verts.length} vértices, ${m.tris.length} triângulos, ${(size / 1024).toFixed(0)} KB (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
@@ -540,12 +527,12 @@ function dropHidden(m, inside) {
 }
 const insideHead = (v) => skinSDF(v[0], v[1], v[2]) < -0.0035;
 for (const [name, f] of Object.entries(hairStyles)) {
-  const m = dropHidden(surfaceNets(f, hmin, hmax, 0.0045), insideHead);
+  const m = dropHidden(surfaceNets(f, hmin, hmax, 0.006), insideHead);
   writeMesh(`hair_${name}.tmp`, m, { skinned: false }); names.push(`hair_${name}.tmp`);
   console.log(`cabelo ${name}: ${m.verts.length} vértices`);
 }
 for (const [name, f] of Object.entries(beardStyles)) {
-  const m = dropHidden(surfaceNets(f, [-0.11, 1.55, -0.02], [0.11, 1.72, 0.14], 0.0032), insideHead);
+  const m = dropHidden(surfaceNets(f, [-0.11, 1.55, -0.02], [0.11, 1.72, 0.14], 0.0045), insideHead);
   writeMesh(`beard_${name}.tmp`, m, { skinned: false }); names.push(`beard_${name}.tmp`);
   console.log(`barba ${name}: ${m.verts.length} vértices`);
 }
