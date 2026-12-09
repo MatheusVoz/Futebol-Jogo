@@ -1,6 +1,8 @@
 // Câmera: mira atrás da bola (estilo da referência), segue o voo e mostra a comemoração.
 import * as THREE from 'three';
 
+const GOAL_LOOK = new THREE.Vector3(0, 1.2, 0);
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera; this.mode = 'aim';
@@ -19,7 +21,7 @@ export class CameraRig {
   }
   setAim(ball, dir, snap = false) {
     this.mode = 'aim';
-    const v = this.aimView(ball, dir);
+    const v = this.aimView(ball, dir, this._av || (this._av = {}));
     this.wantPos.copy(v.pos); this.wantLook.copy(v.look);
     if (snap) { this.pos.copy(v.pos); this.look.copy(v.look); }
   }
@@ -36,20 +38,17 @@ export class CameraRig {
     const k = 1 - Math.exp(-dt * 3.2);
     if (this.mode === 'follow' && this.ballObj) {
       const b = this.ballObj.pos;
-      const back = this.dir.clone().negate();
-      const want = b.clone().addScaledVector(back, 6.5).add(new THREE.Vector3(0, 2.6, 0));
+      const want = this.wantPos.copy(b).addScaledVector(this.dir, -6.5); want.y += 2.6;
       want.z = Math.max(want.z, 10.5); want.y = Math.max(want.y, 2.2);
       want.x = THREE.MathUtils.clamp(want.x, -14, 14);
-      this.wantPos.copy(want);
-      this.wantLook.copy(b).lerp(new THREE.Vector3(0, 1.2, 0), 0.25);
+      this.wantLook.copy(b).lerp(GOAL_LOOK, 0.25);
       this.pos.lerp(this.wantPos, 1 - Math.exp(-dt * 2.4));
       this.look.lerp(this.wantLook, 1 - Math.exp(-dt * 6));
     } else if (this.mode === 'dribble') {
       const b = this.ball;
-      const side = new THREE.Vector3(-this.dir.z, 0, this.dir.x);
-      const want = b.clone().addScaledVector(this.dir, -8.5).addScaledVector(side, 0.6).add(new THREE.Vector3(0, 7.2, 0));
-      this.wantPos.copy(want);
-      this.wantLook.copy(b).addScaledVector(this.dir, 7.5).add(new THREE.Vector3(0, 0.3, 0));
+      const dx = this.dir.x, dz = this.dir.z;
+      this.wantPos.set(b.x - dx * 8.5 - dz * 0.6, b.y + 7.2, b.z - dz * 8.5 + dx * 0.6);
+      this.wantLook.set(b.x + dx * 7.5, b.y + 0.3, b.z + dz * 7.5);
       this.pos.lerp(this.wantPos, k); this.look.lerp(this.wantLook, k);
     } else if (this.mode === 'goal') {
       const s = this.scorer;
@@ -65,7 +64,7 @@ export class CameraRig {
       this.pos.lerp(this.wantPos, k); this.look.lerp(this.wantLook, k);
     }
     this.camera.position.copy(this.pos);
-    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2); this.camera.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.2, (Math.random() - 0.5) * this.shake * 0.2, 0)); }
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2); this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.2; this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.2; }
     this.camera.lookAt(this.look);
   }
 }

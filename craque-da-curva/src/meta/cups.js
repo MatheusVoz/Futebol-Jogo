@@ -3,10 +3,10 @@
 import { TEAMS, teamById } from './teams.js';
 
 export const CUPS = [
-  { id: 'regional', name: 'Copa Regional', level: 1, prize: 600, bonus: 0, color: '#65a30d', keeper: [0.25, 0.4], wall: [2, 3] },
-  { id: 'nacional', name: 'Liga Nacional', level: 5, prize: 1200, bonus: 6, color: '#0ea5e9', keeper: [0.4, 0.58], wall: [3, 4] },
-  { id: 'continental', name: 'Copa Continental', level: 10, prize: 2200, bonus: 12, color: '#a855f7', keeper: [0.55, 0.72], wall: [4, 5] },
-  { id: 'mundial', name: 'Mundial de Clubes', level: 15, prize: 4000, bonus: 18, color: '#f59e0b', keeper: [0.7, 0.88], wall: [5, 6], reward: 'hat:louros' },
+  { id: 'regional', name: 'Copa Regional', level: 1, prize: 600, bonus: 0, color: '#65a30d', keeper: [0.4, 0.52], wall: [2, 3] },
+  { id: 'nacional', name: 'Liga Nacional', level: 5, prize: 1200, bonus: 6, color: '#0ea5e9', keeper: [0.55, 0.68], wall: [3, 4] },
+  { id: 'continental', name: 'Copa Continental', level: 10, prize: 2200, bonus: 12, color: '#a855f7', keeper: [0.68, 0.8], wall: [4, 5] },
+  { id: 'mundial', name: 'Mundial de Clubes', level: 15, prize: 4000, bonus: 18, color: '#f59e0b', keeper: [0.8, 0.94], wall: [5, 6], reward: 'hat:louros' },
 ];
 export const ROUNDS = ['Quartas de final', 'Semifinal', 'Final'];
 

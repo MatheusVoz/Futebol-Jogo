@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createRenderer, makeEnvironment } from '../engine/renderer.js';
 import { Stadium } from '../world/stadium.js';
+import { Sideline } from '../world/sideline.js';
 import { photoEnvironment } from '../world/backdrop.js';
 import { Ball } from '../world/ball.js';
 import { Kicker, Keeper, Wall, Defender, Mate } from './actors.js';
@@ -19,7 +20,7 @@ export class World3D {
     CHAR_CFG.hairShadow = quality === 'alta';
     setPlayerBlobs(quality !== 'alta');
     // resolução adaptativa: se o aparelho não segurar ~40 fps, reduz a densidade de pixels
-    this.prMax = this.renderer.getPixelRatio(); this.perf = { n: 0, acc: 0, cool: 4 };
+    this.prMax = this.renderer.getPixelRatio(); this.perf = { n: 0, acc: 0, cool: 1 };
     this.scene = new THREE.Scene();
     this.scene.environment = makeEnvironment(this.renderer);
     this.scene.environmentIntensity = 0.35;
@@ -29,6 +30,7 @@ export class World3D {
     this.rig = new CameraRig(this.camera);
     loadCharacterAssets();
     this.stadium = new Stadium(this.scene, { quality });
+    this.sideline = new Sideline(this.scene, quality);
     this.ball = new Ball('classica');
     this.scene.add(this.ball.mesh, this.ball.blob);
     this.pathLine = new PathLine(this.scene);
@@ -72,7 +74,11 @@ export class World3D {
       requestAnimationFrame(loop);
       const real = this.clock.getDelta();
       this.adapt(real);
-      const raw = Math.min(0.05, real);
+      // passo de tempo suavizado: o intervalo entre quadros oscila no celular e isso aparece como
+      // "tremidinha" no movimento; a média curta deixa a animação lisa sem atrasar o jogo
+      const r = Math.min(0.05, real);
+      this.sdt = this.sdt ? this.sdt + (r - this.sdt) * (Math.abs(r - this.sdt) > 0.02 ? 0.6 : 0.25) : r;
+      const raw = this.sdt;
       const dt = this.paused ? 0 : raw * this.timeScale;
       this.frame(dt);
     };
@@ -83,19 +89,19 @@ export class World3D {
     const P = this.perf;
     if (this.hidden || document.hidden || real > 0.5) return;
     P.n++; P.acc += real;
-    if (P.acc < 2.5) return;
+    if (P.acc < 1.5) return;
     const avg = P.acc / P.n; P.n = 0; P.acc = 0;
     if (P.cool > 0) { P.cool--; return; }
     const pr = this.renderer.getPixelRatio();
-    if (avg > 1 / 45 && pr > 0.6) { this.renderer.setPixelRatio(Math.max(0.6, pr - 0.15)); this.resize(); P.cool = 1; }
-    else if (avg > 1 / 45 && this.renderer.shadowMap.enabled) {
+    if (avg > 1 / 52 && pr > 0.6) { this.renderer.setPixelRatio(Math.max(0.6, pr - 0.15)); this.resize(); P.cool = 1; }
+    else if (avg > 1 / 52 && this.renderer.shadowMap.enabled) {
       // ainda lento: desliga as sombras de verdade e usa os discos
       this.renderer.shadowMap.enabled = false; this.stadium.sun.castShadow = false; setPlayerBlobs(true);
       this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
       P.cool = 2;
     }
     else if (avg > 1 / 32 && pr <= 0.6 && !this.slowReported) { this.slowReported = true; this.onSlow && this.onSlow(); }
-    else if (avg < 1 / 58 && pr < this.prMax) { this.renderer.setPixelRatio(Math.min(this.prMax, pr + 0.25)); this.resize(); P.cool = 3; }
+    else if (avg < 1 / 59 && pr < this.prMax) { this.renderer.setPixelRatio(Math.min(this.prMax, pr + 0.1)); this.resize(); P.cool = 4; }
   }
   frame(dt) {
     for (const u of this.updaters) u(dt);

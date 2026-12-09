@@ -30,13 +30,21 @@ Primeiro você cria a jogada, depois chuta. Cada jogada começa de um jeito:
 - **Lateral:** um companheiro cobra o arremesso, você domina e parte para o gol.
 - **Escanteio:** a bola é cruzada na área e você finaliza de cabeça ou de primeira.
 
-Os goleiros reagem rápido, leem a direção do chute e voam com os braços esticados; a sombra fica no chão durante o pulo.
+A área fica cheia: além dos zagueiros que vêm no bote, o rival tem marcadores por zona na grande área e na
+meia-lua, que acompanham a bola, apertam quando você chega perto e se jogam na frente do chute para bloquear.
+
+Os goleiros reagem rápido, leem a direção do chute, saem do gol no mano a mano e voam com os braços esticados
+(a sombra fica no chão durante o pulo). Só entra chute bem colocado, perto da trave. A bola sai mais rápida.
+
+### Comemoração
+Depois de cada gol aparece a escolha da comemoração: aviãozinho, joelhada, mão na orelha, dancinha, marra
+(braços cruzados), soco no ar, apontar pro céu ou pulo. A última escolhida fica como favorita.
 
 ## Modos
-- **Carreira:** 100 fases em 10 mundos (de Várzea a Lendas). Faltas, pênaltis, jogadas individuais,
-  tiro ao alvo, barreira que pula e se mexe, e faltas quase da linha de fundo. Até 3 estrelas por fase.
+- **Carreira:** 100 fases em 10 mundos (de Várzea a Lendas). A maioria das fases é de jogadas (meio, ponta,
+  lateral e escanteio), com algumas faltas, pênaltis e tiro ao alvo. Até 3 estrelas por fase.
 - **Campeonatos:** Copa Regional, Liga Nacional, Copa Continental e Mundial de Clubes. Chave com 8 times (quartas,
-  semifinal e final). Em cada jogo você tem 5 chances e o adversário também ataca. Empate vai para os pênaltis.
+  semifinal e final). Em cada jogo você tem 5 chances (quase todas jogadas) e o adversário também ataca. Empate vai para os pênaltis.
   O Mundial dá a Coroa de Louros.
 - **Treino:** faltas, chutes impossíveis (curva extra liberada), tiro ao alvo, pênaltis, jogadas e escanteios.
 
@@ -47,6 +55,9 @@ Os goleiros reagem rápido, leem a direção do chute e voam com os braços esti
   (óculos, viseira, herói, ninja, luchador, pintura de guerra...), chuteiras, bolas e rastros.
 - **Seu craque:** escolha o time, nome, número, pele, cabelo, cor do cabelo, barba e olhos.
 - Recompensa diária, estatísticas e troféus. O progresso fica salvo no aparelho.
+- **Uniformes:** cada camisa tem gola em V, painel lateral, marca esportiva fictícia, escudo, patrocinador e textura
+  de tecido, com padrões clássicos (listras, aros, faixa diagonal, meio a meio, tricolor, riscas finas).
+- **Beira do campo:** bancos de reservas dos dois times (com reservas e auxiliar) e gandulas atrás das placas.
 
 ## Desenvolvimento
 ```bash
@@ -61,7 +72,8 @@ Atalhos de teste no navegador: `dist/index.html?debug=falta` (também `penalti`,
 
 Desempenho: o gramado é pré-desenhado numa única textura (linhas, listras e desgaste), o estádio usa materiais leves,
 o fundo fotográfico é desenhado por último, os shaders são compilados antes da partida e a resolução cai sozinha
-quando o FPS baixa. Se o aparelho continuar lento, o jogo passa para a qualidade Baixa automaticamente.
+quando o FPS baixa de ~52. O passo de tempo é suavizado para o movimento não tremer, e os bonecos da beira do
+campo são malhas estáticas (sem esqueleto). Se o aparelho continuar lento, o jogo passa para a qualidade Baixa automaticamente.
 Para refazer a logo: `npm run build && node tools/make_logo.mjs`.
 
 ## Créditos das imagens e fontes

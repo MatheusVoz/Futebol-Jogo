@@ -29,19 +29,30 @@ export function setPlayerBlobs(on) { blobParts().mat.visible = on; }
 
 // ---------------------------------------------------------------- textura (atlas 256x256)
 // [0..128,0..128] rosto | [128..256,0..128] frente da camisa | [128..256,128..256] costas | [0..128,128..256] lateral da camisa
-const R = { face: [0, 0, 128, 128], front: [128, 0, 128, 128], back: [128, 128, 128, 128], side: [0, 128, 128, 128] };
+const R = { face: [0, 0, 128, 128], front: [128, 0, 128, 128], back: [128, 128, 128, 128], side: [0, 128, 64, 128], lower: [64, 128, 64, 128] };
 const WHITE_UV = [126 / 256, 1 - 126 / 256];  // pixel branco no canto do rosto (coberto pelo cabelo)
-function pattern(g, x, y, w, h, kit) {
+// n: quantas faixas cabem na largura (mantém a mesma largura física em todas as faces)
+function pattern(g, x, y, w, h, kit, n = 6) {
   g.fillStyle = kit.shirt; g.fillRect(x, y, w, h);
   g.fillStyle = kit.shirt2 || kit.shirt;
   const p = kit.pattern;
-  if (p === 'listras') for (let i = 0; i < 6; i++) { if (i % 2) g.fillRect(x + i * w / 6, y, w / 6, h); }
-  else if (p === 'aros') for (let i = 0; i < 6; i++) { if (i % 2) g.fillRect(x, y + i * h / 6, w, h / 6); }
-  else if (p === 'faixa') { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.75); g.fillRect(-w, -h * 0.13, w * 2, h * 0.26); g.restore(); }
+  if (p === 'listras') { const sw = w / n; const off = (w - Math.round(n) * sw) / 2; for (let i = 0; i < Math.ceil(n) + 1; i++) if (i % 2) g.fillRect(x + off + i * sw - sw / 2, y, sw, h); }
+  else if (p === 'aros') for (let i = 0; i < 7; i++) { if (i % 2) g.fillRect(x, y + i * h / 7, w, h / 7); }
+  else if (p === 'faixa') { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.75); g.fillRect(-w * 2, -h * 0.12, w * 4, h * 0.24); g.restore(); }
   else if (p === 'metades') g.fillRect(x + w / 2, y, w / 2, h);
-  else if (p === 'risca') for (let i = 0; i < 12; i++) g.fillRect(x + i * w / 12, y, Math.max(2, w / 48), h);
-  else if (p === 'ombros') g.fillRect(x, y, w, h * 0.25);
+  else if (p === 'risca') for (let i = 0; i < n * 2; i++) g.fillRect(x + (i + 0.5) * w / (n * 2), y, Math.max(1.5, w / 64), h);
+  else if (p === 'ombros') { g.fillRect(x, y, w, h * 0.22); g.fillStyle = kit.trim; g.fillRect(x, y + h * 0.22, w, 3); }
+  else if (p === 'tricolor') { g.fillRect(x + w / 3, y, w / 3, h); g.fillStyle = kit.trim; g.fillRect(x + 2 * w / 3, y, w / 3, h); }
   else if (p === 'xadrez') for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) g.fillRect(x + i * w / 4, y + j * h / 4, w / 4, h / 4);
+  else if (p === 'peito') g.fillRect(x, y + h * 0.18, w, h * 0.2);
+}
+// acabamento de tecido: luz em cima, sombra embaixo e trama fina
+function fabric(g, x, y, w, h) {
+  const gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.16)');
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(0,0,0,0.035)';
+  for (let yy = y + 1; yy < y + h; yy += 3) g.fillRect(x, yy, w, 1);
 }
 function drawAtlas(c, look) {
   const g = c.getContext('2d'); const kit = look.kit;
@@ -55,19 +66,32 @@ function drawAtlas(c, look) {
   g.fillStyle = 'rgba(120,50,40,0.85)'; g.fillRect(50, 96, 28, 6);
   g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(58, 74, 12, 14);   // nariz (sombra)
   g.fillStyle = '#ffffff'; g.fillRect(120, 120, 8, 8);
-  // camisa: padrão em todas as faces do tronco
-  for (const k of ['front', 'back', 'side']) { const r = R[k]; pattern(g, r[0], r[1], r[2], r[3], kit); }
-  // gola (faixa no alto da frente e das costas)
-  g.fillStyle = kit.trim; g.fillRect(128 + 44, 0, 40, 8); g.fillRect(128 + 44, 128, 40, 8);
-  // frente: escudo (lado esquerdo do jogador = direita da imagem), número pequeno e patrocinador
+  // camisa: padrão em todas as faces do tronco (mesma largura física das faixas)
+  pattern(g, 128, 0, 128, 128, kit, 6); pattern(g, 128, 128, 128, 128, kit, 6);
+  pattern(g, 0, 128, 64, 128, kit, 3.3); pattern(g, 64, 128, 64, 128, kit, 5.2);
+  // painel lateral (faixa da cor de acabamento descendo pela lateral)
+  g.fillStyle = kit.trim; g.fillRect(26, 128, 12, 128);
+  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(25, 128, 1, 128); g.fillRect(38, 128, 1, 128);
+  for (const [x, y, w, hh] of [[128, 0, 128, 128], [128, 128, 128, 128], [0, 128, 64, 128], [64, 128, 64, 128]]) fabric(g, x, y, w, hh);
+  // gola em V na frente, gola redonda atrás
+  g.fillStyle = kit.trim;
+  g.beginPath(); g.moveTo(128 + 40, 0); g.lineTo(128 + 88, 0); g.lineTo(128 + 64, 22); g.closePath(); g.fill();
+  g.fillStyle = look.skin; g.beginPath(); g.moveTo(128 + 47, 0); g.lineTo(128 + 81, 0); g.lineTo(128 + 64, 15); g.closePath(); g.fill();
+  g.fillStyle = kit.trim; g.fillRect(128 + 42, 128, 44, 7);
+  g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(128 + 42, 135, 44, 1);
+  // barra inferior da frente/costas (cós)
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(64, 250, 64, 6);
+  // frente: escudo (lado esquerdo do jogador = direita da imagem), marca de material esportivo, número e patrocinador
   const tc = kit.text || '#ffffff';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = tc; g.strokeStyle = 'rgba(0,0,0,0.35)';
-  if (look.crest) g.drawImage(look.crest, 128 + 82, 16, 26, 30);
-  g.font = '800 24px "Barlow Condensed", sans-serif'; g.fillText(String(look.number ?? 10), 128 + 32, 32);
-  if (look.sponsor) { g.save(); g.font = '800 30px "Barlow Condensed", sans-serif'; g.translate(128 + 64, 78); g.scale(Math.min(1, 108 / g.measureText(look.sponsor).width), 1); g.lineWidth = 3; g.strokeText(look.sponsor, 0, 0); g.fillText(look.sponsor, 0, 0); g.restore(); }
+  if (look.crest) g.drawImage(look.crest, 128 + 84, 18, 24, 28);
+  // marca fictícia (duas setinhas)
+  g.save(); g.strokeStyle = tc; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(128 + 22, 34); g.lineTo(128 + 30, 26); g.lineTo(128 + 38, 34); g.moveTo(128 + 22, 41); g.lineTo(128 + 30, 33); g.lineTo(128 + 38, 41); g.stroke(); g.restore();
+  if (look.sponsor) { g.save(); g.font = '800 30px "Barlow Condensed", sans-serif'; g.translate(128 + 64, 76); g.scale(Math.min(1, 104 / g.measureText(look.sponsor).width), 1); g.lineWidth = 3; g.strokeText(look.sponsor, 0, 0); g.fillText(look.sponsor, 0, 0); g.restore(); }
   // costas: nome e número grande
-  if (look.name) { g.save(); g.font = '800 22px "Barlow Condensed", sans-serif'; const t = look.name.toUpperCase(); g.translate(128 + 64, 128 + 26); g.scale(Math.min(1, 110 / g.measureText(t).width), 1); g.fillText(t, 0, 0); g.restore(); }
-  g.save(); g.font = '800 76px "Barlow Condensed", sans-serif'; g.lineWidth = 5; g.strokeText(String(look.number ?? 10), 128 + 64, 128 + 84); g.fillText(String(look.number ?? 10), 128 + 64, 128 + 84); g.restore();
+  if (look.name) { g.save(); g.font = '800 22px "Barlow Condensed", sans-serif'; const t = look.name.toUpperCase(); g.translate(128 + 64, 128 + 24); g.scale(Math.min(1, 110 / g.measureText(t).width), 1); g.fillText(t, 0, 0); g.restore(); }
+  g.save(); g.font = '800 76px "Barlow Condensed", sans-serif'; g.lineWidth = 5; g.strokeText(String(look.number ?? 10), 128 + 64, 128 + 82); g.fillText(String(look.number ?? 10), 128 + 64, 128 + 82); g.restore();
 }
 
 // ---------------------------------------------------------------- caixas
@@ -155,7 +179,7 @@ function buildBody(look) {
   else if (look.beard === 'bigode') B.box('head', new THREE.Vector3(0, 1.645, HEAD_C.z + 0.103), [0.08, 0.016, 0.012], null, hc);
   // tronco
   B.box('chest', new THREE.Vector3(0, 1.345, -0.008), [0.4, 0.27, 0.22], null, 'shirt', shirtTex, { py: 'trim' });
-  B.box('spine', new THREE.Vector3(0, 1.1, -0.004), [0.35, 0.23, 0.2], null, 'shirt', { pz: 'side', nz: 'side', px: 'side', nx: 'side' });
+  B.box('spine', new THREE.Vector3(0, 1.1, -0.004), [0.35, 0.23, 0.2], null, 'shirt', { pz: 'lower', nz: 'lower', px: 'side', nx: 'side' });
   B.box('hips', new THREE.Vector3(0, 0.935, -0.006), [0.36, 0.13, 0.215], null, 'shorts');
   for (const S of ['L', 'R']) {
     // braços: manga (camisa) + punho + antebraço + mão

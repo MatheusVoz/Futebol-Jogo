@@ -21,6 +21,7 @@ export class Match {
     const w = this.w, c = this.cfg;
     w.clearActors();
     w.ensureActors(c.myLook, c.keeperLook, c.wallLooks, c.defLooks || [], c.mateLooks || []);
+    w.sideline && w.sideline.setTeams(c.myTeam, c.oppTeam);
     if (!w.warmedMatch) { w.warmedMatch = true; w.warmup(); }
     w.ball.setSkin(c.ballSkin || 'classica');
     w.trail.setColor(c.trailColor || '#ffffff');
@@ -32,6 +33,7 @@ export class Match {
     this.next();
   }
   destroy() {
+    this.ui.closePicker && this.ui.closePicker();
     this.w.updaters.delete(this.upd);
     this.input.enabled = false; this.input.onStart = this.input.onMove = this.input.onEnd = null;
     this.overlay.clear(); this.w.timeScale = 1;
@@ -71,10 +73,11 @@ export class Match {
     w.keeper.setup(bp, wallSide);
     // zagueiros
     this.defs = [];
+    const specs = kind === 'jogada' ? [...(a.defenders || []).map((p) => [p, false]), ...(a.zones || []).map((p) => [p, true])] : [];
     w.defenders.forEach((d, idx) => {
-      const spec = kind === 'jogada' && a.defenders && a.defenders[idx];
-      d.root.visible = !!spec;
-      if (spec) { d.skill = a.defSkill ?? 0.5; d.setup(new THREE.Vector3(spec[0], 0, spec[1])); this.defs.push(d); }
+      const sp = specs[idx];
+      d.root.visible = !!sp;
+      if (sp) { d.skill = a.defSkill ?? 0.5; d.setup(new THREE.Vector3(sp[0][0], 0, sp[0][1]), sp[1]); this.defs.push(d); }
     });
     // companheiros (tabelas)
     this.mates = []; this.tabelas = 0; this.passMate = null;
@@ -166,6 +169,7 @@ export class Match {
     w.ball.followPath(path);
     w.keeper.onKick(w.ball);
     w.wall.onKick();
+    if (this.defs) for (const d of this.defs) if (d.zone || d.pos.z < w.ball.pos.z) d.tryBlock(path);
     sfx.kick(path.power);
     this.buzz(18);
     this.state = 'flight'; this.t = 0;
@@ -407,6 +411,19 @@ export class Match {
       }
       const ew = w.wall.collide(b);
       if (ew) { this.flags.blocked = true; sfx.touch(); }
+      if (this.defs && this.defs.length && b.mode !== 'held' && !this.flags.defBlock && this.shotFrom && b.pos.distanceTo(this.shotFrom) > 1.1) {
+        const d = this.defs.find((x) => x.hitBall(b));
+        if (d) {
+          // bola no zagueiro: desvia
+          this.flags.blocked = true; this.flags.defBlock = true;
+          const v = b.vel.length();
+          b.mode = 'free';
+          b.vel.set((b.pos.x - d.pos.x) * 4 + (Math.random() - 0.5) * 6, 1.5 + Math.random() * 3, Math.max(2, v * 0.25));
+          b.pos.z = d.pos.z + 0.55;
+          sfx.touch(); w.rig.shake = 0.4; this.buzz(25);
+          this.ui.pop(['BLOQUEOU!', 'NO ZAGUEIRO!', 'TRAVOU O CHUTE!'][Math.floor(Math.random() * 3)]);
+        }
+      }
       const ek = w.keeper.collide(b);
       if (ek) { this.flags.saved = true; this.flags.saveType = ek.type; sfx.touch(); w.rig.shake = 0.6; this.buzz(35); this.ui.pop(ek.type === 'catch' ? 'QUE DEFESA!' : ['ESPALMOU!', 'NA PONTA DOS DEDOS!', 'SALVOU!'][Math.floor(Math.random() * 3)]); if (ek.type === 'catch') { this.toResultLater(0.9); } }
       const evs = w.stadium.goal.collide(b, BALL_R);
@@ -468,6 +485,7 @@ export class Match {
     const f = this.flags;
     if (f.goal) return 'gol';
     if (f.saved) return 'defesa';
+    if (f.defBlock) return 'bloqueado';
     if (f.blocked) return 'barreira';
     if (f.post) return 'trave';
     return 'fora';
@@ -500,8 +518,18 @@ export class Match {
       }
       const mult = this.combo >= 4 ? 2 : this.combo === 3 ? 1.5 : this.combo === 2 ? 1.2 : 1;
       if (mult > 1) { bonus.push([`SEQUÊNCIA x${mult}`, 0]); pts = Math.round(pts * mult); }
-      w.kicker.celebrate();
-      w.rig.goalView(w.kicker.pos.clone());
+      w.kicker.celebrate(0);
+      w.rig.goalView(w.kicker.pos);
+      // o jogador escolhe a comemoração
+      this.celebrating = true;
+      this.ui.celebrationPicker(this.cfg.celebration, (kind) => {
+        if (this.dead) return;
+        w.kicker.celebrate(kind);
+        w.rig.goalView(w.kicker.pos);
+        this.cfg.celebration = kind; this.cfg.onCelebration && this.cfg.onCelebration(kind);
+        this.resultDur = Math.max(this.resultDur, this.t + 3.0);
+        this.celebrating = false;
+      });
     } else {
       this.combo = 0;
       if (outcome === 'trave' || outcome === 'defesa') sfx.ooh();
@@ -515,10 +543,10 @@ export class Match {
     this.ui.hud(this.hudData());
     this.ui.timer(null);
     this.cfg.onAttemptResult && this.cfg.onAttemptResult(res, this);
-    this.resultDur = outcome === 'gol' ? 3.0 : 2.2;
+    this.resultDur = outcome === 'gol' ? 3.2 : 2.2;
   }
   updateResult(dt) {
-    if (this.t > this.resultDur && !this.waitingExternal) {
+    if (this.t > this.resultDur && !this.waitingExternal && !this.celebrating) {
       this.waitingExternal = true;
       const go = () => { this.waitingExternal = false; this.snapNext = true; this.next(); };
       if (this.cfg.between) this.cfg.between(this, go); else go();

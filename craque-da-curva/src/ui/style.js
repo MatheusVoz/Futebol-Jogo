@@ -11,6 +11,7 @@ const CSS = `
 #ui .screen.passthrough { pointer-events: none; }
 #ui .screen.passthrough * { pointer-events: none !important; }
 #ui .screen.passthrough .iconbtn, #ui .screen.passthrough .iconbtn * { pointer-events: auto !important; }
+#ui .screen.passthrough .celeb, #ui .screen.passthrough .celeb * { pointer-events: auto !important; }
 #ui .scrim { background: linear-gradient(180deg, rgba(8,30,100,0.55) 0%, rgba(8,30,100,0) 22%, rgba(8,30,100,0) 50%, rgba(6,24,90,0.85) 100%); }
 #ui .dark { background: linear-gradient(180deg, rgba(16,60,190,.78), rgba(10,36,130,.93) 55%, #071d6b), url(${PHOTO.bg}) center / cover no-repeat, #0b2a8a; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -93,6 +94,16 @@ const CSS = `
 .hint .hand { display: block; margin: 0 auto 6px; width: 42px; height: 42px; animation: pulse 1.4s infinite; }
 .timer { font-size: 26px; font-weight: 800; background: rgba(10,12,15,.85); border-radius: 3px; padding: 2px 10px; }
 .timer.low { color: var(--red); }
+.celeb { position: absolute; left: 10px; right: 10px; bottom: calc(14px + var(--sb)); background: rgba(8,16,40,.86); border-radius: 14px; padding: 10px 10px 8px; animation: slideUp .25s ease both; }
+.celeb .ct { text-align: center; font-weight: 800; font-size: 16px; letter-spacing: .06em; margin-bottom: 8px; color: #ffe45c; }
+.celeb .cg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.celeb .cb { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: 10px; background: linear-gradient(180deg, #1d4ed8, #1e3a8a); font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; cursor: pointer; }
+.celeb .cb svg { width: 34px; height: 34px; }
+.celeb .cb.fav { background: linear-gradient(180deg, #16a34a, #166534); box-shadow: 0 0 0 2px #ffe45c inset; }
+.celeb .cb:active { transform: scale(.94); }
+.celeb .ctrack { height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); margin-top: 8px; overflow: hidden; }
+.celeb .cbar { display: block; height: 100%; background: #ffe45c; animation: cbar linear forwards; }
+@keyframes cbar { from { width: 100%; } to { width: 0%; } }
 .logo { text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
 .logo .art { display: block; width: min(56vw, 250px); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 22%; box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.45); }
 .logo .a { font-size: 30px; font-weight: 700; letter-spacing: .32em; line-height: 1; padding-left: .32em; }

@@ -67,7 +67,7 @@ function boot() {
     const go = {
       falta: () => app.startMatch({ opp: app.oppFor(3), attempts: [T, { ...T, x: 9, z: 22 }, { ...T, x: 0, z: 27 }], title: 'Teste', onEnd: () => app.home() }),
       penalti: () => app.startMatch({ opp: app.oppFor(3), attempts: [{ kind: 'penalti', keeper: 0.5 }], onEnd: () => app.home() }),
-      jogada: () => app.startMatch({ opp: app.oppFor(3), attempts: [{ kind: 'jogada', x: 3, z: 32, defenders: [[2, 22], [-5, 20]], defSkill: 0.4, keeper: 0.5, time: 16 }], onEnd: () => app.home() }),
+      jogada: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('meio', Math.random, { nDef: 2, defSkill: 0.5 })], onEnd: () => app.home() }),
       escanteio: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('escanteio', Math.random, { nDef: 2, side: 1 }), makeJogada('escanteio', Math.random, { nDef: 2, side: -1 })], onEnd: () => app.home() }),
       lateral: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('lateral', Math.random, { nDef: 2, side: 1 })], onEnd: () => app.home() }),
       ponta: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('ponta', Math.random, { nDef: 2, side: -1 })], onEnd: () => app.home() }),

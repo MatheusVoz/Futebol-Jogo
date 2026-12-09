@@ -143,9 +143,9 @@ export function computeShotPath(camera, swipe, vw, vh, ballPos, stats = {}, opts
   const L = cum[cum.length - 1];
   // velocidade
   const pw = stats.power ?? 0;
-  const vMax = (16 + 18 * power) * (0.9 + 0.022 * pw);
-  const v0 = Math.max(vMax, ground ? 10 : 14 + L * 0.12);
-  const v1 = v0 * 0.8;
+  const vMax = (21 + 21 * power) * (0.9 + 0.022 * pw);
+  const v0 = Math.max(vMax, ground ? 13 : 18 + L * 0.14);
+  const v1 = v0 * 0.84;
   const a = (v0 * v0 - v1 * v1) / (2 * L);
   const Tf = (v0 - v1) / a;
   const endDir = dense[dense.length - 1].clone().sub(dense[dense.length - 4]).normalize();

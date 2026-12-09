@@ -1,15 +1,15 @@
 // Modo Carreira: 100 fases em 10 mundos, com jogadas (meio, pontas, lateral, escanteio), faltas, pênaltis e alvos.
 export const WORLDS = [
-  { id: 1, name: 'Várzea', desc: 'Os primeiros chutes. Goleiro iniciante.', color: '#22c55e', keeper: [0.12, 0.3], wall: [1, 3], jump: 0.1 },
-  { id: 2, name: 'Bairro', desc: 'Barreira de três e goleiro mais esperto.', color: '#06b6d4', keeper: [0.25, 0.4], wall: [2, 3], jump: 0.2 },
-  { id: 3, name: 'Estadual', desc: 'Barreiras maiores e goleiros atentos.', color: '#3b82f6', keeper: [0.35, 0.5], wall: [3, 4], jump: 0.3 },
-  { id: 4, name: 'Regional', desc: 'A barreira começa a pular.', color: '#8b5cf6', keeper: [0.42, 0.56], wall: [3, 5], jump: 0.4 },
-  { id: 5, name: 'Nacional', desc: 'Barreira que pula e se mexe. Precisa de curva.', color: '#d946ef', keeper: [0.5, 0.64], wall: [4, 5], jump: 0.5 },
-  { id: 6, name: 'Elite', desc: 'Goleiros rápidos. Mire nos cantos.', color: '#ec4899', keeper: [0.56, 0.7], wall: [4, 6], jump: 0.55 },
-  { id: 7, name: 'Continental', desc: 'Zagueiros mais duros nas jogadas.', color: '#f43f5e', keeper: [0.62, 0.76], wall: [5, 6], jump: 0.6 },
-  { id: 8, name: 'Mundial', desc: 'Tudo mais difícil. Use a curva toda.', color: '#f97316', keeper: [0.68, 0.82], wall: [5, 6], jump: 0.65 },
-  { id: 9, name: 'Estrelas', desc: 'Só os craques passam daqui.', color: '#eab308', keeper: [0.74, 0.88], wall: [5, 6], jump: 0.7 },
-  { id: 10, name: 'Lendas', desc: 'Só chutes impossíveis entram aqui.', color: '#facc15', keeper: [0.8, 0.94], wall: [6, 6], jump: 0.75 },
+  { id: 1, name: 'Várzea', desc: 'Os primeiros chutes. Goleiro iniciante.', color: '#22c55e', keeper: [0.30, 0.40], wall: [1, 3], jump: 0.1 },
+  { id: 2, name: 'Bairro', desc: 'Barreira de três e goleiro mais esperto.', color: '#06b6d4', keeper: [0.43, 0.50], wall: [2, 3], jump: 0.2 },
+  { id: 3, name: 'Estadual', desc: 'Barreiras maiores e goleiros atentos.', color: '#3b82f6', keeper: [0.53, 0.60], wall: [3, 4], jump: 0.3 },
+  { id: 4, name: 'Regional', desc: 'A barreira começa a pular.', color: '#8b5cf6', keeper: [0.60, 0.66], wall: [3, 5], jump: 0.4 },
+  { id: 5, name: 'Nacional', desc: 'Barreira que pula e se mexe. Precisa de curva.', color: '#d946ef', keeper: [0.68, 0.74], wall: [4, 5], jump: 0.5 },
+  { id: 6, name: 'Elite', desc: 'Goleiros rápidos. Mire nos cantos.', color: '#ec4899', keeper: [0.74, 0.80], wall: [4, 6], jump: 0.55 },
+  { id: 7, name: 'Continental', desc: 'Zagueiros mais duros nas jogadas.', color: '#f43f5e', keeper: [0.80, 0.86], wall: [5, 6], jump: 0.6 },
+  { id: 8, name: 'Mundial', desc: 'Tudo mais difícil. Use a curva toda.', color: '#f97316', keeper: [0.86, 0.92], wall: [5, 6], jump: 0.65 },
+  { id: 9, name: 'Estrelas', desc: 'Só os craques passam daqui.', color: '#eab308', keeper: [0.92, 0.98], wall: [5, 6], jump: 0.7 },
+  { id: 10, name: 'Lendas', desc: 'Só chutes impossíveis entram aqui.', color: '#facc15', keeper: [0.92, 0.98], wall: [6, 6], jump: 0.75 },
 ];
 
 function rng(seed) { let s = seed * 2654435761 >>> 0 || 7; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1000000) / 1000000; }; }
@@ -25,7 +25,26 @@ function freekickSpot(r, minD, maxD, maxAng) {
 
 // Jogadas: começam pelo meio, pelas pontas, com cobrança de lateral ou de escanteio.
 // r: gerador aleatório (0..1). Retorna a especificação de uma tentativa do tipo 'jogada'.
-export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, side } = {}) {
+// Zagueiros de zona: área e meia-lua cheias de marcadores do time rival (deixam a jogada mais difícil).
+const ZONE_BOX = [[-7, 8], [-3.5, 6.2], [0, 9.5], [3.5, 6.2], [7, 8], [-5, 12.8], [5, 12.8], [0, 14.5], [-9.5, 14], [9.5, 14]];
+const ZONE_ARC = [[-4.2, 19.6], [0, 20.8], [4.2, 19.6]];
+function zoneSpots(start, r, n, kx, kz, from) {
+  const f = (v) => +v.toFixed(1);
+  const cand = (start === 'escanteio' ? ZONE_BOX.map(([x, z]) => [x * 0.9, z * 0.75]) : [...ZONE_ARC, ...ZONE_BOX]).map(([x, z]) => [x + (r() - 0.5) * 1.6, z + (r() - 0.5) * 1.4]);
+  for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+  // meia-lua primeiro quando o lance vem de longe
+  if (start === 'meio') cand.sort((a, b) => (b[1] > 17 ? 1 : 0) - (a[1] > 17 ? 1 : 0));
+  const out = [];
+  for (const [x, z] of cand) {
+    if (out.length >= n) break;
+    if (Math.hypot(x - kx, z - kz) < (start === 'escanteio' ? 2.4 : 4.5)) continue;
+    if (out.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 2.2)) continue;
+    out.push([f(x), f(z)]);
+  }
+  return out;
+}
+
+export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, side, zones } = {}) {
   const s = side ?? (r() < 0.5 ? -1 : 1);
   const R = (a, b) => a + (b - a) * r();
   const f = (v) => +v.toFixed(1);
@@ -50,11 +69,12 @@ export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, s
     for (let q = 0; q < nDef; q++) d.push([f(x * 0.6 + R(-7, 7)), f(R(15, 25))]);
     note = 'Pelo meio: drible, tabele e finalize.';
   }
-  return { kind: 'jogada', start, side: s, x: f(x), z: f(z), from, defenders: d, defSkill, keeper, time, note };
+  const nz = zones ?? Math.min(7, 3 + Math.round(defSkill * 3) + (start === 'escanteio' ? 1 : 0));
+  return { kind: 'jogada', start, side: s, x: f(x), z: f(z), from, defenders: d, zones: zoneSpots(start, r, nz, x, z, from), defSkill, keeper, time, note };
 }
 export const START_NAMES = { meio: 'Pelo Meio', ponta: 'Pela Ponta', lateral: 'Lateral', escanteio: 'Escanteio' };
 
-const TITLES = ['Pelo Meio', 'Falta com Alvo', 'Escanteio', 'Pela Ponta', 'De Longe', 'Marca da Cal', 'Cobrança de Lateral', 'Chute Impossível', 'Mistura Fina', 'Desafio Final'];
+const TITLES = ['Pelo Meio', 'Falta com Alvo', 'Escanteio', 'Pela Ponta', 'Jogo Aberto', 'Marca da Cal', 'Cobrança de Lateral', 'Área Lotada', 'Mistura Fina', 'Desafio Final'];
 
 export function buildLevels() {
   const out = [];
@@ -68,9 +88,9 @@ export function buildLevels() {
       const jump = W.jump;
       const fk = (minD, maxD, ang, extra = {}) => ({ kind: 'falta', ...freekickSpot(r, minD, maxD, ang), wall, jump, keeper, ...extra });
       let attempts = [], need = 2, note = '';
-      const nd = Math.min(4, 1 + Math.floor(wi / 2.5) + (j > 5 ? 1 : 0));
-      const ds = Math.min(0.95, 0.3 + wi * 0.07);
-      const jg = (start, extra = {}) => makeJogada(start, r, { nDef: start === 'escanteio' ? Math.min(3, 1 + Math.floor(wi / 3)) : nd, defSkill: ds, keeper, ...extra });
+      const nd = Math.min(4, 2 + Math.floor(wi / 3) + (j > 5 ? 1 : 0));
+      const ds = Math.min(0.95, 0.38 + wi * 0.07);
+      const jg = (start, extra = {}) => makeJogada(start, r, { nDef: start === 'escanteio' ? Math.min(3, 2 + Math.floor(wi / 4)) : nd, defSkill: ds, keeper, ...extra });
       switch (j) {
         case 0: attempts = [jg('meio', { nDef: Math.max(1, nd - 1) }), jg('meio'), jg('meio')]; need = wi === 0 ? 1 : 2; note = 'Crie a jogada e finalize.'; break;
         case 1: {
@@ -80,14 +100,14 @@ export function buildLevels() {
         }
         case 2: attempts = [jg('escanteio', { side: 1 }), jg('escanteio', { side: -1 }), jg('escanteio'), jg('escanteio')]; need = wi === 0 ? 1 : 2; note = 'Chute de primeira quando o cruzamento chegar.'; break;
         case 3: attempts = [jg('ponta', { side: 1 }), jg('ponta', { side: -1 }), jg('ponta')]; need = wi >= 4 ? 2 : 1; note = 'Jogadas pelas pontas.'; break;
-        case 4: attempts = [fk(26, 30, 0.2), fk(27, 32, 0.3), fk(28, 34, 0.25), fk(26, 31, 0.4)]; need = 2; break;
+        case 4: attempts = [jg('meio'), jg('ponta'), fk(26, 31, 0.3), jg('meio')]; need = 2; note = 'Jogadas e um chute de longe.'; break;
         case 5: attempts = [0, 1, 2, 3, 4].map(() => ({ kind: 'penalti', keeper: Math.min(0.95, keeper + 0.1) })); need = 3 + (wi >= 4 ? 1 : 0); note = 'Pênaltis contra o goleiro.'; break;
         case 6: attempts = [jg('lateral', { side: 1 }), jg('lateral', { side: -1 }), jg('lateral')]; need = wi >= 4 ? 2 : 1; note = 'Cobrança de lateral e jogada até o gol.'; break;
         case 7: {
           const s = () => { const sx = r() < 0.5 ? -1 : 1; return { kind: 'falta', x: +(sx * (17 + r() * 6)).toFixed(1), z: +(9 + r() * 6).toFixed(1), wall: Math.min(6, wall + 1), jump, keeper }; };
-          attempts = [s(), fk(19, 24, 0.25, { wallMove: 0.9 + wi * 0.13 }), s()]; need = wi === 0 ? 1 : 2; note = 'Ângulo fechado e barreira que se mexe!'; break;
+          attempts = [jg('ponta'), r() < 0.5 ? s() : fk(19, 24, 0.25, { wallMove: 0.9 + wi * 0.13 }), jg('escanteio'), jg('lateral')]; need = wi === 0 ? 1 : 2; note = 'Jogadas difíceis e uma falta complicada!'; break;
         }
-        case 8: attempts = [jg('meio'), jg('escanteio'), fk(20, 26, 0.4), jg('lateral'), jg('ponta')]; need = 3; note = 'Um pouco de tudo.'; break;
+        case 8: attempts = [jg('meio'), jg('escanteio'), jg('lateral'), fk(20, 26, 0.4), jg('ponta')]; need = 3; note = 'Um pouco de tudo.'; break;
         case 9: attempts = [jg('ponta'), jg('escanteio'), fk(22, 28, 0.35), jg('meio'), { kind: 'falta', x: (r() < 0.5 ? -1 : 1) * 20, z: 11, wall: Math.min(6, wall + 1), jump, keeper }]; need = 3; note = 'Desafio final do mundo!'; break;
       }
       const n = attempts.length;

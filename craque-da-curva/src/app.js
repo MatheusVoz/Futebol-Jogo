@@ -106,15 +106,15 @@ const TRAINING = [
 ];
 function trainingAttempts(id) {
   const out = [];
-  if (id === 'faltas') for (let i = 0; i < 10; i++) out.push({ kind: 'falta', ...fkSpot(18, 30, 0.6), wall: 3 + Math.floor(Math.random() * 3), jump: 0.35, keeper: 0.45 });
+  if (id === 'faltas') for (let i = 0; i < 10; i++) out.push({ kind: 'falta', ...fkSpot(18, 30, 0.6), wall: 3 + Math.floor(Math.random() * 3), jump: 0.35, keeper: 0.6 });
   if (id === 'impossivel') for (let i = 0; i < 8; i++) {
-    if (i % 2 === 0) { const sx = Math.random() < 0.5 ? -1 : 1; out.push({ kind: 'falta', x: +(sx * rnd(17, 26)).toFixed(1), z: +rnd(4, 10).toFixed(1), wall: 5, jump: 0.5, keeper: 0.55, note: 'Quase na linha de fundo!' }); }
-    else out.push({ kind: 'falta', ...fkSpot(32, 40, 0.35), wall: 6, jump: 0.55, keeper: 0.55, wallMove: Math.random() < 0.5 ? 1.1 : 0, note: 'De muito longe' });
+    if (i % 2 === 0) { const sx = Math.random() < 0.5 ? -1 : 1; out.push({ kind: 'falta', x: +(sx * rnd(17, 26)).toFixed(1), z: +rnd(4, 10).toFixed(1), wall: 5, jump: 0.5, keeper: 0.62, note: 'Quase na linha de fundo!' }); }
+    else out.push({ kind: 'falta', ...fkSpot(32, 40, 0.35), wall: 6, jump: 0.55, keeper: 0.62, wallMove: Math.random() < 0.5 ? 1.1 : 0, note: 'De muito longe' });
   }
-  if (id === 'alvos') for (let i = 0; i < 8; i++) out.push({ kind: 'falta', ...fkSpot(19, 26, 0.45), wall: 4, jump: 0.3, keeper: 0.35, targets: [{ x: (Math.random() < 0.5 ? -1 : 1) * rnd(2.4, 3.1), y: rnd(1.3, 2.05), r: 0.5 }] });
-  if (id === 'penaltis') for (let i = 0; i < 10; i++) out.push({ kind: 'penalti', keeper: 0.55 });
-  if (id === 'jogadas') for (let i = 0; i < 6; i++) out.push(jogadaSpec(2 + (i > 2 ? 1 : 0), 0.5, 0.5, ['meio', 'ponta', 'lateral'][i % 3]));
-  if (id === 'escanteios') for (let i = 0; i < 8; i++) out.push(jogadaSpec(1 + (i > 3 ? 1 : 0), 0.5, 0.5, 'escanteio'));
+  if (id === 'alvos') for (let i = 0; i < 8; i++) out.push({ kind: 'falta', ...fkSpot(19, 26, 0.45), wall: 4, jump: 0.3, keeper: 0.5, targets: [{ x: (Math.random() < 0.5 ? -1 : 1) * rnd(2.4, 3.1), y: rnd(1.3, 2.05), r: 0.5 }] });
+  if (id === 'penaltis') for (let i = 0; i < 10; i++) out.push({ kind: 'penalti', keeper: 0.68 });
+  if (id === 'jogadas') for (let i = 0; i < 8; i++) out.push(jogadaSpec(3 + (i > 3 ? 1 : 0), 0.55, 0.62, ['meio', 'ponta', 'lateral', 'escanteio'][i % 4]));
+  if (id === 'escanteios') for (let i = 0; i < 8; i++) out.push(jogadaSpec(2 + (i > 3 ? 1 : 0), 0.55, 0.62, 'escanteio'));
   return out;
 }
 
@@ -124,7 +124,8 @@ function cupAttempts(cup, round) {
   const wall = Math.round(cup.wall[0] + (cup.wall[1] - cup.wall[0]) * t);
   const jump = 0.25 + 0.13 * ci;
   const fk = () => ({ kind: 'falta', ...fkSpot(19, 28 + ci, 0.6), wall, jump, keeper, wallMove: ci >= 2 && Math.random() < 0.35 ? 1 : 0 });
-  return [fk(), fk(), jogadaSpec(Math.min(4, 1 + ci + (round > 1 ? 1 : 0)), 0.35 + ci * 0.13, keeper), fk(), Math.random() < 0.4 ? { kind: 'penalti', keeper: Math.min(0.92, keeper + 0.1) } : fk()];
+  const jg = () => jogadaSpec(Math.min(4, 2 + ci + (round > 1 ? 1 : 0)), 0.4 + ci * 0.13, keeper);
+  return [jg(), jg(), Math.random() < 0.5 ? fk() : { kind: 'penalti', keeper: Math.min(0.95, keeper + 0.1) }, jg(), jg()];
 }
 
 // ==================================================================== App
@@ -210,7 +211,7 @@ export class App {
       h('div', { class: 'logo', style: { marginTop: '4vh' } }, h('img', { class: 'art', src: logoJpg, alt: '' }), h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA')),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.4'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.5'),
     );
     this.show(el, null);
   }
@@ -410,15 +411,17 @@ export class App {
     const seed = Math.floor(Math.random() * 1e6);
     const keeperLook = randomLook(seed + 1, opp, { keeper: true });
     const wallLooks = [0, 1, 2, 3, 4, 5].map((i) => randomLook(seed + 10 + i, opp));
-    const defLooks = [0, 1, 2, 3].map((i) => randomLook(seed + 30 + i, opp));
+    const defLooks = Array.from({ length: 11 }, (_, i) => randomLook(seed + 30 + i, opp, { number: [3, 4, 2, 6, 5, 8, 14, 15, 13, 16, 18][i] }));
     const mateLooks = [0, 1].map((i) => randomLook(seed + 50 + i, me, { number: [7, 9][i] }));
     const hud = new Hud(this.root, { onPause: () => this.pause() });
     this.hud = hud; this.matchOpts = o;
     const cfg = {
-      myLook: this.myLook(), keeperLook, wallLooks, defLooks, mateLooks, myTeam: me,
+      myLook: this.myLook(), keeperLook, wallLooks, defLooks, mateLooks, myTeam: me, oppTeam: opp,
       ballSkin: s.equipped.ball, trailColor: trailColor(s.equipped.trail), stats: s.skills,
       attempts: o.attempts, objectiveText: o.objectiveText || '', hudExtra: o.hudExtra, between: o.between, stopWhen: o.stopWhen,
       curveMul: o.curveMul || 1, noError: o.noError,
+      celebration: s.settings.celebration ?? null,
+      onCelebration: (k) => { s.settings.celebration = k; this.persist(); },
       vibrate: (ms) => { if (s.settings.vibrate && navigator.vibrate) navigator.vibrate(ms); },
       onAttemptResult: (res, m) => {
         s.stats.shots++;

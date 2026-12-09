@@ -237,9 +237,37 @@ export function celebratePose(kind, t, out = neutral()) {
     p.armR.raise = 0.35; p.armR.fwd = 0.6 + 0.3 * Math.sin(t * 8) * k; p.armR.elbow = 2.0;
     p.armL.raise = 0.6; p.armL.fwd = -0.2; p.armL.elbow = 0.8; p.spine[0] = 0.15 * k; p.head[0] = -0.2;
     p.chest[1] = -0.3 * k;
-  } else { // apontando para o céu
+  } else if (kind === 3) { // apontando para o céu
     p.armL.raise = 2.2; p.armL.fwd = 0.6; p.armL.elbow = 0.15; p.armR.raise = 2.2; p.armR.fwd = 0.6; p.armR.elbow = 0.15;
     p.head[0] = -0.45; p.chest[0] = -0.12; p.legL.knee = 0.1; p.root.y = 0.02 * Math.sin(t * 3);
+  } else if (kind === 4) { // joelhada: corre e desliza de joelhos com os braços abertos
+    if (t < 0.7) { runPose(t * 14, 0.9, p); }
+    else {
+      const k = smooth((t - 0.7) / 0.25);
+      p.root.y = -0.5 * k; p.root.rx = 0;
+      p.legL.swing = p.legR.swing = 0.05 * k; p.legL.knee = p.legR.knee = 1.65 * k; p.legL.foot = p.legR.foot = 0.6 * k;
+      p.legL.spread = p.legR.spread = 0.12;
+      p.armL.raise = p.armR.raise = 1.5 + 0.9 * k; p.armL.fwd = p.armR.fwd = 0.25; p.armL.elbow = p.armR.elbow = 0.25;
+      p.spine[0] = -0.35 * k; p.chest[0] = -0.2 * k; p.head[0] = -0.5 * k;
+    }
+  } else if (kind === 5) { // mão na orelha: "não estou ouvindo!"
+    const sw = Math.sin(t * 2.2);
+    p.armR.raise = 1.75; p.armR.fwd = 0.15; p.armR.elbow = 2.5; p.armR.twist = 0.4;
+    p.armL.raise = 0.9 + 0.15 * sw; p.armL.fwd = 0.35; p.armL.elbow = 0.4;
+    p.head[2] = -0.25; p.head[1] = -0.2; p.chest[2] = 0.1; p.spine[2] = 0.08 * sw;
+    p.legL.spread = p.legR.spread = 0.14; p.legL.knee = p.legR.knee = 0.15;
+  } else if (kind === 6) { // dancinha
+    const b = t * 7.5, s = Math.sin(b), c = Math.cos(b);
+    p.root.x = 0.07 * s; p.root.y = -0.06 + 0.04 * Math.abs(c); p.root.rz = 0.1 * s; p.root.ry = 0.25 * Math.sin(b * 0.5);
+    p.legL.knee = 0.35 + 0.3 * Math.max(0, s); p.legR.knee = 0.35 + 0.3 * Math.max(0, -s); p.legL.swing = 0.25 * Math.max(0, s); p.legR.swing = 0.25 * Math.max(0, -s);
+    p.armL.raise = 1.2 + 0.9 * Math.max(0, s); p.armR.raise = 1.2 + 0.9 * Math.max(0, -s); p.armL.elbow = p.armR.elbow = 1.0; p.armL.fwd = p.armR.fwd = 0.4;
+    p.chest[2] = -0.12 * s; p.head[2] = 0.12 * s;
+  } else { // braços cruzados, marra de craque
+    const k = smooth(t * 2.5);
+    p.armL.raise = 0.55; p.armR.raise = 0.55; p.armL.fwd = 1.15 * k; p.armR.fwd = 1.05 * k; p.armL.elbow = 2.2 * k; p.armR.elbow = 2.25 * k;
+    p.armL.twist = -0.9 * k; p.armR.twist = -0.9 * k;
+    p.chest[0] = -0.12; p.head[0] = -0.25; p.head[1] = 0.15 * Math.sin(t * 0.8);
+    p.legL.spread = p.legR.spread = 0.16;
   }
   return p;
 }
