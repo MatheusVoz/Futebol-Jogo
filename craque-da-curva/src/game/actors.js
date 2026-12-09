@@ -500,7 +500,7 @@ export class Defender {
       target.x += THREE.MathUtils.clamp((bx - this.home.x) * 0.3, -2.2, 2.2);
       target.z += THREE.MathUtils.clamp((bz - this.home.z) * 0.12, -0.5, 1.6);
       const dBall = Math.hypot(bx - this.pos.x, bz - this.pos.z);
-      if (active && !this.decor && dBall < 3.4 + 1.2 * this.skill) {
+      if (active && !this.decor && !this.hold && dBall < 3.4 + 1.2 * this.skill) {
         const lead = ball.vel.clone().multiplyScalar(0.3);
         const tgt = ball.pos.clone().add(lead).setY(0);
         const fromHome = tgt.clone().sub(this.home);
@@ -512,6 +512,8 @@ export class Defender {
       // antecipa a posição da bola
       const lead = ball.vel.clone().multiplyScalar(0.5);
       target = ball.pos.clone().add(lead).setY(0);
+      // só um zagueiro dá o bote; os outros fecham o caminho do gol a alguns metros, sem amontoar
+      if (this.hold) { tmp.set(-ball.pos.x, 0, 0.5 - ball.pos.z); const L = tmp.length() || 1; target.addScaledVector(tmp, Math.min(4.5, L * 0.6) / L); target.x += (this.home.x > ball.pos.x ? 1.6 : -1.6); }
       // não sai muito da posição original
       const fromHome = target.clone().sub(this.home);
       const leash = 9 + 6 * this.skill;

@@ -17,7 +17,7 @@ caminho da bola com o dedo, e ela faz a curva: por cima ou em volta da barreira,
 | Chutar | Deslize **da bola até o gol**. O traço vira um caminho suave: uma curva grande vira curva de verdade, rabiscos e zigue-zague são ignorados, e uma linha reta ganha uma curvinha bonita no final. |
 | Força | Quanto mais rápido o deslize, mais forte o chute. |
 | Conduzir (modo Jogada) | Deslize curto pelo gramado: o jogador toca a bola e corre atrás dela. Desvie dos zagueiros. |
-| Passe | Deslize na direção de um companheiro (anel azul): ele domina, avança um pouco com a bola e devolve quando você estiver livre. |
+| Passe | Deslize na direção de um companheiro (anel azul): ele domina e avança, seu jogador corre para o espaço livre à frente dele e recebe a bola em profundidade. |
 | Escanteio | Antes da cobrança, escolha **cabeceio** ou **chute de primeira**. O cruzamento chega em câmera lenta na altura certa. |
 | Rebote | Se o goleiro espalmar e a bola ficar perto, o jogador corre até ela e você pode chutar de novo (até 2 vezes). Se a bola for longe, a tentativa acaba. |
 | Pausar | Botão de pausa no canto, ou o botão voltar do Android. |
@@ -33,7 +33,7 @@ Primeiro você cria a jogada, depois chuta. Cada jogada começa de um jeito:
 - **Escanteio:** a bola é cruzada na área e você finaliza de cabeça ou de primeira.
 
 A área fica cheia: de 4 a 7 jogadores rivais na grande área e na meia-lua. Só 2 ou 3 deles jogam de verdade
-(vêm no bote, apertam e se jogam na frente do chute); os outros ficam parados marcando posição, mas a bola ainda
+(só o mais perto da bola dá o bote; os outros fecham o caminho do gol sem amontoar, e se jogam na frente do chute); os outros ficam parados marcando posição, mas a bola ainda
 bate neles.
 
 Os goleiros reagem rápido, leem a direção do chute, saem do gol no mano a mano e voam com os braços esticados

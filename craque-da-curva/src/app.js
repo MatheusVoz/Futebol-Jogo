@@ -219,7 +219,7 @@ export class App {
         h('div', { class: 'b' }, ...'CURVA'.split('').map((c, i) => h('span', { style: { animationDelay: (0.4 + 0.08 * i) + 's' } }, c)))),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.6'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.6.1'),
     );
     this.show(el, null);
   }
@@ -316,9 +316,9 @@ export class App {
     };
     const el = h('div', { class: 'screen' },
       this.header(first ? 'Crie seu craque' : 'Visual', first ? null : finish),
-      this.rotator(h('div', { class: 'grow', style: { minHeight: '30vh' } })),
-      h('div', { class: 'panel col', style: { flex: '0 0 auto', maxHeight: '60vh', padding: '12px', gap: '10px' } },
-        h('div', { class: 'scroll', style: { flex: '1', paddingRight: '2px' } }, body),
+      this.rotator(h('div', { class: 'grow', style: { minHeight: '12vh' } })),
+      h('div', { class: 'panel col fitpanel', style: { flex: '0 1 auto', maxHeight: '64vh', padding: '12px', gap: '10px' } },
+        h('div', { class: 'scroll', style: { flex: '1', minHeight: '0', paddingRight: '2px' } }, body),
         h('button', { class: 'btn', onclick: finish }, first ? 'COMEÇAR A JOGAR' : 'SALVAR')),
     );
     this.show(el, finish);
@@ -764,7 +764,7 @@ export class App {
     const coinEl = h('span', {}, coinPill(s.coins));
     const tabs = h('div', { class: 'tabs' }, ...CAT_ORDER.map((c) => h('div', { class: 'tab' + (c === cat ? ' on' : ''), onclick: () => { sfx.click(); this.leaveShopPreview(); this.shop(c); } }, SHOP[c].title)));
     const grid = h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' } });
-    const action = h('div', { class: 'row', style: { gap: '10px' } });
+    const action = h('div', { class: 'row', style: { gap: '10px', flex: '0 0 auto' } });
     const base = this.myLook({ hat: 'nenhum', mask: 'nenhuma' });
     const lookKey = `${s.look.skin}|${s.look.hair}|${s.look.hairColor}|${s.look.beard}`;
     const cards = new Map();
@@ -816,9 +816,9 @@ export class App {
     const leave = () => { this.leaveShopPreview(); this.home(); };
     const el = h('div', { class: 'screen' },
       this.header('Loja', leave, coinEl),
-      this.rotator(h('div', { class: 'grow', style: { minHeight: '28vh' } })),
-      h('div', { class: 'panel col', style: { flex: '0 0 auto', height: '60vh', padding: '10px', gap: '8px' } },
-        tabs, h('div', { class: 'scroll grow', style: { padding: '2px' } }, grid), action));
+      this.rotator(h('div', { class: 'grow', style: { minHeight: '12vh' } })),
+      h('div', { class: 'panel col fitpanel', style: { flex: '0 1 62vh', padding: '10px', gap: '8px' } },
+        tabs, h('div', { class: 'scroll grow', style: { padding: '2px', minHeight: '0' } }, grid), action));
     this.show(el, leave);
   }
   leaveShopPreview() { this.refreshLook(); this.w.ball.setSkin(this.save.equipped.ball); }
@@ -851,11 +851,11 @@ export class App {
     const frac = s.xp / xpToNext(s.level);
     const el = h('div', { class: 'screen' },
       this.header('Perfil', () => this.home(), coinPill(s.coins)),
-      this.rotator(h('div', { class: 'grow', style: { minHeight: '24vh' } })),
-      h('div', { class: 'panel col', style: { flex: '0 0 auto', maxHeight: '64vh', padding: '12px', gap: '10px' } },
+      this.rotator(h('div', { class: 'grow', style: { minHeight: '12vh' } })),
+      h('div', { class: 'panel col fitpanel', style: { flex: '0 1 auto', maxHeight: '66vh', padding: '12px', gap: '10px' } },
         h('div', { class: 'row' }, levelBadge(s.level, frac), h('div', { class: 'col grow', style: { gap: '2px' } }, h('div', { class: 'h1 title-m' }, `${s.name}  #${s.number}`), h('div', { class: 'row', style: { gap: '6px' } }, h('img', { src: t.crestURL, style: { width: '22px', height: '22px' } }), h('span', { class: 'muted', style: { fontWeight: 800 } }, t.name)))),
         h('div', { class: 'row' }, h('button', { class: 'btn sec small grow', onclick: () => { sfx.click(); this.teamSelect(false); } }, icon('shirt', 'mid'), 'TROCAR TIME')),
-        h('div', { class: 'scroll', style: { flex: '1' } },
+        h('div', { class: 'scroll', style: { flex: '1', minHeight: '0' } },
           skills,
           h('div', { class: 'sect', style: { marginTop: '14px' } }, 'CONQUISTAS'), trophies,
           h('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginTop: '10px' } },

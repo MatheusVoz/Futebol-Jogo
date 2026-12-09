@@ -9,6 +9,7 @@ const CSS = `
 #ui .layer { position: absolute; inset: 0; pointer-events: none; }
 #ui .screen { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: auto; padding: calc(10px + var(--st)) 14px calc(12px + var(--sb)); animation: fadeIn .2s ease; }
 #ui .screen.passthrough { pointer-events: none; }
+.fitpanel { min-height: 0; overflow: hidden; } .fitpanel > :not(.scroll) { flex-shrink: 0; }
 #ui .screen.passthrough * { pointer-events: none !important; }
 #ui .screen.passthrough .iconbtn, #ui .screen.passthrough .iconbtn * { pointer-events: auto !important; }
 #ui .screen.passthrough .celeb, #ui .screen.passthrough .celeb * { pointer-events: auto !important; }

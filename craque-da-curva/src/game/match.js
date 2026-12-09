@@ -249,9 +249,22 @@ export class Match {
       w.ball.followPath(groundPath(from, to, 15, 7)); sfx.touch();
       this.state = 'pass'; this.t = 0;
       // o batedor dispara em direção ao gol para receber de volta
-      const g = GOAL_C.clone().sub(w.kicker.pos).setY(0).normalize();
-      this.runTarget = w.kicker.pos.clone().addScaledVector(g, 7.5); this.runTarget.z = Math.max(9, this.runTarget.z); this.runTarget.y = 0;
+      this.runTarget = this.freeLane(to);
     });
+  }
+  // ponto livre à frente do companheiro, para o batedor passar dele e receber em profundidade
+  freeLane(matePos) {
+    const g = GOAL_C.clone().sub(matePos).setY(0).normalize(), sideV = new THREE.Vector3(-g.z, 0, g.x);
+    let best = null, score = -1e9;
+    for (const fwd of [3.2, 4.6]) for (const lat of [-3.2, -1.6, 0, 1.6, 3.2]) {
+      const p = matePos.clone().addScaledVector(g, fwd).addScaledVector(sideV, lat).setY(0);
+      p.z = Math.max(7, p.z); p.x = THREE.MathUtils.clamp(p.x, -14, 14);
+      let near = 99;
+      for (const d of this.defs) near = Math.min(near, d.pos.distanceTo(p) * (d.decor ? 1.6 : 1));
+      const sc = Math.min(near, 5) - Math.abs(p.x) * 0.06 - p.z * 0.04;
+      if (sc > score) { score = sc; best = p; }
+    }
+    return best;
   }
   // -------------------------------------------------- laço
   update(dt) {
@@ -283,6 +296,11 @@ export class Match {
   updateJogada(dt) {
     const w = this.w;
     const active = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'runup' || this.state === 'pass' || this.state === 'mateBall';
+    // só o zagueiro mais perto da bola aperta; os outros seguram posição
+    let presser = null, best = 1e9;
+    for (const d of this.defs) { d.hold = true; if (d.decor || d.stun > 0 || d.state === 'down' || d.state === 'tackle') continue; const dd = d.pos.distanceToSquared(w.ball.pos); if (dd < best) { best = dd; presser = d; } }
+    if (presser) presser.hold = false;
+    for (const d of this.defs) if (d.state === 'tackle' || d.state === 'down') d.hold = false;
     for (const d of this.defs) d.update(dt, w.ball, active);
     const live = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass' || this.state === 'mateBall';
     for (const m of this.mates) {
@@ -347,7 +365,8 @@ export class Match {
       const m = this.passMate;
       if (m.pos.distanceTo(w.ball.pos.clone().setY(0)) < 1.0 || (w.ball.mode !== 'path' && this.t > 2.2)) {
         // o companheiro domina e conduz um pouco; devolve quando você estiver livre
-        this.state = 'mateBall'; this.t = 0;
+        this.state = 'mateBall'; this.t = 0; this.laneT = 0;
+        this.runTarget = this.freeLane(m.pos);
         w.ball.place(w.ball.pos.clone().setY(BALL_R)); sfx.touch();
         for (const d of this.defs) if (d.state !== 'tackle') d.stun = Math.max(d.stun || 0, 0.8);
         this.ui.pop('DOMINOU');
@@ -359,21 +378,25 @@ export class Match {
       const g = GOAL_C.clone().sub(m.pos).setY(0).normalize();
       m.target.copy(m.pos).addScaledVector(g, 1.3);
       w.ball.place(m.pos.clone().addScaledVector(fwdOf(m.yaw), 0.5).setY(BALL_R));
-      const dRun = k.runTo(this.runTarget, 7.4, dt);
+      this.laneT += dt;
+      if (this.laneT > 0.5) { this.laneT = 0; this.runTarget.lerp(this.freeLane(m.pos), 0.5); }
+      const dRun = k.runTo(this.runTarget, 7.8, dt);
       if (dRun > 0.3) k.state = 'chase'; else if (k.state === 'chase') { k.state = 'idle'; }
-      // livre = nenhum zagueiro de verdade perto de você
+      // livre = nenhum zagueiro de verdade perto de você, e você já passou do companheiro
       const free = this.defs.every((d) => d.decor || d.stun > 0 || d.state === 'down' || d.pos.distanceTo(k.pos) > 2.8);
-      if ((free && this.t > 1.0 && dRun < 2.5) || this.t > 2.8) {
-        // devolve na frente da corrida
-        this.runTarget.copy(k.pos);
-        const ahead = GOAL_C.clone().sub(this.runTarget).setY(0).normalize();
-        const tgt = this.runTarget.clone().addScaledVector(ahead, 1.2).setY(BALL_R);
+      const passed = k.pos.distanceTo(GOAL_C) < m.pos.distanceTo(GOAL_C) - 0.8;
+      if ((free && passed && this.t > 0.9) || this.t > 3.0) {
+        // devolve em profundidade, na frente da corrida
+        const run = this.runTarget.clone().sub(k.pos).setY(0);
+        const ahead = run.length() > 0.5 ? run.normalize() : GOAL_C.clone().sub(k.pos).setY(0).normalize();
+        const tgt = k.pos.clone().addScaledVector(ahead, 2.2).setY(BALL_R);
+        if (tgt.z < 6.5) tgt.z = 6.5;
         m.touch(tgt.clone().sub(m.pos));
         w.ball.place(w.ball.pos);
         w.ball.followPath(groundPath(w.ball.pos.clone(), tgt, 15, 5)); sfx.touch();
         this.tabelas++; this.passMate = null;
         // a tabela deixa os zagueiros para trás por um instante
-        for (const d of this.defs) if (d.state !== 'tackle') d.stun = 1.8;
+        for (const d of this.defs) if (d.state !== 'tackle') d.stun = 2.0;
         this.ui.pop(this.tabelas > 1 ? `TABELA x${this.tabelas}` : 'TABELA');
         this.state = 'dribble'; this.t = 0;
       }
