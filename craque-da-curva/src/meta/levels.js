@@ -46,6 +46,9 @@ function zoneSpots(start, r, n, kx, kz, from) {
 
 export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, side, zones } = {}) {
   const s = side ?? (r() < 0.5 ? -1 : 1);
+  // só 2 ou 3 rivais jogam de verdade; os outros enchem a área
+  const nFunc = Math.max(2, Math.min(3, nDef));
+  nDef = nFunc - 1;
   const R = (a, b) => a + (b - a) * r();
   const f = (v) => +v.toFixed(1);
   const d = [];
@@ -63,14 +66,15 @@ export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, s
   } else if (start === 'escanteio') {
     from = [s * 33.4, 0.6]; x = R(-3.5, 3.5); z = R(7.5, 11.5);
     for (let q = 0; q < nDef; q++) { const a = r() * Math.PI * 2; d.push([f(x + Math.cos(a) * R(1.6, 2.6)), f(Math.max(3, z + Math.sin(a) * R(1.6, 2.6)))]); }
-    time = 0; note = 'Escanteio: chute de primeira quando a bola chegar!';
+    time = 0; note = 'Escanteio: escolha cabeceio ou chute de primeira!';
   } else {
     start = 'meio'; x = R(-8, 8); z = R(29, 35);
     for (let q = 0; q < nDef; q++) d.push([f(x * 0.6 + R(-7, 7)), f(R(15, 25))]);
     note = 'Pelo meio: drible, tabele e finalize.';
   }
-  const nz = zones ?? Math.min(7, 3 + Math.round(defSkill * 3) + (start === 'escanteio' ? 1 : 0));
-  return { kind: 'jogada', start, side: s, x: f(x), z: f(z), from, defenders: d, zones: zoneSpots(start, r, nz, x, z, from), defSkill, keeper, time, note };
+  const nz = zones ?? Math.min(7, 4 + Math.round(defSkill * 2.5) + (start === 'escanteio' ? 1 : 0));
+  // zones: 1 marcador de verdade (o primeiro) e o resto de enfeite
+  return { kind: 'jogada', start, side: s, x: f(x), z: f(z), from, defenders: d, zones: zoneSpots(start, r, nz, x, z, from), liveZones: 1, defSkill, keeper, time, note };
 }
 export const START_NAMES = { meio: 'Pelo Meio', ponta: 'Pela Ponta', lateral: 'Lateral', escanteio: 'Escanteio' };
 
@@ -98,7 +102,7 @@ export function buildLevels() {
           attempts = [fk(19, 23, 0.3, { targets: t() }), fk(20, 24, 0.3, { targets: t() }), fk(20, 25, 0.35, { targets: t() })];
           need = 2; note = 'Acerte o alvo para ganhar bônus!'; break;
         }
-        case 2: attempts = [jg('escanteio', { side: 1 }), jg('escanteio', { side: -1 }), jg('escanteio'), jg('escanteio')]; need = wi === 0 ? 1 : 2; note = 'Chute de primeira quando o cruzamento chegar.'; break;
+        case 2: attempts = [jg('escanteio', { side: 1 }), jg('escanteio', { side: -1 }), jg('escanteio'), jg('escanteio')]; need = wi === 0 ? 1 : 2; note = 'Cabeceio ou chute de primeira no cruzamento.'; break;
         case 3: attempts = [jg('ponta', { side: 1 }), jg('ponta', { side: -1 }), jg('ponta')]; need = wi >= 4 ? 2 : 1; note = 'Jogadas pelas pontas.'; break;
         case 4: attempts = [jg('meio'), jg('ponta'), fk(26, 31, 0.3), jg('meio')]; need = 2; note = 'Jogadas e um chute de longe.'; break;
         case 5: attempts = [0, 1, 2, 3, 4].map(() => ({ kind: 'penalti', keeper: Math.min(0.95, keeper + 0.1) })); need = 3 + (wi >= 4 ? 1 : 0); note = 'Pênaltis contra o goleiro.'; break;

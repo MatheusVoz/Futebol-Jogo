@@ -34,6 +34,34 @@ function resample(pts, n) {
   return { pts: out, L };
 }
 
+// Ajusta o traço a UMA curva lisa (Bézier quadrática com as pontas fixas): rabiscos e zigue-zagues
+// somem, uma curva bem feita continua curva. Traço quase reto ganha uma curvinha natural de "chute colocado".
+function smoothStroke(pts, Bs, curl = 1) {
+  const n = pts.length, E = pts[n - 1];
+  let sx = 0, sy = 0, sw = 0;
+  for (let i = 1; i < n - 1; i++) {
+    const t = i / (n - 1), w = 2 * t * (1 - t);
+    const rx = pts[i].x - (1 - t) * (1 - t) * Bs.x - t * t * E.x, ry = pts[i].y - (1 - t) * (1 - t) * Bs.y - t * t * E.y;
+    sx += w * rx; sy += w * ry; sw += w * w;
+  }
+  const C = sw > 0 ? { x: sx / sw, y: sy / sw } : { x: (Bs.x + E.x) / 2, y: (Bs.y + E.y) / 2 };
+  // curvinha automática: só quando o traço é praticamente reto
+  const cx = E.x - Bs.x, cy = E.y - Bs.y, cl = Math.hypot(cx, cy) || 1;
+  const nx = -cy / cl, ny = cx / cl;
+  const mx = (Bs.x + E.x) / 2, my = (Bs.y + E.y) / 2;
+  const dev = (C.x - mx) * nx + (C.y - my) * ny;
+  const want = 0.16 * cl;   // desvio do ponto de controle = curva leve e bonita
+  if (curl && Math.abs(dev) < want) {
+    // a bola sai para o lado de dentro e "fecha" no canto para onde você mirou
+    const sgn = Math.abs(dev) > 0.02 * cl ? Math.sign(dev) : (E.x > Bs.x + 0.04 * cl ? -1 : 1);
+    const add = (want - Math.abs(dev)) * curl;
+    C.x += nx * sgn * add; C.y += ny * sgn * add;
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) { const t = i / (n - 1); out.push({ x: (1 - t) * (1 - t) * Bs.x + 2 * t * (1 - t) * C.x + t * t * E.x, y: (1 - t) * (1 - t) * Bs.y + 2 * t * (1 - t) * C.y + t * t * E.y }); }
+  return out;
+}
+
 export function projectToScreen(camera, p, vw, vh) {
   tmpV.copy(p).project(camera);
   return { x: (tmpV.x + 1) / 2 * vw, y: (1 - tmpV.y) / 2 * vh };
@@ -70,7 +98,8 @@ export function computeShotPath(camera, swipe, vw, vh, ballPos, stats = {}, opts
   // ancora o início do traço na bola (o fim continua onde o dedo saiu)
   const s0 = raw[0];
   const r0 = resample(raw, 40);
-  const pts2 = r0.pts.map((p, i) => { const k = Math.max(0, 1 - (i / 39) / 0.3); return { x: p.x + (Bs.x - s0.x) * k, y: p.y + (Bs.y - s0.y) * k }; });
+  const anchored = r0.pts.map((p, i) => { const k = Math.max(0, 1 - (i / 39) / 0.3); return { x: p.x + (Bs.x - s0.x) * k, y: p.y + (Bs.y - s0.y) * k }; });
+  const pts2 = smoothStroke(anchored, Bs, opts.autoCurl ?? 1);
   const E = pts2[pts2.length - 1];
   // alvo: interseção do raio final com o plano da linha do gol (ou com o chão antes dele)
   const ray = rayFromNDC(camera, toNDC(E, vw, vh));

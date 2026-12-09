@@ -17,6 +17,9 @@ export const CELEBRATIONS = [
   ['Pulo', 0, FIG('M16 12L10 3M16 12L22 3', 'M16 19L13 23L12 28M16 19L19 23L20 28')],
 ];
 
+export const FIG_HEADER = FIG('M16 12L10 15M16 12L22 15', 'M16 19L12 25L13 29M16 19L20 25L19 29', 'M16 9.5V19', [16, 6]).replace('</g>', '<circle cx="16" cy="1.6" r="2" fill="#ffe45c" stroke="none"/></g>');
+export const FIG_VOLLEY = FIG('M16 12L9 9M16 12L23 14', 'M16 19L12 28M16 19L25 15', 'M16 9.5V19', [16, 6]).replace('</g>', '<circle cx="28" cy="13" r="2.2" fill="#ffe45c" stroke="none"/></g>');
+
 export class Hud {
   constructor(root, { onPause }) {
     this.el = h('div', { class: 'screen passthrough' });
@@ -103,6 +106,20 @@ export class Hud {
     this.pickerEl = box;
     bar.style.animationDuration = ms + 'ms';
     this.pt = setTimeout(() => pick(fav ?? CELEBRATIONS[Math.floor(Math.random() * CELEBRATIONS.length)][1]), ms);
+  }
+  // escolha simples com botões grandes (ex.: cabeceio ou chute no escanteio)
+  choice(title, options, onPick, ms = 6500) {
+    this.closePicker();
+    const bar = h('i', { class: 'cbar' });
+    const box = h('div', { class: 'celeb' }, h('div', { class: 'ct' }, title));
+    const grid = h('div', { class: 'cg two' });
+    let done = false;
+    const pick = (id) => { if (done) return; done = true; onPick(id); this.closePicker(); };
+    for (const [id, name, fig] of options) grid.append(h('div', { class: 'cb big', onpointerdown: (e) => { e.stopPropagation(); pick(id); } }, svg(fig), h('span', {}, name)));
+    box.append(grid, h('div', { class: 'ctrack' }, bar));
+    this.el.append(box); this.pickerEl = box;
+    bar.style.animationDuration = ms + 'ms';
+    this.pt = setTimeout(() => pick(options[0][0]), ms);
   }
   closePicker() { clearTimeout(this.pt); if (this.pickerEl) { this.pickerEl.remove(); this.pickerEl = null; } }
   message(big, small, good = true) {

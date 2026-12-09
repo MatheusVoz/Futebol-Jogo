@@ -1,23 +1,25 @@
 # Craque da Curva
 
 Jogo de futebol 3D para Android, em modo retrato, no estilo "deslize o dedo e a bola faz a curva". Você desenha o
-caminho da bola com o dedo, e ela segue exatamente essa curva: por cima ou em volta da barreira, até o ângulo.
+caminho da bola com o dedo, e ela faz a curva: por cima ou em volta da barreira, até o ângulo.
 
 - **APK pronto:** [`../release/CraqueDaCurva.apk`](../release/CraqueDaCurva.apk) (um único arquivo, funciona offline)
 - O cenário usa **fotos reais com licença livre (CC0)**: o estádio ao fundo, o céu, os reflexos e o gramado vêm de
   panoramas fotográficos, e a bola "Retrô de Couro" é um modelo escaneado de uma bola de verdade. Veja os créditos abaixo.
 - Jogadores 3D em blocos (estilo quadradinho, bem leves: uma malha por jogador), escudos e sons de chute são gerados por código. A logo e o ícone
-  do app (`src/assets/logo.jpg`) são uma cena renderizada pelo próprio motor do jogo com `tools/make_logo.mjs`.
+  do app (`src/assets/logo.jpg`) são uma cena renderizada pelo próprio motor do jogo com `tools/make_logo.mjs` (fogo, faíscas e
+  linhas de velocidade). Na tela inicial a logo é animada: entra pulando, flutua, tem raios girando, brilho e letras que balançam.
 - Times, escudos e patrocinadores são **fictícios**, para não usar marcas registradas de clubes reais.
 
 ## Como jogar
 | Ação | Gesto |
 |---|---|
-| Chutar | Deslize **da bola até o gol**. O traço é o caminho da bola: faça uma curva com o dedo e a bola faz a mesma curva. |
+| Chutar | Deslize **da bola até o gol**. O traço vira um caminho suave: uma curva grande vira curva de verdade, rabiscos e zigue-zague são ignorados, e uma linha reta ganha uma curvinha bonita no final. |
 | Força | Quanto mais rápido o deslize, mais forte o chute. |
 | Conduzir (modo Jogada) | Deslize curto pelo gramado: o jogador toca a bola e corre atrás dela. Desvie dos zagueiros. |
-| Tabela | Deslize na direção de um companheiro (anel azul): ele devolve de primeira e os zagueiros ficam para trás. |
-| Escanteio / bola alta | O cruzamento chega em câmera lenta: deslize para o gol para cabecear ou bater de primeira. |
+| Passe | Deslize na direção de um companheiro (anel azul): ele domina, avança um pouco com a bola e devolve quando você estiver livre. |
+| Escanteio | Antes da cobrança, escolha **cabeceio** ou **chute de primeira**. O cruzamento chega em câmera lenta na altura certa. |
+| Rebote | Se o goleiro espalmar e a bola ficar perto, o jogador corre até ela e você pode chutar de novo (até 2 vezes). Se a bola for longe, a tentativa acaba. |
 | Pausar | Botão de pausa no canto, ou o botão voltar do Android. |
 
 Bônus de pontos: no ângulo, cantinho, curva insana ou impossível, de longe, por baixo da barreira, trave e gol, no
@@ -30,11 +32,14 @@ Primeiro você cria a jogada, depois chuta. Cada jogada começa de um jeito:
 - **Lateral:** um companheiro cobra o arremesso, você domina e parte para o gol.
 - **Escanteio:** a bola é cruzada na área e você finaliza de cabeça ou de primeira.
 
-A área fica cheia: além dos zagueiros que vêm no bote, o rival tem marcadores por zona na grande área e na
-meia-lua, que acompanham a bola, apertam quando você chega perto e se jogam na frente do chute para bloquear.
+A área fica cheia: de 4 a 7 jogadores rivais na grande área e na meia-lua. Só 2 ou 3 deles jogam de verdade
+(vêm no bote, apertam e se jogam na frente do chute); os outros ficam parados marcando posição, mas a bola ainda
+bate neles.
 
 Os goleiros reagem rápido, leem a direção do chute, saem do gol no mano a mano e voam com os braços esticados
-(a sombra fica no chão durante o pulo). Só entra chute bem colocado, perto da trave. A bola sai mais rápida.
+(a sombra fica no chão durante o pulo). O pulo tem fases: agacha, impulsiona com a perna de dentro, voa esticado e
+amortece a queda; depois se levanta apoiando no joelho. Quando segura a bola, ela fica abraçada no peito. Só entra
+chute bem colocado, perto da trave. A bola sai mais rápida.
 
 ### Comemoração
 Depois de cada gol aparece a escolha da comemoração: aviãozinho, joelhada, mão na orelha, dancinha, marra

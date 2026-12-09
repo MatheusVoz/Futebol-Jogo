@@ -99,6 +99,9 @@ const CSS = `
 .celeb .cg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .celeb .cb { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: 10px; background: linear-gradient(180deg, #1d4ed8, #1e3a8a); font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; cursor: pointer; }
 .celeb .cb svg { width: 34px; height: 34px; }
+.celeb .cg.two { grid-template-columns: 1fr 1fr; }
+.celeb .cb.big { font-size: 17px; padding: 10px 4px 8px; }
+.celeb .cb.big svg { width: 54px; height: 54px; }
 .celeb .cb.fav { background: linear-gradient(180deg, #16a34a, #166534); box-shadow: 0 0 0 2px #ffe45c inset; }
 .celeb .cb:active { transform: scale(.94); }
 .celeb .ctrack { height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); margin-top: 8px; overflow: hidden; }
@@ -108,6 +111,31 @@ const CSS = `
 .logo .art { display: block; width: min(56vw, 250px); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 22%; box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.45); }
 .logo .a { font-size: 30px; font-weight: 700; letter-spacing: .32em; line-height: 1; padding-left: .32em; }
 .logo .b { font-size: 84px; font-weight: 800; line-height: .82; letter-spacing: .01em; color: #ffe45c; -webkit-text-stroke: 3px #0b2a6b; text-shadow: 0 6px 0 #0b2a6b; }
+.logo.fx .artwrap { position: relative; width: min(56vw, 250px); aspect-ratio: 1; margin: 0 auto 12px; animation: logoIn .7s cubic-bezier(.2,1.6,.4,1) both, logoFloat 3.2s ease-in-out .8s infinite; }
+.logo.fx .art { position: relative; width: 100%; height: 100%; margin: 0; z-index: 1; box-shadow: 0 0 0 4px #fff, 0 0 0 8px #ffc61a, 0 0 34px rgba(255,198,26,.65), 0 14px 30px rgba(0,0,0,.45); }
+.logo.fx .rays { position: absolute; left: -45%; top: -45%; width: 190%; height: 190%; z-index: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255,228,92,.42) 0deg 9deg, rgba(255,228,92,0) 9deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 30%, transparent 68%); mask: radial-gradient(circle, #000 30%, transparent 68%); animation: logoSpin 14s linear infinite; }
+.logo.fx .shine { position: absolute; inset: 0; z-index: 2; border-radius: 22%; overflow: hidden; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.65) 47%, rgba(255,255,255,.1) 53%, transparent 62%) no-repeat; background-size: 250% 100%; animation: logoShine 3.4s ease-in-out 1s infinite; }
+.logo.fx .spark { position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20deg, #fff6c2 22deg 26deg, transparent 28deg 110deg, #fff6c2 112deg 116deg, transparent 118deg 200deg, #fff6c2 202deg 206deg, transparent 208deg 290deg, #fff6c2 292deg 296deg, transparent 298deg);
+  border-radius: 50%; animation: twinkle 1.9s ease-in-out infinite; }
+.logo.fx .ballpop { position: absolute; z-index: 4; right: -8%; bottom: -6%; width: 22%; aspect-ratio: 1; animation: logoBounce 1.1s cubic-bezier(.3,0,.6,1) infinite alternate; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+.logo.fx .ballpop svg { width: 100%; height: 100%; animation: logoSpin 1.6s linear infinite; }
+.logo.fx .a span, .logo.fx .b span { display: inline-block; animation: letterIn .5s cubic-bezier(.2,1.8,.4,1) both; }
+.logo.fx .b span { background: linear-gradient(180deg, #fff7b0 0%, #ffe45c 45%, #ff9f1a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 3px #0b2a6b; text-shadow: none; filter: drop-shadow(0 6px 0 #0b2a6b) drop-shadow(0 0 14px rgba(255,180,40,.55)); }
+.logo.fx .b span:nth-child(odd) { animation: letterIn .5s cubic-bezier(.2,1.8,.4,1) both, wiggle 2.6s ease-in-out 1.4s infinite; }
+.logo.fx .b span:nth-child(even) { animation: letterIn .5s cubic-bezier(.2,1.8,.4,1) both, wiggle 2.6s ease-in-out 1.7s infinite reverse; }
+.logo.fx .b { transform: rotate(-4deg); }
+@keyframes logoIn { 0% { transform: scale(.2) rotate(-20deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes logoFloat { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-8px) rotate(1.5deg); } }
+@keyframes logoSpin { to { transform: rotate(360deg); } }
+@keyframes logoShine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -40% 0; } }
+@keyframes twinkle { 0%, 100% { transform: scale(.2) rotate(0); opacity: 0; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
+@keyframes logoBounce { from { transform: translateY(0) scale(1.06, .94); } to { transform: translateY(-26px) scale(1); } }
+@keyframes letterIn { 0% { transform: translateY(40px) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes wiggle { 0%, 80%, 100% { transform: translateY(0) rotate(0); } 88% { transform: translateY(-6px) rotate(-5deg); } 94% { transform: translateY(0) rotate(4deg); } }
 .logo .bar { width: 120px; height: 6px; border-radius: 3px; margin: 14px auto 0; background: linear-gradient(90deg, #22c55e, #ffc61a, #ff3b4f); }
 .logo .c { margin-top: 12px; font-size: 15px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: #e8ecef; }
 input.inp { pointer-events: auto; width: 100%; font-family: var(--font); font-size: 22px; font-weight: 700; padding: 11px 13px; border-radius: 6px; border: 0; box-shadow: inset 0 0 0 1px var(--line); background: rgba(0,0,0,.45); color: #fff; outline: none; }

@@ -208,10 +208,18 @@ export class App {
   title() {
     this.showcase('title', true);
     const el = h('div', { class: 'screen scrim' },
-      h('div', { class: 'logo', style: { marginTop: '4vh' } }, h('img', { class: 'art', src: logoJpg, alt: '' }), h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA')),
+      h('div', { class: 'logo fx', style: { marginTop: '3vh' } },
+        h('div', { class: 'artwrap' },
+          h('div', { class: 'rays' }),
+          h('img', { class: 'art', src: logoJpg, alt: '' }),
+          h('div', { class: 'shine' }),
+          ...[[8, 12, 0], [86, 6, 0.7], [94, 64, 1.3], [4, 78, 0.4], [50, -4, 1.0], [70, 96, 1.7]].map(([x, y, d]) => h('i', { class: 'spark', style: { left: x + '%', top: y + '%', animationDelay: d + 's' } })),
+          h('div', { class: 'ballpop' }, icon('ball'))),
+        h('div', { class: 'a' }, ...'CRAQUE DA'.split('').map((c, i) => h('span', { style: { animationDelay: (0.05 * i) + 's' } }, c === ' ' ? '\u00a0' : c))),
+        h('div', { class: 'b' }, ...'CURVA'.split('').map((c, i) => h('span', { style: { animationDelay: (0.4 + 0.08 * i) + 's' } }, c)))),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.5'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.6'),
     );
     this.show(el, null);
   }

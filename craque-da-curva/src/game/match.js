@@ -5,9 +5,11 @@ import { START_NAMES } from '../meta/levels.js';
 import { BALL_R } from '../world/ball.js';
 import { GOAL_DIMS } from '../world/goal.js';
 import { sfx } from '../engine/audio.js';
+import { FIG_HEADER, FIG_VOLLEY } from '../ui/hud.js';
 import { fwdOf, rightOf, yawFromDir } from './actors.js';
 
 const GOAL_C = new THREE.Vector3(0, 0, 0);
+const tmpG = new THREE.Vector3();
 
 export class Match {
   constructor(world, { ui, overlay, input }, cfg) {
@@ -64,6 +66,7 @@ export class Match {
     // goleiro
     w.keeper.root.visible = true;
     w.keeper.skill = a.keeper ?? this.cfg.keeperSkill ?? 0.5;
+    w.keeper.noOut = kind === 'penalti';   // no pênalti o goleiro fica na linha
     // barreira
     let wallSide = 0;
     if (kind === 'falta' && (a.wall || 0) > 0) {
@@ -73,11 +76,12 @@ export class Match {
     w.keeper.setup(bp, wallSide);
     // zagueiros
     this.defs = [];
-    const specs = kind === 'jogada' ? [...(a.defenders || []).map((p) => [p, false]), ...(a.zones || []).map((p) => [p, true])] : [];
+    const live = a.liveZones ?? 99;
+    const specs = kind === 'jogada' ? [...(a.defenders || []).map((p) => [p, false, false]), ...(a.zones || []).map((p, i) => [p, true, i >= live])] : [];
     w.defenders.forEach((d, idx) => {
       const sp = specs[idx];
       d.root.visible = !!sp;
-      if (sp) { d.skill = a.defSkill ?? 0.5; d.setup(new THREE.Vector3(sp[0][0], 0, sp[0][1]), sp[1]); this.defs.push(d); }
+      if (sp) { d.skill = a.defSkill ?? 0.5; d.setup(new THREE.Vector3(sp[0][0], 0, sp[0][1]), sp[1], sp[2]); this.defs.push(d); }
     });
     // companheiros (tabelas)
     this.mates = []; this.tabelas = 0; this.passMate = null;
@@ -105,7 +109,7 @@ export class Match {
     // batedor
     w.kicker.root.visible = true;
     w.kicker.setup(bp, this.dir, kind === 'jogada' ? 'dribble' : 'freekick');
-    this.flags = {}; this.thrown = false; this.crossed = false;
+    this.flags = {}; this.thrown = false; this.crossed = false; this.rebounds = 0; this.reboundSlow = false;
     this.state = 'aim'; this.t = 0;
     this.input.enabled = true;
     if (kind === 'jogada') { w.rig.setDribble(w.ball.pos, this.dir); this.dribbleTime = 0; this.hasBall = true; }
@@ -126,14 +130,18 @@ export class Match {
       // câmera atrás do batedor, olhando para a bandeirinha: o cruzamento vem na sua direção
       const toC = w.ball.pos.clone().sub(bp).setY(0).normalize();
       w.rig.frame(bp.clone().addScaledVector(toC, -5.5).setY(3.0), w.ball.pos.clone().lerp(bp, 0.35).setY(1.2), true);
-      this.state = 'corner'; this.input.enabled = false; this.hasBall = false;
+      this.state = 'cornerPick'; this.input.enabled = false; this.hasBall = false; this.cornerType = null;
+      this.ui.choice('COMO VAI FINALIZAR?', [['volley', 'CHUTE DE PRIMEIRA', FIG_VOLLEY], ['head', 'CABECEIO', FIG_HEADER]], (id) => {
+        if (this.dead || this.state !== 'cornerPick') return;
+        this.cornerType = id; this.state = 'corner'; this.t = 0.5;
+      });
     }
     this.snapNext = false;
     this.ui.hud(this.hudData());
     const dist = Math.round(bp.distanceTo(new THREE.Vector3(0, BALL_R, 0)));
     const label = kind === 'penalti' ? 'PÊNALTI' : kind === 'jogada' ? START_NAMES[start].toUpperCase() : `FALTA  ${dist} m`;
     this.ui.attemptIntro(label, a.note || '');
-    const hintJ = start === 'escanteio' ? 'Espere o cruzamento e chute de primeira' : start === 'lateral' ? 'Domine o lateral e crie a jogada' : 'Deslize até um companheiro para tabelar, no gramado para conduzir, até o gol para chutar';
+    const hintJ = start === 'escanteio' ? 'Escolha: cabeceio ou chute de primeira' : start === 'lateral' ? 'Domine o lateral e crie a jogada' : 'Deslize até um companheiro para tabelar, no gramado para conduzir, até o gol para chutar';
     this.ui.hint(kind === 'jogada' ? hintJ : 'Arraste da bola até o gol desenhando a curva');
     sfx.whistle();
   }
@@ -162,7 +170,8 @@ export class Match {
     this.shot = path;
     const d0 = path.pts[Math.min(8, path.pts.length - 1)].clone().sub(path.pts[0]).setY(0).normalize();
     this.state = 'runup'; this.t = 0;
-    w.kicker.startKick(w.ball.pos.clone(), d0, () => this.launch(path), { runup: a.kind !== 'jogada' });
+    if (this.reboundSlow) { w.timeScale = 1; this.reboundSlow = false; }
+    w.kicker.startKick(w.ball.pos.clone(), d0, () => this.launch(path), { runup: a.kind !== 'jogada' && !this.rebounds });
   }
   launch(path) {
     const w = this.w;
@@ -217,7 +226,7 @@ export class Match {
     if (!path) { this.overlay.clear(); return; }
     this.input.enabled = false; this.overlay.fade();
     w.timeScale = 1;
-    const header = w.ball.pos.y > 1.3;
+    const header = this.cornerType ? this.cornerType === 'head' : w.ball.pos.y > 1.3;
     this.flags.firstTime = header ? 'head' : 'volley';
     this.shotFrom = w.ball.pos.clone();
     w.kicker.faceYaw = w.kicker.yaw = yawFromDir(path.target.clone().sub(w.kicker.pos));
@@ -257,22 +266,27 @@ export class Match {
     if (a.kind === 'jogada') this.updateJogada(dt);
     if (this.state === 'flight') this.updateFlight(dt);
     else if (this.state === 'result' && w.ball.mode !== 'held' && w.ball.mode !== 'rest') this.simulateBall(dt);
-    else if (this.state !== 'touch' && this.state !== 'dribble' && this.state !== 'pass' && this.state !== 'throw' && this.state !== 'corner' && this.state !== 'volley' && w.ball.mode !== 'held') {
+    else if (this.state !== 'touch' && this.state !== 'dribble' && this.state !== 'pass' && this.state !== 'mateBall' && this.state !== 'throw' && this.state !== 'corner' && this.state !== 'cornerPick' && this.state !== 'volley' && w.ball.mode !== 'held') {
       if (w.ball.mode !== 'rest') w.ball.step(dt);
     }
     if (w.keeper.caught) w.keeper.holdBall(w.ball);
     w.trail.update(w.ball.pos, w.camera, this.state === 'flight' && w.ball.mode !== 'held');
     if (this.state === 'aim' && a.kind !== 'jogada') w.rig.setAim(w.ball.pos, this.dir);
-    if (this.state === 'aim' || this.state === 'dribble' || this.state === 'touch' || this.state === 'corner' || this.state === 'throw') w.keeper.track(w.ball.pos, dt);
+    if (this.state === 'aim' && this.rebounds && this.t > 2.2 * (this.reboundSlow ? 0.55 : 1)) {
+      // demorou: o goleiro se recuperou
+      w.timeScale = 1; this.reboundSlow = false; this.input.enabled = false; this.overlay.clear(); this.input.cancel && this.input.cancel();
+      this.flags.saved = true; return this.endAttempt('defesa');
+    }
+    if (this.state === 'aim' || this.state === 'dribble' || this.state === 'touch' || this.state === 'corner' || this.state === 'throw' || this.state === 'mateBall') w.keeper.track(w.ball.pos, dt);
     if (this.state === 'result') this.updateResult(dt);
   }
   updateJogada(dt) {
     const w = this.w;
-    const active = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'runup' || this.state === 'pass';
+    const active = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'runup' || this.state === 'pass' || this.state === 'mateBall';
     for (const d of this.defs) d.update(dt, w.ball, active);
-    const live = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass';
+    const live = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass' || this.state === 'mateBall';
     for (const m of this.mates) {
-      if (live && !(m === this.passMate && (this.state === 'pass' || this.state === 'touch'))) m.support(w.ball.pos, m.side, this.defs);
+      if (live && !(m === this.passMate && (this.state === 'pass' || this.state === 'touch' || this.state === 'mateBall'))) m.support(w.ball.pos, m.side, this.defs);
       else if (!live) m.target.copy(m.pos);
       m.update(dt, w.ball.pos);
     }
@@ -288,12 +302,13 @@ export class Match {
       }
       return;
     }
+    if (this.state === 'cornerPick') return;
     if (this.state === 'corner' || this.state === 'volley') {
       const m = this.mates[0], k = w.kicker;
       if (this.state === 'corner' && !this.crossed && this.t > 1.4) {
         this.crossed = true;
         const toBall = w.ball.pos.clone().sub(k.pos).setY(0).normalize();
-        const h = 0.75 + Math.random() * 1.0;
+        const h = this.cornerType === 'head' ? 1.72 + Math.random() * 0.2 : 0.55 + Math.random() * 0.35;
         this.hitPoint = k.pos.clone().addScaledVector(toBall, 0.55).setY(h);
         m.touch(this.hitPoint.clone().sub(m.pos));
         const sx = Math.sign(this.attempt.from[0]);
@@ -311,7 +326,7 @@ export class Match {
           k.faceYaw = k.yaw = yawFromDir(toGoal); k.sync();
           const sx = Math.sign(this.attempt.from[0]);
           w.rig.frame(new THREE.Vector3(k.pos.x * 0.5 - sx * 1.5, 6.2, k.pos.z + 12.5), new THREE.Vector3(k.pos.x * 0.5, 1.0, 1.5), true);
-          this.ui.pop('CHUTE!'); this.ui.hint('Arraste até o gol: chute de primeira!');
+          this.ui.pop(this.cornerType === 'head' ? 'CABECEIA!' : 'CHUTA!'); this.ui.hint(this.cornerType === 'head' ? 'Arraste até o gol: cabeceio!' : 'Arraste até o gol: chute de primeira!');
           sfx.ooh && sfx.crowd && sfx.crowd(0.9);
         }
         if (this.state === 'volley' && w.ball.mode === 'free' && this.t > 0.4) {
@@ -325,27 +340,45 @@ export class Match {
       for (let s = 0; s < 3; s++) w.ball.step(dt / 3);
       w.kicker.runTo(this.runTarget, 7.4, dt); w.kicker.state = 'chase';
       for (const def of this.defs) {
-        if (def.cutTried) continue;
+        if (def.cutTried || def.decor) continue;
         const far = w.ball.pos.distanceTo(this.passFrom) > 1.6;
         if (far && def.pos.distanceTo(w.ball.pos.clone().setY(0)) < 0.65 && w.ball.pos.y < 0.6 && (def.cutTried = true) && Math.random() < 0.35 + 0.45 * def.skill) { w.ball.mode = 'free'; w.ball.vel.set((Math.random() - 0.5) * 6, 1, 5); sfx.touch(); return this.endAttempt('interceptado'); }
       }
       const m = this.passMate;
       if (m.pos.distanceTo(w.ball.pos.clone().setY(0)) < 1.0 || (w.ball.mode !== 'path' && this.t > 2.2)) {
-        // devolve de primeira, na frente da corrida
+        // o companheiro domina e conduz um pouco; devolve quando você estiver livre
+        this.state = 'mateBall'; this.t = 0;
+        w.ball.place(w.ball.pos.clone().setY(BALL_R)); sfx.touch();
+        for (const d of this.defs) if (d.state !== 'tackle') d.stun = Math.max(d.stun || 0, 0.8);
+        this.ui.pop('DOMINOU');
+      }
+      if (Math.abs(w.ball.pos.x) > 34 || w.ball.pos.z < 0) return this.endAttempt('fora');
+    }
+    if (this.state === 'mateBall') {
+      const m = this.passMate, k = w.kicker;
+      const g = GOAL_C.clone().sub(m.pos).setY(0).normalize();
+      m.target.copy(m.pos).addScaledVector(g, 1.3);
+      w.ball.place(m.pos.clone().addScaledVector(fwdOf(m.yaw), 0.5).setY(BALL_R));
+      const dRun = k.runTo(this.runTarget, 7.4, dt);
+      if (dRun > 0.3) k.state = 'chase'; else if (k.state === 'chase') { k.state = 'idle'; }
+      // livre = nenhum zagueiro de verdade perto de você
+      const free = this.defs.every((d) => d.decor || d.stun > 0 || d.state === 'down' || d.pos.distanceTo(k.pos) > 2.8);
+      if ((free && this.t > 1.0 && dRun < 2.5) || this.t > 2.8) {
+        // devolve na frente da corrida
+        this.runTarget.copy(k.pos);
         const ahead = GOAL_C.clone().sub(this.runTarget).setY(0).normalize();
         const tgt = this.runTarget.clone().addScaledVector(ahead, 1.2).setY(BALL_R);
         m.touch(tgt.clone().sub(m.pos));
         w.ball.place(w.ball.pos);
-        w.ball.followPath(groundPath(w.ball.pos.clone(), tgt, 14, 5)); sfx.touch();
+        w.ball.followPath(groundPath(w.ball.pos.clone(), tgt, 15, 5)); sfx.touch();
         this.tabelas++; this.passMate = null;
         // a tabela deixa os zagueiros para trás por um instante
         for (const d of this.defs) if (d.state !== 'tackle') d.stun = 1.8;
         this.ui.pop(this.tabelas > 1 ? `TABELA x${this.tabelas}` : 'TABELA');
         this.state = 'dribble'; this.t = 0;
       }
-      if (Math.abs(w.ball.pos.x) > 34 || w.ball.pos.z < 0) return this.endAttempt('fora');
     }
-    if (this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass') {
+    if (this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass' || this.state === 'mateBall') {
       this.dribbleTime += dt;
       w.rig.ball = w.ball.pos;
       w.rig.dir = GOAL_C.clone().sub(w.ball.pos).setY(0).normalize();
@@ -445,15 +478,47 @@ export class Match {
         }
       }
     }
+    // rebote: o goleiro espalmou e a bola ficou viva perto da área
+    if (this.flags.saveType === 'parry' && !this.flags.goal && this.resultTimer == null && (this.rebounds || 0) < 2) {
+      const far = b.pos.z < -0.3 || Math.abs(b.pos.x) > 30 || Math.hypot(b.pos.x, b.pos.z) > 24;
+      if (!far) {
+        const k = w.kicker;
+        k.runTo(b.pos, 8.2, dt); k.state = 'chase';
+        const sp = b.vel.length();
+        if (b.mode === 'free' && sp < 7.5 && b.pos.y < 0.45 && k.pos.distanceTo(tmpG.copy(b.pos).setY(0)) < 1.0) return this.startRebound();
+        if (this.t > 5) this.toResultLater(0.1);
+        return this.tickResultTimer(dt);
+      }
+    }
     // fim do lance
     const out = b.pos.z < -3.2 || Math.abs(b.pos.x) > 38 || b.pos.z > 70;
     const stopped = b.mode === 'free' && b.vel.length() < 0.4 && b.pos.y < 0.2;
     if (!this.flags.goal && !this.resultTimer && (out || stopped || this.t > 5.5)) this.toResultLater(out ? 0.25 : 0.1);
     if (!this.flags.goal && b.mode === 'free' && b.pos.z < -0.5 && !this.resultTimer) this.toResultLater(0.6);
+    this.tickResultTimer(dt);
+  }
+  tickResultTimer(dt) {
     if (this.resultTimer !== undefined && this.resultTimer !== null) {
       this.resultTimer -= dt;
       if (this.resultTimer <= 0) { this.resultTimer = null; this.endAttempt(this.outcome()); }
     }
+  }
+  // a bola sobrou: domina e chuta de novo
+  startRebound() {
+    const w = this.w, k = w.kicker, b = w.ball;
+    this.rebounds = (this.rebounds || 0) + 1;
+    const toGoal = GOAL_C.clone().sub(k.pos).setY(0).normalize();
+    k.faceYaw = k.yaw = yawFromDir(toGoal); k.state = 'idle'; k.sync();
+    b.place(k.pos.clone().addScaledVector(toGoal, 0.45).addScaledVector(rightOf(k.faceYaw), 0.3).setY(BALL_R));
+    this.dir = toGoal;
+    this.flags = { rebound: true }; this.netSound = false; this.resultTimer = null;
+    w.wall.active = false;
+    this.state = 'aim'; this.t = 0; this.hasBall = true; this.input.enabled = true;
+    w.timeScale = 0.55; this.reboundSlow = true;
+    if (this.dribbleTime !== undefined) this.dribbleTime = Math.min(this.dribbleTime, Math.max(0, (this.attempt.time || 14) - 4));
+    if (this.attempt.kind === 'jogada') w.rig.setDribble(b.pos, toGoal); else w.rig.setAim(b.pos, toGoal);
+    this.ui.pop('REBOTE!'); this.ui.hint('Rebote! Chute de novo');
+    sfx.touch(); this.buzz(20);
   }
   // física da bola depois do lance (continua batendo na rede, nas traves e no chão)
   simulateBall(dt) {
@@ -508,6 +573,7 @@ export class Match {
       if (this.flags.post) { pts += 60; bonus.push(['TRAVE E GOL', 60]); }
       if (this.flags.target) { pts += 150; bonus.push(['NO ALVO', 150]); }
       if (this.flags.saved) { pts += 50; bonus.push(['PASSOU PELO GOLEIRO', 50]); }
+      if (this.flags.rebound) { pts += 60; bonus.push(['NO REBOTE', 60]); }
       if (this.flags.firstTime === 'head') { pts += 100; bonus.push(['DE CABEÇA', 100]); }
       else if (this.flags.firstTime === 'volley') { pts += 90; bonus.push(['DE PRIMEIRA', 90]); }
       if (this.attempt.kind === 'jogada' && !this.flags.firstTime) {

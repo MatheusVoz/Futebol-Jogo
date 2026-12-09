@@ -16,6 +16,8 @@ await page.waitForTimeout(2500);
 const trail = await page.evaluate(() => {
   const w = window.__CC.world, P = w.Poses, V = w.camera.position.constructor;
   document.getElementById('ui').style.display = 'none';
+  w.adapt = () => {}; w.resize = () => {};
+  if (w.sideline) w.sideline.group.visible = false;
   w.updaters.clear(); w.trail.reset(); w.pathLine.clear();
   // só gramado e gol (sem placas, sem arquibancada)
   w.stadium.group.children.forEach((c) => { c.visible = c === w.stadium.pitch || c === w.stadium.goal.group; });
@@ -93,11 +95,41 @@ const out = await page.evaluate(async ([shot, trail]) => {
       g.beginPath(); g.moveTo(...trail[i - 1]); g.lineTo(...trail[i]); g.stroke();
     }
   }
+  // núcleo de fogo: laranja e amarelo no começo do rastro (bola pegando fogo)
+  const fire = [[30, 'rgba(255,90,20,0.22)'], [16, 'rgba(255,170,40,0.45)'], [6, 'rgba(255,240,170,0.9)']];
+  const nFire = Math.floor(trail.length * 0.45);
+  for (const [wd, col] of fire) for (let i = 1; i < nFire; i++) {
+    const u = i / nFire; g.strokeStyle = col; g.lineWidth = Math.max(1, wd * (1 - u));
+    g.beginPath(); g.moveTo(...trail[i - 1]); g.lineTo(...trail[i]); g.stroke();
+  }
+  // faíscas soltando do rastro
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) {
+    const j = Math.floor(rnd() * (trail.length - 4)) + 2, [tx, ty] = trail[j];
+    const a = rnd() * 6.28, d = 10 + rnd() * 55 * (1 - j / trail.length + 0.3), r = 1.5 + rnd() * 3.5;
+    const x = tx + Math.cos(a) * d, y = ty + Math.sin(a) * d;
+    const sg = g.createRadialGradient(x, y, 0, x, y, r * 3); sg.addColorStop(0, j < nFire ? 'rgba(255,220,120,1)' : 'rgba(200,240,255,1)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sg; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+  }
+  // estrelinhas de 4 pontas
+  const star = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 8; k++) { const ang = k * Math.PI / 4, rr = k % 2 ? r * 0.22 : r; g.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); } g.closePath(); g.fill(); };
+  for (const [u, r] of [[0.3, 26], [0.55, 18], [0.78, 22], [0.95, 34]]) { const [x, y] = trail[Math.floor(u * (trail.length - 1))]; star(x + 14, y - 22, r, 'rgba(255,255,255,0.95)'); }
+  // explosão de luz no ângulo (onde a bola entra)
+  const [gx, gy] = trail[trail.length - 1];
+  const gl = g.createRadialGradient(gx, gy, 0, gx, gy, 150); gl.addColorStop(0, 'rgba(255,255,255,0.75)'); gl.addColorStop(0.3, 'rgba(255,230,120,0.35)'); gl.addColorStop(1, 'rgba(255,200,60,0)');
+  g.fillStyle = gl; g.fillRect(gx - 150, gy - 150, 300, 300);
+  for (let k = 0; k < 12; k++) { const ang = k * Math.PI / 6 + 0.2; g.strokeStyle = 'rgba(255,240,180,0.55)'; g.lineWidth = 4; g.beginPath(); g.moveTo(gx + Math.cos(ang) * 40, gy + Math.sin(ang) * 40); g.lineTo(gx + Math.cos(ang) * (90 + (k % 2) * 40), gy + Math.sin(ang) * (90 + (k % 2) * 40)); g.stroke(); }
   // brilho na saída da bola
   const [bx, by] = trail[2];
   const fl = g.createRadialGradient(bx, by, 0, bx, by, 110); fl.addColorStop(0, 'rgba(255,255,255,0.5)'); fl.addColorStop(1, 'rgba(120,200,255,0)');
   g.fillStyle = fl; g.fillRect(bx - 110, by - 110, 220, 220);
   g.globalCompositeOperation = 'source-over';
+  // linhas de velocidade atrás do batedor (estilo desenho animado)
+  g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineCap = 'round';
+  for (const [x, y, l, wd] of [[40, 300, 120, 5], [20, 360, 170, 4], [60, 420, 100, 6], [30, 480, 150, 3], [70, 900, 130, 5], [30, 950, 180, 4]]) { g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * 0.12); g.stroke(); }
+  // impacto do chute: anel de choque em volta da bola
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 6; g.beginPath(); g.ellipse(bx, by + 6, 70, 26, -0.15, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(255,220,120,0.6)'; g.lineWidth = 3; g.beginPath(); g.ellipse(bx, by + 6, 100, 38, -0.15, 0.3, Math.PI * 1.7); g.stroke();
   const v = g.createRadialGradient(512, 512, 420, 512, 512, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,10,40,0.35)');
   g.fillStyle = v; g.fillRect(0, 0, 1024, 1024);
   return c.toDataURL('image/jpeg', 0.92);
