@@ -44,7 +44,7 @@ for (const [i, p] of players.entries()) {
   else if (pose === 'run') ps = Poses.runPose(t * 6 + i, 1);
   else if (pose === 'kick') ps = Poses.kickPose(t);
   else if (pose === 'keeper') ps = Poses.keeperReady(t);
-  else if (pose === 'dive') ps = Poses.keeperDive(t, 1, 0.8);
+  else if (pose === 'dive') ps = Poses.keeperFly(t, 1, 0);
   else if (pose === 'wall') ps = Poses.wallPose(0, t);
   else if (pose === 'jump') ps = Poses.wallPose(0.5, t);
   else if (pose === 'celebrate') ps = Poses.celebratePose(i, t);

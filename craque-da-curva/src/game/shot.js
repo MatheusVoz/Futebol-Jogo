@@ -201,3 +201,35 @@ export function computeDribblePath(camera, swipe, vw, vh, ballPos) {
   endVel.y = 0;
   return { pts: dense, cum, L, v0, a, T, endVel, spinVis: new THREE.Vector3(), ground: true, dribble: true, target: dense[dense.length - 1].clone() };
 }
+
+// Passe rasteiro em linha reta (tabelas).
+export function groundPath(from, to, v0 = 15, v1 = 6) {
+  const a0 = from.clone().setY(BALL_R), b0 = to.clone().setY(BALL_R);
+  const n = 24, pts = [];
+  for (let i = 0; i <= n; i++) pts.push(a0.clone().lerp(b0, i / n));
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const L = Math.max(0.01, cum[cum.length - 1]);
+  const a = Math.max(0.1, (v0 * v0 - v1 * v1) / (2 * L));
+  const T = (v0 - v1) / a;
+  const endVel = b0.clone().sub(a0).setY(0).normalize().multiplyScalar(v1);
+  return { pts, cum, L, v0, a, T, endVel, spinVis: new THREE.Vector3(), ground: true, dribble: true, target: b0.clone() };
+}
+
+// Bola alçada (cruzamento de escanteio, cobrança de lateral): arco com curva lateral opcional.
+export function loftPath(from, to, apex = 4, bend = 0, v0 = 20, v1 = 15) {
+  const A = from.clone(), B = to.clone();
+  const dir = B.clone().sub(A).setY(0).normalize();
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  const ctrl = A.clone().lerp(B, 0.5);
+  ctrl.y = 2 * (Math.max(A.y, B.y) + apex) - (A.y + B.y) / 2;
+  ctrl.addScaledVector(side, bend * 2);
+  const curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
+  const pts = curve.getSpacedPoints(60);
+  for (const p of pts) p.y = Math.max(BALL_R, p.y);
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const L = Math.max(0.01, cum[cum.length - 1]);
+  const a = Math.max(0.1, (v0 * v0 - v1 * v1) / (2 * L));
+  const T = (v0 - v1) / a;
+  const endVel = pts[pts.length - 1].clone().sub(pts[pts.length - 3]).normalize().multiplyScalar(v1);
+  return { pts, cum, L, v0, a, T, endVel, spinVis: side.clone().multiplyScalar(bend * 3), ground: false, dribble: true, cross: true, target: B.clone() };
+}

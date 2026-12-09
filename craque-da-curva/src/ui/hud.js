@@ -1,7 +1,7 @@
 // HUD da partida: tentativas, pontos, placar, faixas de resultado e dicas.
 import { h, icon } from './dom.js';
 
-const OUT_TEXT = { gol: 'GOL', defesa: 'DEFESA', barreira: 'NA BARREIRA', trave: 'NA TRAVE', fora: 'PRA FORA', desarme: 'DESARMADO', tempo: 'TEMPO ESGOTADO' };
+const OUT_TEXT = { gol: 'GOL', defesa: 'DEFESA', barreira: 'NA BARREIRA', trave: 'NA TRAVE', fora: 'PRA FORA', desarme: 'DESARMADO', interceptado: 'INTERCEPTADO', perdeu: 'PASSOU DIRETO', tempo: 'TEMPO ESGOTADO' };
 
 export class Hud {
   constructor(root, { onPause }) {
@@ -42,6 +42,10 @@ export class Hud {
     this.introEl.append(h('div', { class: 'k h1' }, label));
     if (note) this.introEl.append(h('div', { class: 'n' }, note));
     clearTimeout(this.it); this.it = setTimeout(() => { this.introEl.innerHTML = ''; }, 2600);
+  }
+  pop(text) {
+    const el = h('div', { class: 'pop h1' }, text);
+    this.el.append(el); setTimeout(() => el.remove(), 1100);
   }
   hint(text) {
     this.hintEl.innerHTML = '';

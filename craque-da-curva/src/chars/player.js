@@ -263,7 +263,17 @@ export class Player {
       }
     }
   }
-  setPose(p) { this.pose = p; applyPose(this.bones, this.rest, p); }
+  setPose(p) {
+    this.pose = p; applyPose(this.bones, this.rest, p);
+    // a sombra fica sempre no chão, embaixo do quadril, e encolhe quando o corpo sobe
+    const hp = this.bones.hips.position, b = this.blob;
+    const up = Math.max(0, hp.y - this.rest.hips.y);
+    const flat = Math.min(1, Math.abs(p.root.rz || 0) / 1.3);
+    const k = Math.max(0.35, 1 - up * 0.9);
+    b.position.set(hp.x, 0.012 - this.root.position.y, hp.z);
+    b.scale.set(k * (1 + flat * 0.9), 1, k);
+    b.rotation.y = 0;
+  }
   boneWorld(name, out = new THREE.Vector3()) { return this.bones[name].getWorldPosition(out); }
   footWorld(side = 'R', out = new THREE.Vector3()) {
     const f = this.bones['foot' + side];

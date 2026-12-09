@@ -24,7 +24,7 @@ export class Goal {
     this.group = new THREE.Group();
     this.group.position.z = z;
     if (facing < 0) this.group.rotation.y = Math.PI;
-    const white = new THREE.MeshStandardMaterial({ color: 0xf7f7f7, roughness: 0.35, metalness: 0.1 });
+    const white = new THREE.MeshLambertMaterial({ color: 0xf7f7f7 });
     const post = new THREE.CylinderGeometry(POST_R, POST_R, H + POST_R, 20);
     for (const s of [-1, 1]) {
       const m = new THREE.Mesh(post, white); m.position.set(s * HW, (H + POST_R) / 2, 0); m.castShadow = true; this.group.add(m);
@@ -32,7 +32,7 @@ export class Goal {
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(POST_R, POST_R, HW * 2 + POST_R * 2, 20), white);
     bar.rotation.z = Math.PI / 2; bar.position.set(0, H, 0); bar.castShadow = true; this.group.add(bar);
     // estrutura de trás
-    const thin = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.5 });
+    const thin = new THREE.MeshLambertMaterial({ color: 0xdddddd });
     const rodG = (len) => new THREE.CylinderGeometry(0.025, 0.025, len, 8);
     const backLen = Math.hypot(BACK_D - TOP_D, H);
     for (const s of [-1, 1]) {
@@ -45,7 +45,7 @@ export class Goal {
 
     // rede: painéis (fundo, teto, laterais) com vértices deformáveis
     this.netTex = netTexture();
-    const netMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9, alphaTest: 0.02 });
+    const netMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: this.netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.02 });
     this.panels = [];
     const cell = 0.14;
     const addPanel = (corners, nu, nv) => {

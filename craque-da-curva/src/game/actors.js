@@ -90,6 +90,15 @@ export class Kicker {
       Poses.runPose(this.runPhase, 0.9, p);
     } else if (this.state === 'after') {
       Poses.lerpPose(Poses.kickPose(0.95), Poses.idlePose(this.t, Poses.neutral(), 1.3), Math.min(1, this.t * 2), p);
+    } else if (this.state === 'header') {
+      const k = Math.min(1, this.t / 0.6);
+      Poses.wallPose(k < 0.15 ? -k / 0.15 : (k - 0.15) / 0.85, this.t, p);
+      p.armL.raise = p.armR.raise = 1.0; p.armL.fwd = p.armR.fwd = 0.3;
+      p.spine[0] = -0.25 + 0.6 * Math.sin(Math.min(1, k * 1.6) * Math.PI); p.head[0] = 0.35 * Math.sin(Math.min(1, k * 1.6) * Math.PI);
+      if (this.t > 0.75) { this.state = 'idle'; this.t = 0; }
+    } else if (this.state === 'volley') {
+      Poses.kickPose(Poses.KICK_CONTACT - 0.04 + this.t, p);
+      if (this.t > 0.7) { this.state = 'after'; this.t = 0; }
     } else if (this.state === 'celebrate') {
       if (this.celebrateKind === 1) {
         // aviãozinho correndo
@@ -103,13 +112,14 @@ export class Kicker {
     this.player.setPose(p);
     this.sync();
   }
+  volley(header) { this.state = header ? 'header' : 'volley'; this.t = 0; }
   celebrate() { this.state = 'celebrate'; this.t = 0; this.celebrateKind = Math.floor(Math.random() * 4); }
   sad() { this.state = 'sad'; this.t = 0; }
   sync() { this.root.position.copy(this.pos); this.root.rotation.y = this.faceYaw; }
 }
 
 // ---------------------------------------------------------------------- goleiro
-const KEEPER_BONES = [['handL', 0.13], ['handR', 0.13], ['foreArmL', 0.1], ['foreArmR', 0.1], ['head', 0.13], ['chest', 0.2], ['spine', 0.17], ['hips', 0.17], ['lowerLegL', 0.11], ['lowerLegR', 0.11], ['footL', 0.1], ['footR', 0.1], ['upperLegL', 0.12], ['upperLegR', 0.12]];
+const KEEPER_BONES = [['handL', 0.16], ['handR', 0.16], ['foreArmL', 0.1], ['foreArmR', 0.1], ['head', 0.13], ['chest', 0.2], ['spine', 0.17], ['hips', 0.17], ['lowerLegL', 0.11], ['lowerLegR', 0.11], ['footL', 0.1], ['footR', 0.1], ['upperLegL', 0.12], ['upperLegR', 0.12]];
 export class Keeper {
   constructor(look, skill = 0.5) {
     this.player = new Player(look, { lod: 1 });
@@ -129,13 +139,14 @@ export class Keeper {
     x -= wallSide * 0.55;
     this.home.set(x, 0, 0.45);
     this.pos.copy(this.home);
-    this.state = 'ready'; this.t = 0; this.roll = 0; this.lift = 0; this.caught = false; this.saved = false;
+    this.state = 'ready'; this.t = 0; this.caught = false; this.saved = false; this.wasDive = false; this.wallSide = wallSide;
     this.root.rotation.set(0, 0, 0);
     this.sync();
   }
   onKick(ball) {
     this.state = 'wait'; this.t = 0;
-    this.reaction = 0.3 - 0.17 * this.skill + Math.random() * 0.06;
+    // goleiro atento: reage rápido (os melhores quase na hora do chute)
+    this.reaction = 0.15 - 0.08 * this.skill + Math.random() * 0.05;
     this.ball = ball;
   }
   predict() {
@@ -150,41 +161,59 @@ export class Keeper {
     }
     if (b.mode === 'path' && b.path && !b.path.dribble) {
       const tx = b.path.target.x, ty = b.path.target.y;
-      const read = 0.25 + 0.55 * this.skill;
+      const read = 0.4 + 0.5 * this.skill;
       px += (tx - px) * read; py += (ty - py) * read;
     }
-    return { x: px, y: THREE.MathUtils.clamp(py, 0.15, 2.6) };
+    return { x: px, y: THREE.MathUtils.clamp(py, 0.12, 2.6) };
+  }
+  // antes do chute: acompanha a bola com passinhos laterais
+  track(ballPos, dt) {
+    if (this.state !== 'ready' || !ballPos) return;
+    const ang = Math.atan2(ballPos.x, Math.max(1, ballPos.z));
+    const want = THREE.MathUtils.clamp(Math.sin(ang) * 1.2, -1.5, 1.5) - this.wallSide * 0.5;
+    this.home.x += (want - this.home.x) * Math.min(1, dt * 2.5);
   }
   update(dt) {
     this.t += dt;
     const p = this.pose;
+    const hipsY = this.player.rest.hips.y;
     if (this.state === 'ready') {
-      Poses.keeperReady(this.t, p);
-      this.pos.x = this.home.x + Math.sin(this.t * 1.4) * 0.08;
+      const dx = this.home.x - this.pos.x;
+      this.pos.x += dx * Math.min(1, dt * 6);
+      if (Math.abs(dx) > 0.03) Poses.keeperShuffle(this.t, Math.sign(dx), p); else Poses.keeperReady(this.t, p);
     } else if (this.state === 'wait') {
       Poses.keeperReady(this.t, p);
+      p.root.y -= Math.min(0.06, this.t * 0.5);   // abaixa para o impulso
       if (this.t >= this.reaction) this.commit();
     } else if (this.state === 'dive') {
+      // voo: o quadril segue um arco até o ponto escolhido, o corpo gira em volta dele
       const k = Math.min(1, this.t / this.diveDur);
-      const e = Poses.smooth(k);
-      this.pos.x = this.from.x + (this.diveX - this.from.x) * e;
-      this.pos.z = this.from.z + 0.15 * e;
-      const arc = Math.sin(Math.min(1, k * 1.15) * Math.PI);
-      this.root.rotation.z = -this.side * this.rollTarget * e;
-      this.liftCur = this.lift * arc + (k >= 1 ? 0 : 0);
-      if (k > 0.85) this.liftCur = Math.max(this.liftCur, 0.12 * this.rollTarget);
-      Poses.keeperDive(Math.min(1, k * 1.6), this.side, this.high, p);
-      if (k >= 1 && this.t > this.diveDur + 0.1) { this.state = 'down'; this.t = 0; }
-    } else if (this.state === 'down') {
-      this.liftCur = Math.max(0, (this.liftCur || 0) - dt * 2);
-      Poses.keeperDive(1, this.side, this.high, p);
+      const e = 1 - (1 - k) * (1 - k);
+      const hx = this.from.x + (this.hipX - this.from.x) * e;
+      const hy = (hipsY - 0.12) + (this.hipY - (hipsY - 0.12)) * e + this.apex * Math.sin(Math.PI * k);
+      this.pos.x = hx; this.pos.z = this.from.z + 0.25 * e;
+      Poses.keeperFly(k, this.side, 0, p);
+      p.root.y = hy - hipsY; p.root.rz = -this.side * this.theta * Poses.smooth(Math.min(1, k * 1.25));
+      if (k >= 1) { this.state = 'fall'; this.t = 0; this.fallFrom = hy; this.thetaFrom = this.theta; }
+    } else if (this.state === 'fall') {
+      // cai de lado no gramado e quica de leve
+      const k = Math.min(1, this.t / 0.42);
+      const g = k * k;
+      const ground = 0.24;
+      let hy = this.fallFrom + (ground - this.fallFrom) * g;
+      if (k >= 1) hy = ground + 0.05 * Math.abs(Math.sin(Math.min(1, (this.t - 0.42) / 0.3) * Math.PI)) * Math.max(0, 1 - (this.t - 0.42) / 0.3);
+      this.pos.x += this.side * dt * 0.6 * (1 - k);
+      Poses.keeperFly(1, this.side, k, p);
+      p.root.y = hy - hipsY; p.root.rz = -this.side * (this.thetaFrom + (1.5 - this.thetaFrom) * Poses.smooth(k));
     } else if (this.state === 'catch') {
-      const k = Math.min(1, this.t / 0.35);
-      this.pos.x += (this.catchX - this.pos.x) * Math.min(1, dt * 9);
+      const k = Math.min(1, this.t / 0.3);
+      this.pos.x += (this.catchX - this.pos.x) * Math.min(1, dt * 10);
       Poses.keeperCatch(k, p);
-      if (this.catchHigh) { p.armL.raise = p.armR.raise = 1.2 + 0.8 * k; p.root.y = 0.15 * Math.sin(Math.min(1, k) * Math.PI); }
+      if (this.catchHigh) { p.armL.raise = p.armR.raise = 1.2 + 1.5 * k; p.armL.fwd = p.armR.fwd = 0.6; p.root.y = 0.28 * Math.sin(Math.min(1, k) * Math.PI * 0.8); p.legL.knee = p.legR.knee = 0.5; }
+      else if (this.catchLow) { p.root.y = -0.35 * k; p.spine[0] = 0.6 * k; p.legL.knee = p.legR.knee = 1.2 * k; p.armL.raise = p.armR.raise = 0.2; p.armL.fwd = p.armR.fwd = 1.1; }
     } else if (this.state === 'hold') {
-      Poses.keeperCatch(1, p);
+      if (this.wasDive) { Poses.keeperFly(1, this.side, 1, p); p.root.y = 0.24 - hipsY; p.root.rz = -this.side * 1.5; p.armL.raise = p.armR.raise = 2.2; p.armL.fwd = p.armR.fwd = 1.0; p.armL.elbow = p.armR.elbow = 1.2; }
+      else Poses.keeperCatch(1, p);
     }
     this.player.setPose(p);
     this.sync();
@@ -192,27 +221,31 @@ export class Keeper {
   commit() {
     const pr = this.predict();
     const dx = pr.x - this.pos.x;
-    const reachStand = 0.55 + 0.15 * this.skill;
     this.from = this.pos.clone();
     this.t = 0;
-    if (Math.abs(dx) < reachStand && pr.y < 2.1) {
-      this.state = 'catch'; this.catchX = pr.x; this.catchHigh = pr.y > 1.5;
+    // bola perto do corpo: defende em pé (alta, baixa ou no peito)
+    if (Math.abs(dx) < 0.6 + 0.15 * this.skill && pr.y < 2.25) {
+      this.state = 'catch'; this.catchX = pr.x; this.catchHigh = pr.y > 1.55; this.catchLow = pr.y < 0.45; this.wasDive = false;
       return;
     }
-    this.state = 'dive';
+    this.state = 'dive'; this.wasDive = true;
     this.side = Math.sign(dx) || 1;
-    const maxShift = 0.8 + 0.9 * this.skill;
-    const shift = THREE.MathUtils.clamp(Math.abs(dx) - 1.3, 0, maxShift);
-    this.diveX = this.pos.x + this.side * shift;
-    const dy = pr.y;
-    this.lift = THREE.MathUtils.clamp(dy - 1.5, 0, 0.55) + 0.15;
-    const relX = Math.abs(dx) - shift;
-    this.rollTarget = THREE.MathUtils.clamp(Math.atan2(relX, Math.max(0.2, dy - this.lift * 0.6)), 0.35, 1.5);
-    this.high = THREE.MathUtils.clamp(dy / 2.4, 0, 1);
-    this.diveDur = 0.5 - 0.1 * this.skill;
+    // ângulo do corpo conforme a altura da bola (alta: mais em pé; rasteira: deitado)
+    const R = 1.12;   // quadril -> mãos com os braços esticados
+    const by = pr.y;
+    this.theta = THREE.MathUtils.clamp(1.5 - (by - 0.2) * 0.42, 0.45, 1.5);
+    let hy = by - R * Math.cos(this.theta);
+    hy = THREE.MathUtils.clamp(hy, 0.3, 1.55);
+    const wantX = pr.x - this.side * R * Math.sin(this.theta);
+    const maxTravel = 1.1 + 1.3 * this.skill;
+    const travel = THREE.MathUtils.clamp((wantX - this.pos.x) * this.side, 0, maxTravel);
+    this.hipX = this.pos.x + this.side * travel;
+    this.hipY = hy;
+    this.apex = by > 1.4 ? 0.18 : 0.08;
+    this.diveDur = 0.5 - 0.12 * this.skill;
   }
   sync() {
-    this.root.position.set(this.pos.x, this.pos.y + (this.liftCur || 0), this.pos.z);
+    this.root.position.set(this.pos.x, 0, this.pos.z);
   }
   // colisão com a bola usando esferas nos ossos
   collide(ball) {
@@ -226,7 +259,9 @@ export class Keeper {
         const sp = ball.vel.length();
         const central = (s.b === 'chest' || s.b === 'spine' || s.b === 'hips' || ((s.b === 'handL' || s.b === 'handR') && this.state === 'catch'));
         this.saved = true;
-        if (central && sp < 26 && Math.random() < 0.55 + 0.35 * this.skill) {
+        const hand = s.b === 'handL' || s.b === 'handR';
+        const diving = this.state === 'dive' || this.state === 'fall';
+        if ((central && sp < 26 && Math.random() < 0.55 + 0.35 * this.skill) || (hand && diving && sp < 23 && Math.random() < 0.2 + 0.35 * this.skill)) {
           this.state = 'hold'; this.caught = true;
           ball.mode = 'held'; ball.vel.set(0, 0, 0);
           return { type: 'catch' };
@@ -337,11 +372,12 @@ export class Defender {
     this.skill = skill; this.pose = Poses.neutral(); this.t = 0; this.phase = Math.random() * 6;
     this.state = 'mark'; this.yaw = 0;
   }
-  setup(p) { this.pos.copy(p).setY(0); this.home = this.pos.clone(); this.state = 'mark'; this.t = 0; this.tackleT = 0; this.sync(); }
+  setup(p) { this.pos.copy(p).setY(0); this.home = this.pos.clone(); this.state = 'mark'; this.stun = 0; this.t = 0; this.tackleT = 0; this.sync(); }
   update(dt, ball, active) {
     this.t += dt;
     // com a bola parada no pé do atacante, o zagueiro só se aproxima devagar (dá tempo de pensar o lance)
-    const speedMax = ball.mode === 'rest' ? 1.4 + 1.2 * this.skill : 4.6 + 2.6 * this.skill;
+    if (this.stun > 0) this.stun -= dt;
+    const speedMax = (ball.mode === 'rest' ? 1.4 + 1.2 * this.skill : 4.6 + 2.6 * this.skill) * (this.stun > 0 ? 0.45 : 1);
     let target = this.home;
     if (active && this.state !== 'tackle' && this.state !== 'down') {
       // antecipa a posição da bola
@@ -375,7 +411,7 @@ export class Defender {
     this.sync();
   }
   tryTackle(ball) {
-    if (this.state === 'tackle' || this.state === 'down') return false;
+    if (this.state === 'tackle' || this.state === 'down' || this.stun > 0) return false;
     const d = this.pos.distanceTo(tmp.copy(ball.pos).setY(0));
     if (d < 1.15 + 0.35 * this.skill && ball.pos.y < 0.6) {
       this.state = 'tackle'; this.tackleT = 0;
@@ -385,6 +421,73 @@ export class Defender {
     }
     return false;
   }
-  reach(ball) { return this.pos.distanceTo(tmp.copy(ball.pos).setY(0)) < 0.75 && ball.pos.y < 0.9; }
+  reach(ball) { return !(this.stun > 0) && this.pos.distanceTo(tmp.copy(ball.pos).setY(0)) < 0.75 && ball.pos.y < 0.9; }
+  sync() { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; }
+}
+
+// ---------------------------------------------------------------------- companheiro (modo jogada: tabelas)
+let RING = null;
+function ringParts() {
+  if (RING) return RING;
+  const geo = new THREE.RingGeometry(0.55, 0.7, 40); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+  RING = { geo, mat }; return RING;
+}
+export class Mate {
+  constructor(look) {
+    this.player = new Player(look, { lod: 1 });
+    this.root = this.player.root;
+    const R = ringParts(); this.ring = new THREE.Mesh(R.geo, R.mat); this.ring.position.y = 0.02; this.ring.renderOrder = 2;
+    this.root.add(this.ring);
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.target = new THREE.Vector3();
+    this.pose = Poses.neutral(); this.t = 0; this.phase = Math.random() * 6; this.yaw = Math.PI; this.state = 'support';
+  }
+  setup(p) { this.pos.copy(p).setY(0); this.target.copy(this.pos); this.state = 'support'; this.t = 0; this.vel.set(0, 0, 0); this.sync(); }
+  // pede a bola: corre para um espaço vazio à frente do portador
+  support(ballPos, side, defs) {
+    const z = Math.max(9, ballPos.z - 8 - (side > 0 ? 1.5 : 0));
+    let x = THREE.MathUtils.clamp(ballPos.x + side * 4.3, -24, 24);
+    // foge do zagueiro mais próximo
+    for (const d of defs) { const dx = x - d.pos.x, dz = z - d.pos.z; const dd = Math.hypot(dx, dz); if (dd < 3.5) x += Math.sign(dx || side) * (3.5 - dd); }
+    x = THREE.MathUtils.clamp(x, ballPos.x - 5.2, ballPos.x + 5.2);
+    if (Math.abs(x - ballPos.x) < 2.5) x = ballPos.x + side * 2.5;
+    this.target.set(x, 0, z);
+  }
+  update(dt, ballPos) {
+    this.t += dt;
+    if (this.state === 'touch') {
+      Poses.touchPose(this.t, this.pose);
+      if (this.t > 0.45) { this.state = 'support'; this.t = 0; }
+    } else if (this.state === 'throwPrep' || this.state === 'throwRel') {
+      const p = Poses.idlePose(this.t, this.pose, 1.3);
+      const rel = this.state === 'throwRel' ? Math.min(1, this.t / 0.25) : 0;
+      p.armL.raise = p.armR.raise = 2.9 - 1.3 * rel; p.armL.fwd = p.armR.fwd = 0.25 + 0.9 * rel; p.armL.elbow = p.armR.elbow = 1.1 * (1 - rel) + 0.1;
+      p.spine[0] = -0.25 + 0.45 * rel; p.head[0] = -0.1;
+      if (this.state === 'throwRel' && this.t > 0.6) { this.state = 'support'; this.t = 0; }
+    } else {
+      const to = tmp.copy(this.target).sub(this.pos).setY(0);
+      const d = to.length();
+      const want = d > 0.3 ? to.normalize().multiplyScalar(Math.min(6.5, d * 2.2)) : tmp2.set(0, 0, 0);
+      this.vel.lerp(want, Math.min(1, dt * 4));
+      this.pos.addScaledVector(this.vel, dt);
+      const sp = this.vel.length();
+      if (sp > 0.5) { this.yaw = yawFromDir(this.vel); this.phase += dt * (6 + sp * 1.6); Poses.runPose(this.phase, Math.min(1, sp / 7), this.pose); }
+      else {
+        const by = yawFromDir(tmp.copy(ballPos).sub(this.pos));
+        let dy = by - this.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+        this.yaw += dy * Math.min(1, dt * 5);
+        Poses.idlePose(this.t, this.pose, 1.3);
+        // acena pedindo a bola
+        this.pose.armR.raise = 1.4 + 0.9 * Math.max(0, Math.sin(this.t * 4)); this.pose.armR.fwd = 0.2;
+      }
+    }
+    this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.t * 6));
+    this.player.setPose(this.pose);
+    this.sync();
+  }
+  throwPrep(toward) { this.state = 'throwPrep'; this.t = 0; this.yaw = yawFromDir(tmp.copy(toward).sub(this.pos)); }
+  throwNow() { this.state = 'throwRel'; this.t = 0; }
+  hands(out = new THREE.Vector3()) { return out.copy(this.pos).addScaledVector(fwdOf(this.yaw), -0.08).setY(2.12); }
+  touch(dir) { this.state = 'touch'; this.t = 0; this.yaw = yawFromDir(dir); this.vel.set(0, 0, 0); }
   sync() { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; }
 }

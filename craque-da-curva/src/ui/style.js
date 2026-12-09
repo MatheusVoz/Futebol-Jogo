@@ -65,6 +65,8 @@ const CSS = `
 .crest { width: 56px; height: 56px; object-fit: contain; }
 .modal { position: absolute; inset: 0; background: rgba(0,0,0,.66); display: flex; align-items: center; justify-content: center; padding: 22px; pointer-events: auto; animation: fadeIn .15s; z-index: 30; }
 .modal .panel { width: 100%; max-width: 420px; animation: pop .22s ease; }
+.pop { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font-size: 34px; color: #38e1ff; text-shadow: 0 3px 0 #0b2a6b, 0 0 14px rgba(56,225,255,.6); animation: popIn 1.1s ease-out forwards; pointer-events: none; white-space: nowrap; }
+@keyframes popIn { 0% { transform: translate(-50%, 10px) scale(.6); opacity: 0; } 15% { transform: translate(-50%, 0) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -30px) scale(1); opacity: 0; } }
 .toast { position: absolute; left: 50%; top: calc(80px + var(--st)); transform: translateX(-50%); background: #1d4ed8; box-shadow: inset 0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.4); padding: 10px 16px; border-radius: 6px; font-weight: 700; z-index: 40; animation: slideUp .2s; white-space: nowrap; }
 .stars { display: flex; gap: 4px; justify-content: center; }
 .stars svg { width: 22px; height: 22px; }
@@ -92,8 +94,9 @@ const CSS = `
 .timer { font-size: 26px; font-weight: 800; background: rgba(10,12,15,.85); border-radius: 3px; padding: 2px 10px; }
 .timer.low { color: var(--red); }
 .logo { text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+.logo .art { display: block; width: min(56vw, 250px); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 22%; box-shadow: 0 0 0 4px #fff, 0 10px 30px rgba(0,0,0,.45); }
 .logo .a { font-size: 30px; font-weight: 700; letter-spacing: .32em; line-height: 1; padding-left: .32em; }
-.logo .b { font-size: 104px; font-weight: 800; line-height: .82; letter-spacing: .01em; color: #ffe45c; -webkit-text-stroke: 3px #0b2a6b; text-shadow: 0 6px 0 #0b2a6b; }
+.logo .b { font-size: 84px; font-weight: 800; line-height: .82; letter-spacing: .01em; color: #ffe45c; -webkit-text-stroke: 3px #0b2a6b; text-shadow: 0 6px 0 #0b2a6b; }
 .logo .bar { width: 120px; height: 6px; border-radius: 3px; margin: 14px auto 0; background: linear-gradient(90deg, #22c55e, #ffc61a, #ff3b4f); }
 .logo .c { margin-top: 12px; font-size: 15px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: #e8ecef; }
 input.inp { pointer-events: auto; width: 100%; font-family: var(--font); font-size: 22px; font-weight: 700; padding: 11px 13px; border-radius: 6px; border: 0; box-shadow: inset 0 0 0 1px var(--line); background: rgba(0,0,0,.45); color: #fff; outline: none; }

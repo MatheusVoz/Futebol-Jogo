@@ -104,7 +104,7 @@ export class Stadium {
     this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.pitch = createPitch();
+    this.pitch = createPitch(quality);
     this.group.add(this.pitch);
     this.goal = new Goal(0, 1);
     this.group.add(this.goal.group);
@@ -120,8 +120,8 @@ export class Stadium {
     this._lights(quality);
   }
   _buildStands(quality, crowdColors) {
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x5b6573, roughness: 0.9 });
-    const seats = new THREE.MeshStandardMaterial({ color: 0x24324a, roughness: 0.8 });
+    const concrete = new THREE.MeshLambertMaterial({ color: 0x5b6573 });
+    const seats = new THREE.MeshLambertMaterial({ color: 0x24324a });
     const RD = 0.82, RH = 0.44, ROWS = 26, BASE = 1.6;
     const stands = [
       // [centro x, centro z, comprimento, yaw]  (yaw 0: arquibancada atrás do gol, olhando para +Z)
@@ -164,7 +164,7 @@ export class Stadium {
       m.scale.x = 14; m.position.set(s * 38, 0, -5.5); m.rotation.y = s * -Math.PI / 4; this.group.add(m);
     }
     // cobertura
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.7, side: THREE.DoubleSide });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x1b2230, side: THREE.DoubleSide });
     const roofY = BASE + ROWS * RH + 6;
     const roofBack = new THREE.Mesh(new THREE.BoxGeometry(120, 0.6, 26), roofMat); roofBack.position.set(0, roofY, -19); this.group.add(roofBack);
     for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 140), roofMat); r.position.set(s * 53, roofY, 52.5); this.group.add(r); }
@@ -205,7 +205,7 @@ export class Stadium {
     const mat = new THREE.MeshBasicMaterial({ map: this.adTex, toneMapped: false });
     mat.color.setScalar(0.92);
     this.adMat = mat;
-    const back = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+    const back = new THREE.MeshLambertMaterial({ color: 0x111111 });
     const mk = (len, x, z, yaw, rep) => {
       const g = new THREE.Group();
       const face = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.9), mat);
@@ -220,17 +220,17 @@ export class Stadium {
   _buildExtras() {
     // bandeirinhas de escanteio
     const pole = new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6);
-    const pm = new THREE.MeshStandardMaterial({ color: 0xfafafa });
-    const fm = new THREE.MeshStandardMaterial({ color: 0xf43f5e, side: THREE.DoubleSide });
+    const pm = new THREE.MeshLambertMaterial({ color: 0xfafafa });
+    const fm = new THREE.MeshLambertMaterial({ color: 0xf43f5e, side: THREE.DoubleSide });
     for (const x of [-34, 34]) for (const z of [0, 105]) {
       const p = new THREE.Mesh(pole, pm); p.position.set(x, 0.75, z); this.group.add(p);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), fm); f.position.set(x + 0.2 * Math.sign(-x), 1.35, z); this.group.add(f);
     }
     // pista ao redor (tom mais escuro) e anel externo
-    const ring = new THREE.Mesh(new THREE.PlaneGeometry(240, 300), new THREE.MeshStandardMaterial({ color: 0x24402a, roughness: 1 }));
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(240, 300), new THREE.MeshLambertMaterial({ color: 0x24402a }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(0, -0.02, 52.5); this.group.add(ring);
     // fotógrafos / câmeras atrás do gol
-    const camMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 });
+    const camMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
     for (const x of [-12, -9, 9, 12.5]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), camMat); c.position.set(x, 0.45, -2.8); this.group.add(c); }
   }
   _lights(quality) {
@@ -245,6 +245,11 @@ export class Stadium {
     this.scene.add(sun, sun.target);
     this.sun = sun; this.hemi = hemi;
     this.sunOffset = new THREE.Vector3(-18, 34, 14);
+    // luz equivalente (hemisférica + sol) para o gramado sem iluminação por pixel
+    if (this.pitch && this.pitch.userData.uLight) {
+      const ndl = Math.max(0, this.sunOffset.clone().normalize().y);
+      this.pitch.userData.uLight.value.copy(hemi.color).multiplyScalar(hemi.intensity).add(sun.color.clone().multiplyScalar(sun.intensity * ndl)).multiplyScalar(1 / Math.PI);
+    }
     // céu
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
     const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);

@@ -6,8 +6,8 @@ caminho da bola com o dedo, e ela segue exatamente essa curva: por cima ou em vo
 - **APK pronto:** [`../release/CraqueDaCurva.apk`](../release/CraqueDaCurva.apk) (um único arquivo, funciona offline)
 - O cenário usa **fotos reais com licença livre (CC0)**: o estádio ao fundo, o céu, os reflexos e o gramado vêm de
   panoramas fotográficos, e a bola "Retrô de Couro" é um modelo escaneado de uma bola de verdade. Veja os créditos abaixo.
-- Jogadores 3D em blocos (estilo quadradinho, bem leves: uma malha por jogador), escudos e sons de chute são gerados por código. O ícone do app é uma
-  imagem renderizada pelo próprio jogo.
+- Jogadores 3D em blocos (estilo quadradinho, bem leves: uma malha por jogador), escudos e sons de chute são gerados por código. A logo e o ícone
+  do app (`src/assets/logo.jpg`) são uma cena renderizada pelo próprio motor do jogo com `tools/make_logo.mjs`.
 - Times, escudos e patrocinadores são **fictícios**, para não usar marcas registradas de clubes reais.
 
 ## Como jogar
@@ -16,10 +16,21 @@ caminho da bola com o dedo, e ela segue exatamente essa curva: por cima ou em vo
 | Chutar | Deslize **da bola até o gol**. O traço é o caminho da bola: faça uma curva com o dedo e a bola faz a mesma curva. |
 | Força | Quanto mais rápido o deslize, mais forte o chute. |
 | Conduzir (modo Jogada) | Deslize curto pelo gramado: o jogador toca a bola e corre atrás dela. Desvie dos zagueiros. |
+| Tabela | Deslize na direção de um companheiro (anel azul): ele devolve de primeira e os zagueiros ficam para trás. |
+| Escanteio / bola alta | O cruzamento chega em câmera lenta: deslize para o gol para cabecear ou bater de primeira. |
 | Pausar | Botão de pausa no canto, ou o botão voltar do Android. |
 
 Bônus de pontos: no ângulo, cantinho, curva insana ou impossível, de longe, por baixo da barreira, trave e gol, no
-alvo, sequência de gols (até x2).
+alvo, sequência de gols (até x2). Nas jogadas: de cabeça, de primeira, tabela, drible (por zagueiro passado) e jogada.
+
+### Jogadas
+Primeiro você cria a jogada, depois chuta. Cada jogada começa de um jeito:
+- **Pelo Meio:** conduza pelo centro e tabele com os companheiros.
+- **Pela Ponta:** comece aberto na lateral e corte para dentro.
+- **Lateral:** um companheiro cobra o arremesso, você domina e parte para o gol.
+- **Escanteio:** a bola é cruzada na área e você finaliza de cabeça ou de primeira.
+
+Os goleiros reagem rápido, leem a direção do chute e voam com os braços esticados; a sombra fica no chão durante o pulo.
 
 ## Modos
 - **Carreira:** 100 fases em 10 mundos (de Várzea a Lendas). Faltas, pênaltis, jogadas individuais,
@@ -27,7 +38,7 @@ alvo, sequência de gols (até x2).
 - **Campeonatos:** Copa Regional, Liga Nacional, Copa Continental e Mundial de Clubes. Chave com 8 times (quartas,
   semifinal e final). Em cada jogo você tem 5 chances e o adversário também ataca. Empate vai para os pênaltis.
   O Mundial dá a Coroa de Louros.
-- **Treino:** faltas, chutes impossíveis (curva extra liberada), tiro ao alvo, pênaltis e jogadas.
+- **Treino:** faltas, chutes impossíveis (curva extra liberada), tiro ao alvo, pênaltis, jogadas e escanteios.
 
 ## Progressão
 - **Nível e XP:** cada gol dá pontos; os pontos viram moedas e XP. A cada nível você ganha moedas e 1 ponto de habilidade.
@@ -45,8 +56,13 @@ npm run build               # dist/index.html + dist/game.js
 node tools/smoke.mjs        # teste de fumaça: percorre os menus e procura erros
 npm run apk                 # gera ../release/CraqueDaCurva.apk (Android SDK em /opt/android-sdk)
 ```
-Atalhos de teste no navegador: `dist/index.html?debug=falta` (também `penalti`, `jogada`, `fase&n=12`, `home`,
+Atalhos de teste no navegador: `dist/index.html?debug=falta` (também `penalti`, `jogada`, `escanteio`, `lateral`, `ponta`, `fase&n=12`, `home`,
 `shop&cat=mask`, `career`, `cups`, `training`, `profile`) e `&q=baixa` para gráficos leves.
+
+Desempenho: o gramado é pré-desenhado numa única textura (linhas, listras e desgaste), o estádio usa materiais leves,
+o fundo fotográfico é desenhado por último, os shaders são compilados antes da partida e a resolução cai sozinha
+quando o FPS baixa. Se o aparelho continuar lento, o jogo passa para a qualidade Baixa automaticamente.
+Para refazer a logo: `npm run build && node tools/make_logo.mjs`.
 
 ## Créditos das imagens e fontes
 Todas as fotos vêm do [Poly Haven](https://polyhaven.com), com licença **CC0** (domínio público). Os créditos também

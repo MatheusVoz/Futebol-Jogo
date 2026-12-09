@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export function createRenderer(canvas, { quality = 'alta' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'alta', powerPreference: 'high-performance', preserveDrawingBuffer: false });
-  const maxPR = quality === 'alta' ? 1.75 : quality === 'media' ? 1.25 : 1;
+  const maxPR = quality === 'alta' ? 1.6 : quality === 'media' ? 1.1 : 0.85;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPR));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

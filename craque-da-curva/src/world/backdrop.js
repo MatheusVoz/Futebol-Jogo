@@ -32,11 +32,12 @@ void main() {
   float el = asin(clamp(d.y, -1.0, 1.0));
   float u = fract(0.25 + az / 6.2831853);
   const float E0 = -0.13963, E1 = 0.66323; // -8 a +38 graus
+  float vs = (el - E1) / (1.5707963 - E1), vp = (el - E0) / (E1 - E0);
   vec3 col;
   if (el > E1) {
-    col = texture2D(uSky, vec2(u, clamp((el - E1) / (1.5707963 - E1), 0.004, 0.996))).rgb;
+    col = texture2D(uSky, vec2(u, clamp(vs, 0.004, 0.996))).rgb;
   } else {
-    float v = clamp((el - E0) / (E1 - E0), 0.003, 0.997);
+    float v = clamp(vp, 0.003, 0.997);
     col = u < 0.5 ? texture2D(uA, vec2(u * 2.0, v)).rgb : texture2D(uB, vec2(u * 2.0 - 1.0, v)).rgb;
   }
   gl_FragColor = vec4(col * uGain, 1.0);
@@ -51,7 +52,7 @@ export function createBackdrop() {
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), mat);
   m.frustumCulled = false;
-  m.renderOrder = -100;
+  m.renderOrder = 1000;   // desenhado por último entre os opacos: o gramado na frente já descarta esses pixels
   return m;
 }
 

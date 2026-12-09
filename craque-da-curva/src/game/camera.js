@@ -47,9 +47,9 @@ export class CameraRig {
     } else if (this.mode === 'dribble') {
       const b = this.ball;
       const side = new THREE.Vector3(-this.dir.z, 0, this.dir.x);
-      const want = b.clone().addScaledVector(this.dir, -7.5).addScaledVector(side, 0.6).add(new THREE.Vector3(0, 6.5, 0));
+      const want = b.clone().addScaledVector(this.dir, -8.5).addScaledVector(side, 0.6).add(new THREE.Vector3(0, 7.2, 0));
       this.wantPos.copy(want);
-      this.wantLook.copy(b).addScaledVector(this.dir, 6).add(new THREE.Vector3(0, 0.3, 0));
+      this.wantLook.copy(b).addScaledVector(this.dir, 7.5).add(new THREE.Vector3(0, 0.3, 0));
       this.pos.lerp(this.wantPos, k); this.look.lerp(this.wantLook, k);
     } else if (this.mode === 'goal') {
       const s = this.scorer;

@@ -171,6 +171,33 @@ export function keeperDive(k, side, high, out = neutral()) {
   p['leg' + near].swing = 0.3 * (1 - e);
   return p;
 }
+// Voo do goleiro (corpo inteiro gira no quadril): k = 0..1 do salto, land = 0..1 caindo no chão.
+// Braços esticados acima da cabeça, perna de impulso estendida, a outra dobrada.
+export function keeperFly(k, side, land = 0, out = neutral()) {
+  const p = lerpPose(out, neutral(), 1, out);
+  const e = smooth(Math.min(1, k * 1.4));
+  const near = side > 0 ? 'L' : 'R', far = side > 0 ? 'R' : 'L';
+  p.spine[0] = 0.25 * (1 - e) - 0.08 * e; p.chest[0] = -0.05 * e; p.head[0] = -0.15 * e; p.head[2] = side * 0.12 * e;
+  p.spine[2] = -side * 0.08 * e;
+  p['arm' + near].raise = 0.6 + 2.35 * e; p['arm' + near].fwd = 0.5 * (1 - e) + 0.12 * e; p['arm' + near].elbow = 0.7 * (1 - e) + 0.04;
+  p['arm' + far].raise = 0.6 + 2.15 * e; p['arm' + far].fwd = 0.5 * (1 - e) + 0.32 * e; p['arm' + far].elbow = 0.7 * (1 - e) + 0.12;
+  p['leg' + near].spread = 0.2 + 0.18 * e; p['leg' + near].knee = 0.62 * (1 - e) + 0.08 * e; p['leg' + near].swing = 0.3 * (1 - e) - 0.05 * e; p['leg' + near].foot = 0.4 * e;
+  p['leg' + far].spread = 0.2 + 0.05 * e; p['leg' + far].knee = 0.62 * (1 - e) + 1.0 * e; p['leg' + far].swing = 0.3 * (1 - e) + 0.35 * e;
+  if (land > 0) {
+    const l = smooth(land);
+    p['arm' + far].raise -= 0.9 * l; p['arm' + far].fwd += 0.5 * l; p['arm' + far].elbow += 0.6 * l;
+    p['leg' + far].knee -= 0.4 * l; p.head[2] += side * 0.15 * l;
+  }
+  return p;
+}
+// Passinho lateral de ajuste antes do chute
+export function keeperShuffle(t, dir, out = neutral()) {
+  const p = keeperReady(t, out);
+  const s = Math.sin(t * 16);
+  p.legL.spread = 0.2 + 0.12 * Math.max(0, s * dir); p.legR.spread = 0.2 + 0.12 * Math.max(0, -s * dir);
+  p.root.y += 0.02 * Math.abs(s);
+  return p;
+}
 // Defesa no meio (agarra a bola)
 export function keeperCatch(k, out = neutral()) {
   const p = keeperReady(0, out);

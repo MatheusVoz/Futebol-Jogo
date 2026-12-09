@@ -1,3 +1,4 @@
+import logoJpg from './assets/logo.jpg';
 // Aplicativo: telas (título, times, menu, carreira, campeonatos, treino, loja, perfil) e partidas.
 import * as THREE from 'three';
 import { h, icon, coinPill, starsEl, levelBadge, modal as baseModal, toast } from './ui/dom.js';
@@ -8,7 +9,7 @@ import { TEAMS, teamById, kitOf, randomLook } from './meta/teams.js';
 import { loadSave, writeSave, resetSave } from './meta/save.js';
 import { grant, rewardsFor, xpToNext, SKILL_INFO, MAX_SKILL, checkDaily } from './meta/progress.js';
 import { SHOP, findItem, bootColor, trailColor } from './meta/shop.js';
-import { WORLDS, LEVELS, MAX_STARS, starsFor, isUnlocked } from './meta/levels.js';
+import { WORLDS, LEVELS, MAX_STARS, starsFor, isUnlocked, makeJogada } from './meta/levels.js';
 import { CUPS, ROUNDS, newCupRun, opponentOf, advance, oppChance } from './meta/cups.js';
 import { HAIR_STYLES, BEARD_STYLES } from './chars/player.js';
 import { sfx } from './engine/audio.js';
@@ -62,6 +63,7 @@ function pitchDiagram(attempts, { w = 150, hh = 104, targets = true } = {}) {
       g += `<circle cx="${X(0)}" cy="${Y(11)}" r="3.4" fill="#fff" stroke="#0b1a10" stroke-width="1.2"/>`;
     } else if (a.kind === 'jogada') {
       for (const d of a.defenders || []) g += `<circle cx="${X(d[0])}" cy="${Y(d[1])}" r="2.6" fill="#ef4444" stroke="#3a0b0b" stroke-width="1"/>`;
+      if (a.from) g += `<line x1="${X(a.from[0])}" y1="${Y(a.from[1])}" x2="${X(a.x)}" y2="${Y(a.z)}" stroke="#fff" stroke-width="1" stroke-dasharray="2 2"/><circle cx="${X(a.from[0])}" cy="${Y(a.from[1])}" r="2.8" fill="#fff" stroke="#0b1a10" stroke-width="1"/>`;
       g += `<circle cx="${X(a.x)}" cy="${Y(a.z)}" r="3.4" fill="#22d3ee" stroke="#0b1a10" stroke-width="1.2"/>`;
     }
   }
@@ -70,12 +72,14 @@ function pitchDiagram(attempts, { w = 150, hh = 104, targets = true } = {}) {
 const diagramEl = (attempts, opts) => { const d = h('div', { class: 'diagram', html: pitchDiagram(attempts, opts) }); return d; };
 
 function kindSummary(attempts) {
-  const c = { falta: 0, penalti: 0, jogada: 0 };
-  attempts.forEach((a) => c[a.kind]++);
+  const c = { falta: 0, penalti: 0, jogada: 0, escanteio: 0, lateral: 0 };
+  attempts.forEach((a) => { if (a.kind === 'jogada' && (a.start === 'escanteio' || a.start === 'lateral')) c[a.start]++; else c[a.kind]++; });
   const out = [];
   if (c.falta) out.push(`${c.falta} falta${c.falta > 1 ? 's' : ''}`);
   if (c.penalti) out.push(`${c.penalti} pênalti${c.penalti > 1 ? 's' : ''}`);
   if (c.jogada) out.push(`${c.jogada} jogada${c.jogada > 1 ? 's' : ''}`);
+  if (c.escanteio) out.push(`${c.escanteio} escanteio${c.escanteio > 1 ? 's' : ''}`);
+  if (c.lateral) out.push(`${c.lateral} lateral${c.lateral > 1 ? 'is' : ''}`);
   return out.join(', ');
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -85,10 +89,10 @@ function fkSpot(minD, maxD, maxAng) {
   if (z < 17.5 && Math.abs(x) < 21) z = 17.6 + Math.random() * 1.5;
   return { x: +x.toFixed(2), z: +z.toFixed(2) };
 }
-function jogadaSpec(nDef, defSkill, keeper) {
-  const x = rnd(-8, 8), z = rnd(29, 35);
-  const d = []; for (let q = 0; q < nDef; q++) d.push([+(x * 0.6 + rnd(-7, 7)).toFixed(1), +rnd(15, 25).toFixed(1)]);
-  return { kind: 'jogada', x: +x.toFixed(1), z: +z.toFixed(1), defenders: d, defSkill, keeper, time: 16 };
+const STARTS = ['meio', 'ponta', 'lateral', 'escanteio'];
+function jogadaSpec(nDef, defSkill, keeper, start) {
+  const st = start || STARTS[Math.floor(Math.random() * STARTS.length)];
+  return makeJogada(st, Math.random, { nDef: st === 'escanteio' ? Math.min(3, nDef) : nDef, defSkill, keeper });
 }
 
 // ------------------------------------------------------------------ modos de treino
@@ -97,7 +101,8 @@ const TRAINING = [
   { id: 'impossivel', name: 'Chutes Impossíveis', desc: 'Ângulo fechado e muito longe. Curva extra liberada.' },
   { id: 'alvos', name: 'Tiro ao Alvo', desc: 'Acerte os alvos nos cantos para pontos extras.' },
   { id: 'penaltis', name: 'Pênaltis', desc: 'Você contra o goleiro, da marca da cal.' },
-  { id: 'jogadas', name: 'Jogadas', desc: 'Drible os zagueiros deslizando e finalize.' },
+  { id: 'jogadas', name: 'Jogadas', desc: 'Pelo meio, pelas pontas e de lateral: drible, tabele e finalize.' },
+  { id: 'escanteios', name: 'Escanteios', desc: 'O cruzamento vem e você chuta de primeira.' },
 ];
 function trainingAttempts(id) {
   const out = [];
@@ -108,7 +113,8 @@ function trainingAttempts(id) {
   }
   if (id === 'alvos') for (let i = 0; i < 8; i++) out.push({ kind: 'falta', ...fkSpot(19, 26, 0.45), wall: 4, jump: 0.3, keeper: 0.35, targets: [{ x: (Math.random() < 0.5 ? -1 : 1) * rnd(2.4, 3.1), y: rnd(1.3, 2.05), r: 0.5 }] });
   if (id === 'penaltis') for (let i = 0; i < 10; i++) out.push({ kind: 'penalti', keeper: 0.55 });
-  if (id === 'jogadas') for (let i = 0; i < 6; i++) out.push(jogadaSpec(2 + (i > 2 ? 1 : 0), 0.5, 0.5));
+  if (id === 'jogadas') for (let i = 0; i < 6; i++) out.push(jogadaSpec(2 + (i > 2 ? 1 : 0), 0.5, 0.5, ['meio', 'ponta', 'lateral'][i % 3]));
+  if (id === 'escanteios') for (let i = 0; i < 8; i++) out.push(jogadaSpec(1 + (i > 3 ? 1 : 0), 0.5, 0.5, 'escanteio'));
   return out;
 }
 
@@ -201,10 +207,10 @@ export class App {
   title() {
     this.showcase('title', true);
     const el = h('div', { class: 'screen scrim' },
-      h('div', { class: 'logo', style: { marginTop: '6vh' } }, h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA'), h('div', { class: 'bar' }), h('div', { class: 'c' }, 'Faltas e chutes de efeito')),
+      h('div', { class: 'logo', style: { marginTop: '4vh' } }, h('img', { class: 'art', src: logoJpg, alt: '' }), h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA')),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.3'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.4'),
     );
     this.show(el, null);
   }
@@ -405,13 +411,15 @@ export class App {
     const keeperLook = randomLook(seed + 1, opp, { keeper: true });
     const wallLooks = [0, 1, 2, 3, 4, 5].map((i) => randomLook(seed + 10 + i, opp));
     const defLooks = [0, 1, 2, 3].map((i) => randomLook(seed + 30 + i, opp));
+    const mateLooks = [0, 1].map((i) => randomLook(seed + 50 + i, me, { number: [7, 9][i] }));
     const hud = new Hud(this.root, { onPause: () => this.pause() });
     this.hud = hud; this.matchOpts = o;
     const cfg = {
-      myLook: this.myLook(), keeperLook, wallLooks, defLooks, myTeam: me,
+      myLook: this.myLook(), keeperLook, wallLooks, defLooks, mateLooks, myTeam: me,
       ballSkin: s.equipped.ball, trailColor: trailColor(s.equipped.trail), stats: s.skills,
       attempts: o.attempts, objectiveText: o.objectiveText || '', hudExtra: o.hudExtra, between: o.between, stopWhen: o.stopWhen,
       curveMul: o.curveMul || 1, noError: o.noError,
+      vibrate: (ms) => { if (s.settings.vibrate && navigator.vibrate) navigator.vibrate(ms); },
       onAttemptResult: (res, m) => {
         s.stats.shots++;
         if (res.outcome === 'gol') { s.stats.goals++; if (s.settings.vibrate && navigator.vibrate) navigator.vibrate([40, 40, 80]); }

@@ -5,7 +5,7 @@ import { World3D } from './game/world3d.js';
 import { SwipeInput, SwipeOverlay } from './engine/input.js';
 import { sfx } from './engine/audio.js';
 import { loadSave } from './meta/save.js';
-import { LEVELS } from './meta/levels.js';
+import { LEVELS, makeJogada } from './meta/levels.js';
 import { App } from './app.js';
 
 function showError(msg) {
@@ -35,6 +35,8 @@ function boot() {
   const overlay = new SwipeOverlay();
   world.updaters.add((dt) => overlay.update(dt));
   const app = new App({ world, input, overlay });
+  // aparelho lento mesmo no mínimo: na próxima abertura já começa no gráfico Baixo
+  world.onSlow = () => { const st = app.save.settings; if (st.quality !== 'baixa' && !q.get('q')) { st.quality = 'baixa'; app.persist(); } };
   window.__CC = {
     app, world,
     androidBack: () => app.back(),
@@ -66,6 +68,9 @@ function boot() {
       falta: () => app.startMatch({ opp: app.oppFor(3), attempts: [T, { ...T, x: 9, z: 22 }, { ...T, x: 0, z: 27 }], title: 'Teste', onEnd: () => app.home() }),
       penalti: () => app.startMatch({ opp: app.oppFor(3), attempts: [{ kind: 'penalti', keeper: 0.5 }], onEnd: () => app.home() }),
       jogada: () => app.startMatch({ opp: app.oppFor(3), attempts: [{ kind: 'jogada', x: 3, z: 32, defenders: [[2, 22], [-5, 20]], defSkill: 0.4, keeper: 0.5, time: 16 }], onEnd: () => app.home() }),
+      escanteio: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('escanteio', Math.random, { nDef: 2, side: 1 }), makeJogada('escanteio', Math.random, { nDef: 2, side: -1 })], onEnd: () => app.home() }),
+      lateral: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('lateral', Math.random, { nDef: 2, side: 1 })], onEnd: () => app.home() }),
+      ponta: () => app.startMatch({ opp: app.oppFor(3), attempts: [makeJogada('ponta', Math.random, { nDef: 2, side: -1 })], onEnd: () => app.home() }),
       fase: () => app.startCareer(LEVELS[(+q.get('n') || 1) - 1]),
       home: () => app.home(), title: () => app.title(), team: () => app.teamSelect(true), visual: () => app.appearance(true),
       career: () => app.career(), cups: () => app.cups(), training: () => app.training(), profile: () => app.profile(),
@@ -77,7 +82,7 @@ function boot() {
   world.start();
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const b = document.getElementById('boot');
-    if (b) { b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }
+    if (b) { b.style.pointerEvents = 'none'; b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }
     window.__ready = true;
   }));
 }
