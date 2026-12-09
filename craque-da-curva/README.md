@@ -6,7 +6,7 @@ caminho da bola com o dedo, e ela segue exatamente essa curva: por cima ou em vo
 - **APK pronto:** [`../release/CraqueDaCurva.apk`](../release/CraqueDaCurva.apk) (um único arquivo, funciona offline)
 - O cenário usa **fotos reais com licença livre (CC0)**: o estádio ao fundo, o céu, os reflexos e o gramado vêm de
   panoramas fotográficos, e a bola "Retrô de Couro" é um modelo escaneado de uma bola de verdade. Veja os créditos abaixo.
-- Jogadores 3D (malhas, cabelos, uniformes e rostos), escudos e sons são gerados por código. O ícone do app é uma
+- Jogadores 3D em blocos (estilo quadradinho, bem leves: uma malha por jogador), escudos e sons de chute são gerados por código. O ícone do app é uma
   imagem renderizada pelo próprio jogo.
 - Times, escudos e patrocinadores são **fictícios**, para não usar marcas registradas de clubes reais.
 
@@ -41,7 +41,6 @@ alvo, sequência de gols (até x2).
 ```bash
 cd craque-da-curva
 npm install                 # three + esbuild
-npm run gen                 # (opcional) regenera as malhas dos jogadores em src/assets/*.bin
 npm run build               # dist/index.html + dist/game.js
 node tools/smoke.mjs        # teste de fumaça: percorre os menus e procura erros
 npm run apk                 # gera ../release/CraqueDaCurva.apk (Android SDK em /opt/android-sdk)
@@ -68,8 +67,7 @@ Fontes: Barlow e Barlow Condensed (Jeremy Tribby), SIL Open Font License, via `@
 ### Estrutura
 | Pasta | Conteúdo |
 |---|---|
-| `tools/gen_models.mjs` | Gera os personagens: anatomia por SDF, malha por *surface nets*, pesos de esqueleto, cabelos e barbas |
-| `src/chars/` | Esqueleto, material dos uniformes (padrões, números, nomes, escudo), poses e animações, cosméticos 3D |
+| `src/chars/` | Jogadores em blocos (caixas presas ao esqueleto, rosto e camisa pintados numa textura), poses e animações, cosméticos 3D |
 | `src/world/` | Gramado com linhas e textura real, traves e rede que balança, bola (8 modelos), fundo fotográfico do estádio (`backdrop.js`) e placas de LED |
 | `src/game/shot.js` | Converte o traço do dedo no caminho 3D da bola (a curva da tela vira a curva no ar) |
 | `src/game/` | Batedor, goleiro, barreira, zagueiros, câmera, efeitos e o controlador da partida |

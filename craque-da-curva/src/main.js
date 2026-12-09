@@ -45,6 +45,14 @@ function boot() {
   // recorte da tela (entalhe/câmera) informado pelo app Android
   const applySafe = () => { const s = window.__SAFE; if (!s) return; const st = document.documentElement.style; st.setProperty('--st', `max(env(safe-area-inset-top, 0px), ${s.t}px)`); st.setProperty('--sb', `max(env(safe-area-inset-bottom, 0px), ${s.b}px)`); };
   window.addEventListener('safearea', applySafe); applySafe();
+  // tablets: interface proporcionalmente maior (o layout é pensado para ~430 px de largura)
+  const applyZoom = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    const z = Math.max(1, Math.min(1.8, Math.min(w / 430, h / 860)));
+    const ui = document.getElementById('ui'); if (ui) ui.style.zoom = z.toFixed(3);
+    window.__uiZoom = z;
+  };
+  window.addEventListener('resize', applyZoom); applyZoom();
   // o primeiro toque destrava o áudio (regra dos navegadores)
   window.addEventListener('pointerdown', () => sfx.ensure(), { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.match) app.pause(); });

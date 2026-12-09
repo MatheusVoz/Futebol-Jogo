@@ -204,7 +204,7 @@ export class App {
       h('div', { class: 'logo', style: { marginTop: '6vh' } }, h('div', { class: 'a' }, 'CRAQUE DA'), h('div', { class: 'b' }, 'CURVA'), h('div', { class: 'bar' }), h('div', { class: 'c' }, 'Faltas e chutes de efeito')),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.2'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.3'),
     );
     this.show(el, null);
   }

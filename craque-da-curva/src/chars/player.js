@@ -1,100 +1,15 @@
-// Jogador 3D: malha com esqueleto, uniforme pintado, cabelo, olhos e cosméticos.
+// Jogador 3D em blocos (estilo "quadradinho"): cada parte do corpo é uma caixa presa a um osso.
+// Tudo vira UMA malha com esqueleto por jogador (uma chamada de desenho), com cores por vértice
+// e uma textura pequena para o rosto e a camisa. Muito leve para celulares fracos.
 import * as THREE from 'three';
-import { JOINTS, PARENT, BONES, EYE_L, EYE_R, EYE_RADIUS } from './skeleton.js';
-import { parseMesh, parsePack } from './meshio.js';
-import { makeKitMaterial, applyKit } from './kitmaterial.js';
+import { JOINTS, PARENT, BONES, BONE_INDEX } from './skeleton.js';
 import { applyPose, neutral } from './poses.js';
-import body0 from '../assets/body0.bin';
-import body1 from '../assets/body1.bin';
-import hairBin from '../assets/hair.bin';
 import hairNames from '../assets/hair_names.json';
 import { buildCosmetic, HAT_HIDES_HAIR, MASK_HIDES_HAIR } from './cosmetics.js';
 
-let ASSETS = null;
-export function loadCharacterAssets() {
-  if (ASSETS) return ASSETS;
-  const geo = [parseMesh(body0), parseMesh(body1)];
-  const pack = parsePack(hairBin);
-  const head = new THREE.Vector3(...JOINTS.head);
-  const hair = {}, beard = {};
-  hairNames.hair.forEach((n, i) => { const g = pack[i]; g.translate(-head.x, -head.y, -head.z); hair[n] = g; });
-  hairNames.beard.forEach((n, i) => { const g = pack[hairNames.hair.length + i]; g.translate(-head.x, -head.y, -head.z); beard[n] = g; });
-  // olho: esfera com o polo em +Z (a íris é pintada no shader)
-  const eye = new THREE.SphereGeometry(EYE_RADIUS, 20, 14);
-  eye.rotateX(Math.PI / 2);
-  ASSETS = { geo, hair, beard, eye };
-  return ASSETS;
-}
+export function loadCharacterAssets() { return true; }
 export const HAIR_STYLES = () => ['careca', ...hairNames.hair];
 export const BEARD_STYLES = () => ['nenhuma', ...hairNames.beard];
-
-const hairMats = new Map();
-function hairMaterial(color) {
-  const key = new THREE.Color(color).getHexString();
-  if (!hairMats.has(key)) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.0 });
-    m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHP;')
-        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'float st = 0.82 + 0.18 * sin(vHP.x * 900.0 + sin(vHP.y * 300.0) * 2.0) * sin(vHP.z * 700.0 + vHP.y * 200.0);\nvec4 diffuseColor = vec4( diffuse * st, opacity );');
-    };
-    m.customProgramCacheKey = () => 'hairmat-v1';
-    hairMats.set(key, m);
-  }
-  return hairMats.get(key);
-}
-const eyeMats = new Map();
-function eyeMaterial(iris) {
-  const key = new THREE.Color(iris).getHexString();
-  if (!eyeMats.has(key)) {
-    const ic = new THREE.Color(iris);
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12 });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uIris = { value: ic };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEP = normalize(position);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;\nvarying vec3 vEP;')
-        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `float zz = vEP.z;
-// olho simples estilo desenho: escuro, com um ponto de brilho
-vec3 ec = uIris * 0.25 + vec3(0.03);
-ec = mix(ec, vec3(0.01), smoothstep(0.75, 0.9, zz));
-vec4 diffuseColor = vec4( ec, opacity );`);
-    };
-    m.customProgramCacheKey = () => 'eyemat-v2';
-    eyeMats.set(key, m);
-  }
-  return eyeMats.get(key);
-}
-
-// Decalque da camisa (frente: escudo + patrocinador + número; costas: nome + número).
-// Mapeamento: frente u = (x+0.17)/0.34 (metade esquerda do canvas), costas espelhado (metade direita).
-const FX = (x) => (x + 0.17) / 0.34 * 256;
-const BX = (x) => 256 + (0.17 - x) / 0.34 * 256;
-const FY = (y) => 256 * (1 - (y - 0.98) / 0.48);
-export function makeShirtDecal({ number = 10, name = '', crest = null, sponsor = '', textColor = '#ffffff', outline = 'rgba(0,0,0,0.35)' }) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const g = c.getContext('2d');
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (crest) g.drawImage(crest, FX(0.072) - 16, FY(1.37) - 19, 32, 38);
-  g.fillStyle = textColor; g.strokeStyle = outline;
-  g.font = '900 26px sans-serif'; g.fillText(String(number), FX(-0.072), FY(1.37));
-  if (sponsor) {
-    g.save(); g.font = 'italic 900 34px sans-serif'; g.lineWidth = 3; g.translate(FX(0), FY(1.215));
-    g.scale(Math.min(1, 205 / g.measureText(sponsor).width), 1);
-    g.strokeText(sponsor, 0, 0); g.fillText(sponsor, 0, 0); g.restore();
-  }
-  g.save(); g.lineWidth = 6; g.font = '900 120px sans-serif';
-  g.strokeText(String(number), BX(0), FY(1.19)); g.fillText(String(number), BX(0), FY(1.19)); g.restore();
-  if (name) {
-    g.save(); g.font = '800 30px sans-serif'; g.lineWidth = 3;
-    const t = name.toUpperCase(); const w = g.measureText(t).width;
-    g.translate(BX(0), FY(1.378)); g.scale(Math.min(1, 190 / w), 1);
-    g.strokeText(t, 0, 0); g.fillText(t, 0, 0); g.restore();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
 
 // configuração global de detalhe (definida pelo World3D conforme a qualidade gráfica)
 export const CHAR_CFG = { kickerLod: 0, hairShadow: true };
@@ -111,14 +26,176 @@ function blobParts() {
 }
 export function setPlayerBlobs(on) { blobParts().mat.visible = on; }
 
+
+// ---------------------------------------------------------------- textura (atlas 256x256)
+// [0..128,0..128] rosto | [128..256,0..128] frente da camisa | [128..256,128..256] costas | [0..128,128..256] lateral da camisa
+const R = { face: [0, 0, 128, 128], front: [128, 0, 128, 128], back: [128, 128, 128, 128], side: [0, 128, 128, 128] };
+const WHITE_UV = [126 / 256, 1 - 126 / 256];  // pixel branco no canto do rosto (coberto pelo cabelo)
+function pattern(g, x, y, w, h, kit) {
+  g.fillStyle = kit.shirt; g.fillRect(x, y, w, h);
+  g.fillStyle = kit.shirt2 || kit.shirt;
+  const p = kit.pattern;
+  if (p === 'listras') for (let i = 0; i < 6; i++) { if (i % 2) g.fillRect(x + i * w / 6, y, w / 6, h); }
+  else if (p === 'aros') for (let i = 0; i < 6; i++) { if (i % 2) g.fillRect(x, y + i * h / 6, w, h / 6); }
+  else if (p === 'faixa') { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x + w / 2, y + h / 2); g.rotate(-0.75); g.fillRect(-w, -h * 0.13, w * 2, h * 0.26); g.restore(); }
+  else if (p === 'metades') g.fillRect(x + w / 2, y, w / 2, h);
+  else if (p === 'risca') for (let i = 0; i < 12; i++) g.fillRect(x + i * w / 12, y, Math.max(2, w / 48), h);
+  else if (p === 'ombros') g.fillRect(x, y, w, h * 0.25);
+  else if (p === 'xadrez') for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) g.fillRect(x + i * w / 4, y + j * h / 4, w / 4, h / 4);
+}
+function drawAtlas(c, look) {
+  const g = c.getContext('2d'); const kit = look.kit;
+  g.clearRect(0, 0, 256, 256);
+  // rosto simples: olhos quadrados com brilho, sobrancelhas e boca em traço
+  g.fillStyle = look.skin; g.fillRect(0, 0, 128, 128);
+  const hc = look.hairColor || '#2a1a10';
+  g.fillStyle = '#1b1210'; g.fillRect(30, 58, 18, 20); g.fillRect(80, 58, 18, 20);
+  g.fillStyle = '#ffffff'; g.fillRect(40, 60, 6, 6); g.fillRect(90, 60, 6, 6);
+  g.fillStyle = hc; g.fillRect(26, 46, 26, 7); g.fillRect(76, 46, 26, 7);
+  g.fillStyle = 'rgba(120,50,40,0.85)'; g.fillRect(50, 96, 28, 6);
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(58, 74, 12, 14);   // nariz (sombra)
+  g.fillStyle = '#ffffff'; g.fillRect(120, 120, 8, 8);
+  // camisa: padrão em todas as faces do tronco
+  for (const k of ['front', 'back', 'side']) { const r = R[k]; pattern(g, r[0], r[1], r[2], r[3], kit); }
+  // gola (faixa no alto da frente e das costas)
+  g.fillStyle = kit.trim; g.fillRect(128 + 44, 0, 40, 8); g.fillRect(128 + 44, 128, 40, 8);
+  // frente: escudo (lado esquerdo do jogador = direita da imagem), número pequeno e patrocinador
+  const tc = kit.text || '#ffffff';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = tc; g.strokeStyle = 'rgba(0,0,0,0.35)';
+  if (look.crest) g.drawImage(look.crest, 128 + 82, 16, 26, 30);
+  g.font = '800 24px "Barlow Condensed", sans-serif'; g.fillText(String(look.number ?? 10), 128 + 32, 32);
+  if (look.sponsor) { g.save(); g.font = '800 30px "Barlow Condensed", sans-serif'; g.translate(128 + 64, 78); g.scale(Math.min(1, 108 / g.measureText(look.sponsor).width), 1); g.lineWidth = 3; g.strokeText(look.sponsor, 0, 0); g.fillText(look.sponsor, 0, 0); g.restore(); }
+  // costas: nome e número grande
+  if (look.name) { g.save(); g.font = '800 22px "Barlow Condensed", sans-serif'; const t = look.name.toUpperCase(); g.translate(128 + 64, 128 + 26); g.scale(Math.min(1, 110 / g.measureText(t).width), 1); g.fillText(t, 0, 0); g.restore(); }
+  g.save(); g.font = '800 76px "Barlow Condensed", sans-serif'; g.lineWidth = 5; g.strokeText(String(look.number ?? 10), 128 + 64, 128 + 84); g.fillText(String(look.number ?? 10), 128 + 64, 128 + 84); g.restore();
+}
+
+// ---------------------------------------------------------------- caixas
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const J = (b) => new THREE.Vector3(...JOINTS[b]);
+// faces: +x, -x, +y, -y, +z, -z. tex: { pz: 'front', nz: 'back', px: 'side', nx: 'side' }
+const FACES = [
+  { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], k: 'px' }, { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], k: 'nx' },
+  { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], k: 'py' }, { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], k: 'ny' },
+  { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], k: 'pz' }, { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], k: 'nz' },
+];
+class Builder {
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.si = []; this.sw = []; this.idx = []; this.colorSlots = []; }
+  // caixa de tamanho s=[w,h,d], centro c (absoluto, pose de ligação), orientação q, cor (slot de cor) e regiões de textura
+  box(bone, c, s, q, color, tex = {}, faceColors = {}) {
+    const bi = BONE_INDEX[bone];
+    for (const f of FACES) {
+      const base = this.pos.length / 3;
+      const n = new THREE.Vector3(...f.n), u = new THREE.Vector3(...f.u), v = new THREE.Vector3(...f.v);
+      const hw = Math.abs(u.x * s[0] + u.y * s[1] + u.z * s[2]) / 2, hh = Math.abs(v.x * s[0] + v.y * s[1] + v.z * s[2]) / 2, hd = Math.abs(n.x * s[0] + n.y * s[1] + n.z * s[2]) / 2;
+      const region = tex[f.k] ? R[tex[f.k]] : null;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        _v.copy(n).multiplyScalar(hd).addScaledVector(u, a * hw).addScaledVector(v, b * hh);
+        if (q) _v.applyQuaternion(q);
+        this.pos.push(c.x + _v.x, c.y + _v.y, c.z + _v.z);
+        const nn = n.clone(); if (q) nn.applyQuaternion(q); this.nor.push(nn.x, nn.y, nn.z);
+        if (region) this.uv.push((region[0] + (a + 1) / 2 * region[2]) / 256, 1 - (region[1] + (1 - (b + 1) / 2) * region[3]) / 256);
+        else this.uv.push(WHITE_UV[0], WHITE_UV[1]);
+        this.colorSlots.push(region ? 'white' : (faceColors[f.k] || color));
+        this.si.push(bi, 0, 0, 0); this.sw.push(1, 0, 0, 0);
+      }
+      this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  // caixa ao longo do segmento do osso (da junta até a junta filha), entre as frações t0 e t1
+  limb(bone, child, w, d, color, t0 = 0, t1 = 1, opts = {}) {
+    const a = J(bone), b = opts.end || J(child);
+    const dir = b.clone().sub(a); const L = dir.length(); dir.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
+    const c = a.clone().addScaledVector(dir, L * (t0 + t1) / 2);
+    this.box(bone, c, [w, L * (t1 - t0), d], q, color, opts.tex, opts.faceColors);
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(this.colorSlots.length * 3), 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
+    g.setIndex(this.idx);
+    g.userData.slots = this.colorSlots;
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const HEAD_C = new THREE.Vector3(0, 1.695, 0.005), HEAD_S = [0.2, 0.225, 0.2];
+const HEAD_TOP = HEAD_C.y + HEAD_S[1] / 2;
+function buildBody(look) {
+  const B = new Builder();
+  const shirtTex = { pz: 'front', nz: 'back', px: 'side', nx: 'side' };
+  // cabeça e pescoço
+  B.limb('neck', 'head', 0.09, 0.09, 'skin', 0, 1);
+  B.box('head', HEAD_C, HEAD_S, null, 'skin', { pz: 'face' });
+  // cabelo
+  const hair = look.hair, hc = 'hair';
+  const top = (h, extra = 0) => B.box('head', new THREE.Vector3(0, HEAD_TOP + h / 2 - 0.012, HEAD_C.z - 0.004), [0.214 + extra, h, 0.214 + extra], null, hc);
+  const backP = (len = 0.15) => B.box('head', new THREE.Vector3(0, HEAD_TOP - len / 2, HEAD_C.z - 0.1), [0.214, len, 0.03], null, hc);
+  const sidesP = (len = 0.07) => { for (const sx of [-1, 1]) B.box('head', new THREE.Vector3(sx * 0.103, HEAD_TOP - len / 2, HEAD_C.z - 0.03), [0.016, len, 0.15], null, hc); };
+  const fringe = (h = 0.035) => B.box('head', new THREE.Vector3(0, HEAD_TOP - h / 2 + 0.005, HEAD_C.z + 0.1), [0.214, h, 0.02], null, hc);
+  if (hair && hair !== 'careca') {
+    if (hair === 'raspado') { top(0.022); backP(0.1); }
+    else if (hair === 'blackpower') { B.box('head', new THREE.Vector3(0, HEAD_TOP - 0.01, HEAD_C.z - 0.02), [0.27, 0.13, 0.25], null, hc); backP(0.17); }
+    else if (hair === 'moicano') { top(0.012); B.box('head', new THREE.Vector3(0, HEAD_TOP + 0.04, HEAD_C.z - 0.01), [0.05, 0.08, 0.22], null, hc); }
+    else {
+      top(hair === 'cacheado' ? 0.06 : 0.04, hair === 'cacheado' ? 0.02 : 0); backP(); sidesP(); fringe();
+      if (hair === 'topete') B.box('head', new THREE.Vector3(0, HEAD_TOP + 0.045, HEAD_C.z + 0.06), [0.15, 0.06, 0.09], null, hc);
+      if (hair === 'coque') B.box('head', new THREE.Vector3(0, HEAD_TOP + 0.01, HEAD_C.z - 0.13), [0.08, 0.08, 0.07], null, hc);
+      if (hair === 'longo') B.box('head', new THREE.Vector3(0, HEAD_TOP - 0.2, HEAD_C.z - 0.105), [0.214, 0.22, 0.03], null, hc);
+    }
+  }
+  if (look.beard === 'barba') { B.box('head', new THREE.Vector3(0, 1.618, HEAD_C.z + 0.096), [0.2, 0.06, 0.02], null, hc); }
+  else if (look.beard === 'cavanhaque') B.box('head', new THREE.Vector3(0, 1.605, HEAD_C.z + 0.1), [0.06, 0.04, 0.02], null, hc);
+  else if (look.beard === 'bigode') B.box('head', new THREE.Vector3(0, 1.645, HEAD_C.z + 0.103), [0.08, 0.016, 0.012], null, hc);
+  // tronco
+  B.box('chest', new THREE.Vector3(0, 1.345, -0.008), [0.4, 0.27, 0.22], null, 'shirt', shirtTex, { py: 'trim' });
+  B.box('spine', new THREE.Vector3(0, 1.1, -0.004), [0.35, 0.23, 0.2], null, 'shirt', { pz: 'side', nz: 'side', px: 'side', nx: 'side' });
+  B.box('hips', new THREE.Vector3(0, 0.935, -0.006), [0.36, 0.13, 0.215], null, 'shorts');
+  for (const S of ['L', 'R']) {
+    // braços: manga (camisa) + punho + antebraço + mão
+    B.limb('upperArm' + S, 'foreArm' + S, 0.11, 0.11, 'shirt', -0.12, 0.5);
+    B.limb('upperArm' + S, 'foreArm' + S, 0.114, 0.114, 'trim', 0.5, 0.58);
+    B.limb('upperArm' + S, 'foreArm' + S, 0.088, 0.088, 'skin', 0.58, 1.05);
+    B.limb('foreArm' + S, 'hand' + S, 0.082, 0.082, 'skin', 0, 1);
+    B.limb('hand' + S, 'hand' + S, 0.075, 0.05, 'hands', 0, 1, { end: J('hand' + S).add(J('hand' + S).sub(J('foreArm' + S)).normalize().multiplyScalar(0.11)) });
+    // pernas: calção, coxa, meião com faixa, chuteira
+    B.limb('upperLeg' + S, 'lowerLeg' + S, 0.15, 0.16, 'shorts', -0.12, 0.5);
+    B.limb('upperLeg' + S, 'lowerLeg' + S, 0.152, 0.162, 'shortsTrim', 0.5, 0.54);
+    B.limb('upperLeg' + S, 'lowerLeg' + S, 0.115, 0.12, 'skin', 0.54, 1.03);
+    B.limb('lowerLeg' + S, 'foot' + S, 0.105, 0.11, 'socks', 0.12, 1.0);
+    B.limb('lowerLeg' + S, 'foot' + S, 0.11, 0.115, 'socksTrim', 0.12, 0.2);
+    B.limb('lowerLeg' + S, 'foot' + S, 0.1, 0.105, 'skin', 0, 0.12);
+    const f = J('foot' + S);
+    B.box('foot' + S, new THREE.Vector3(f.x, 0.045, f.z + 0.055), [0.105, 0.075, 0.25], null, 'boots', {}, { ny: 'sole' });
+    B.box('foot' + S, new THREE.Vector3(f.x, 0.008, f.z + 0.055), [0.108, 0.016, 0.255], null, 'sole');
+  }
+  return B.geometry();
+}
+function paint(geo, look) {
+  const k = look.kit, c = new THREE.Color();
+  const pal = { white: '#ffffff', skin: look.skin, hands: look.gloves || look.skin, hair: look.hairColor || '#2a1a10', shirt: k.shirt, trim: k.trim, shorts: k.shorts, shortsTrim: k.shortsTrim || k.trim,
+    socks: k.socks, socksTrim: k.socksTrim || k.trim, boots: look.boots || '#111111', sole: look.sole || '#f2f2f2' };
+  const col = geo.attributes.color, slots = geo.userData.slots;
+  const cache = {};
+  for (let i = 0; i < slots.length; i++) {
+    const key = slots[i]; if (!cache[key]) cache[key] = c.set(pal[key] || '#ff00ff').clone();
+    col.setXYZ(i, cache[key].r, cache[key].g, cache[key].b);
+  }
+  col.needsUpdate = true;
+}
+
 export class Player {
-  // look: { skin, hair, hairColor, beard, iris, kit, boots, gloves, number, name, crest, sponsor, cosmetics:{hat,mask} }
+  // look: { skin, hair, hairColor, beard, kit, boots, gloves, number, name, crest, sponsor, cosmetics:{hat,mask} }
   constructor(look, { lod = 1, shadow = true } = {}) {
-    const A = loadCharacterAssets();
-    this.lod = lod;
+    this.lod = lod; this.shadow = shadow;
     this.root = new THREE.Group();
-    this.bones = {};
-    this.rest = {};
+    this.bones = {}; this.rest = {};
     for (const b of BONES) {
       const bone = new THREE.Bone(); bone.name = b;
       const j = JOINTS[b], par = PARENT[b];
@@ -127,58 +204,66 @@ export class Player {
       this.bones[b] = bone; this.rest[b] = bone.position.clone();
     }
     for (const b of BONES) if (PARENT[b]) this.bones[PARENT[b]].add(this.bones[b]);
-    this.mat = makeKitMaterial();
-    const mesh = new THREE.SkinnedMesh(A.geo[lod], this.mat);
-    mesh.add(this.bones.hips);
-    mesh.bind(new THREE.Skeleton(BONES.map((b) => this.bones[b])));
-    mesh.frustumCulled = false;
-    mesh.castShadow = shadow; mesh.receiveShadow = false;
-    this.mesh = mesh;
-    this.root.add(mesh);
-    const B = blobParts(); this.blob = new THREE.Mesh(B.geo, B.mat); this.blob.position.y = 0.012; this.blob.renderOrder = 1;
-    this.mesh.add(this.blob);
+    this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = 256;
+    this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.magFilter = THREE.LinearFilter; this.tex.anisotropy = 2;
+    this.mat = new THREE.MeshLambertMaterial({ map: this.tex, vertexColors: true });
+    this.skeleton = new THREE.Skeleton(BONES.map((b) => this.bones[b]));
+    this.mesh = null;
     this.headGroup = new THREE.Group();
     this.bones.head.add(this.headGroup);
+    const B = blobParts(); this.blob = new THREE.Mesh(B.geo, B.mat); this.blob.position.y = 0.012; this.blob.renderOrder = 1;
+    this.root.add(this.blob);
     this.pose = neutral();
     this.setLook(look);
     applyPose(this.bones, this.rest, this.pose);
   }
   setLook(look) {
-    const A = loadCharacterAssets();
     this.look = look;
-    applyKit(this.mat, { skin: look.skin, hands: look.gloves || look.skin, kit: look.kit, boots: look.boots, sole: look.sole, hairColor: look.hairColor });
-    if (this.decal) this.decal.dispose();
-    this.decal = makeShirtDecal({ number: look.number ?? 10, name: look.name || '', crest: look.crest, sponsor: look.sponsor || '', textColor: look.kit.text || '#ffffff' });
-    this.mat.userData.uniforms.uDecal.value = this.decal;
-    this.mat.userData.uniforms.uHasDecal.value = 1;
-    // cabeça: limpa e remonta cabelo, barba, olhos, cosméticos
-    while (this.headGroup.children.length) this.headGroup.remove(this.headGroup.children[0]);
-    const hm = hairMaterial(look.hairColor || '#2a1a10');
-    const cos0 = look.cosmetics || {};
-    const hatBase = (cos0.hat || '').split(':')[0], maskBase = (cos0.mask || '').split(':')[0];
-    const noHair = MASK_HIDES_HAIR.has(maskBase);
+    const cos = look.cosmetics || {};
+    const hatBase = (cos.hat || '').split(':')[0], maskBase = (cos.mask || '').split(':')[0];
     let hair = look.hair;
     if (HAT_HIDES_HAIR.has(hatBase) && hair && hair !== 'careca') hair = 'raspado';
-    if (!noHair && hair && A.hair[hair]) {
-      const m = new THREE.Mesh(A.hair[hair], hm); m.castShadow = CHAR_CFG.hairShadow && this.lod === 0; this.headGroup.add(m);
+    if (MASK_HIDES_HAIR.has(maskBase)) hair = 'careca';
+    const key = `${hair}|${look.beard}`;
+    if (!this.mesh || this.geoKey !== key) {
+      // a malha muda só quando o cabelo/barba muda; recria preservando a pose atual
+      const geo = buildBody({ ...look, hair });
+      if (this.mesh) {
+        this.mesh.geometry.dispose();
+        this.mesh.geometry = geo;
+      } else {
+        // liga a malha com os ossos na pose de ligação
+        for (const b of BONES) { this.bones[b].position.copy(this.rest[b]); this.bones[b].quaternion.identity(); }
+        const mesh = new THREE.SkinnedMesh(geo, this.mat);
+        mesh.add(this.bones.hips);
+        mesh.bind(this.skeleton);
+        mesh.frustumCulled = false; mesh.castShadow = this.shadow; mesh.receiveShadow = false;
+        this.mesh = mesh; this.root.add(mesh);
+      }
+      this.geoKey = key;
     }
-    if (!noHair && look.beard && A.beard[look.beard]) { const m = new THREE.Mesh(A.beard[look.beard], hm); this.headGroup.add(m); }
-    const em = eyeMaterial(look.iris || '#4a2e1a');
-    for (const e of [EYE_L, EYE_R]) {
-      const m = new THREE.Mesh(A.eye, em);
-      m.position.set(e[0] - JOINTS.head[0], e[1] - JOINTS.head[1], e[2] - JOINTS.head[2] + 0.002); m.scale.set(1.3, 1.25, 1.1);
-      this.headGroup.add(m);
+    paint(this.mesh.geometry, { ...look });
+    drawAtlas(this.canvas, look); this.tex.needsUpdate = true;
+    if (!this._fontHooked && document.fonts && document.fonts.load) {
+      this._fontHooked = true;
+      document.fonts.load('800 24px "Barlow Condensed"').then(() => { drawAtlas(this.canvas, this.look); this.tex.needsUpdate = true; }).catch(() => {});
     }
-    const cos = look.cosmetics || {};
+    while (this.headGroup.children.length) this.headGroup.remove(this.headGroup.children[0]);
     for (const slot of ['hat', 'mask']) {
       if (cos[slot] && cos[slot] !== 'nenhum' && cos[slot] !== 'nenhuma') {
         const obj = buildCosmetic(slot, cos[slot], look);
-        if (obj) this.headGroup.add(obj);
+        if (obj) {
+          // os cosméticos foram desenhados para uma cabeça redonda (raio ~0.1); aqui escala para caber no bloco
+          const fit = new THREE.Group();
+          fit.position.set(0, 0.11, 0.005);
+          if (slot === 'hat') fit.scale.set(1.62, 1.38, 1.62); else fit.scale.set(1.45, 1.05, 1.3);
+          obj.position.y -= 0.11; obj.position.z -= 0.005;
+          fit.add(obj); this.headGroup.add(fit);
+        }
       }
     }
   }
   setPose(p) { this.pose = p; applyPose(this.bones, this.rest, p); }
-  // posição de um osso no mundo
   boneWorld(name, out = new THREE.Vector3()) { return this.bones[name].getWorldPosition(out); }
   footWorld(side = 'R', out = new THREE.Vector3()) {
     const f = this.bones['foot' + side];
