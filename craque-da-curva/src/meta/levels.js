@@ -15,7 +15,8 @@ export const WORLDS = [
 function rng(seed) { let s = seed * 2654435761 >>> 0 || 7; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1000000) / 1000000; }; }
 
 function freekickSpot(r, minD, maxD, maxAng) {
-  const d = minD + r() * (maxD - minD);
+  // chutes mais de longe: todas as faltas ficam ~30% mais distantes (até 40 m)
+  const d = Math.min(40, (minD + r() * (maxD - minD)) * 1.3);
   const ang = (r() * 2 - 1) * maxAng;
   let x = Math.sin(ang) * d, z = Math.cos(ang) * d;
   if (z < 17.5 && Math.abs(x) < 21) z = 17.5 + r() * 2;   // fora da grande área
@@ -54,7 +55,7 @@ export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, s
   const d = [];
   let x, z, from = null, time = 16, note = '';
   if (start === 'ponta') {
-    x = s * R(19, 25); z = R(18, 28);
+    x = s * R(19, 25); z = R(22, 31);
     d.push([f(x - s * R(2, 4)), f(z - R(4, 6))]);
     for (let q = 1; q < nDef; q++) d.push([f(R(-7, 7)), f(R(8, 15))]);
     note = 'Pela ponta: tabele com quem está na área.';
@@ -68,7 +69,7 @@ export function makeJogada(start, r, { nDef = 2, defSkill = 0.5, keeper = 0.5, s
     for (let q = 0; q < nDef; q++) { const a = r() * Math.PI * 2; d.push([f(x + Math.cos(a) * R(1.6, 2.6)), f(Math.max(3, z + Math.sin(a) * R(1.6, 2.6)))]); }
     time = 0; note = 'Escanteio: escolha cabeceio ou chute de primeira!';
   } else {
-    start = 'meio'; x = R(-8, 8); z = R(29, 35);
+    start = 'meio'; x = R(-8, 8); z = R(32, 38);
     for (let q = 0; q < nDef; q++) d.push([f(x * 0.6 + R(-7, 7)), f(R(15, 25))]);
     note = 'Pelo meio: drible, tabele e finalize.';
   }
@@ -108,11 +109,11 @@ export function buildLevels() {
         case 5: attempts = [0, 1, 2, 3, 4].map(() => ({ kind: 'penalti', keeper: Math.min(0.95, keeper + 0.1) })); need = 3 + (wi >= 4 ? 1 : 0); note = 'Pênaltis contra o goleiro.'; break;
         case 6: attempts = [jg('lateral', { side: 1 }), jg('lateral', { side: -1 }), jg('lateral')]; need = wi >= 4 ? 2 : 1; note = 'Cobrança de lateral e jogada até o gol.'; break;
         case 7: {
-          const s = () => { const sx = r() < 0.5 ? -1 : 1; return { kind: 'falta', x: +(sx * (17 + r() * 6)).toFixed(1), z: +(9 + r() * 6).toFixed(1), wall: Math.min(6, wall + 1), jump, keeper }; };
+          const s = () => { const sx = r() < 0.5 ? -1 : 1; return { kind: 'falta', x: +(sx * (19 + r() * 7)).toFixed(1), z: +(13 + r() * 8).toFixed(1), wall: Math.min(6, wall + 1), jump, keeper }; };
           attempts = [jg('ponta'), r() < 0.5 ? s() : fk(19, 24, 0.25, { wallMove: 0.9 + wi * 0.13 }), jg('escanteio'), jg('lateral')]; need = wi === 0 ? 1 : 2; note = 'Jogadas difíceis e uma falta complicada!'; break;
         }
         case 8: attempts = [jg('meio'), jg('escanteio'), jg('lateral'), fk(20, 26, 0.4), jg('ponta')]; need = 3; note = 'Um pouco de tudo.'; break;
-        case 9: attempts = [jg('ponta'), jg('escanteio'), fk(22, 28, 0.35), jg('meio'), { kind: 'falta', x: (r() < 0.5 ? -1 : 1) * 20, z: 11, wall: Math.min(6, wall + 1), jump, keeper }]; need = 3; note = 'Desafio final do mundo!'; break;
+        case 9: attempts = [jg('ponta'), jg('escanteio'), fk(22, 28, 0.35), jg('meio'), { kind: 'falta', x: (r() < 0.5 ? -1 : 1) * 22, z: 15, wall: Math.min(6, wall + 1), jump, keeper }]; need = 3; note = 'Desafio final do mundo!'; break;
       }
       const n = attempts.length;
       out.push({ id, world: W.id, idx: j, title: TITLES[j], note, attempts, need, need2: Math.min(n, Math.ceil((need + n) / 2)), need3: n, reward: 40 + wi * 15 });

@@ -276,12 +276,15 @@ export class Keeper {
     let hy = by - R * Math.cos(this.theta);
     hy = THREE.MathUtils.clamp(hy, 0.3, 1.55);
     const wantX = pr.x - this.side * R * Math.sin(this.theta);
-    const maxTravel = (1.3 + 1.2 * this.skill) * (by < 0.6 ? 0.82 : 1);
+    // bola muito forte: o goleiro voa mais rápido e um pouco mais longe (mantém o equilíbrio com os chutes fortes)
+    const v = (this.ball && this.ball.path && this.ball.path.v0) || 30;
+    const fast = THREE.MathUtils.clamp(36 / v, 0.85, 1);
+    const maxTravel = (1.3 + 1.2 * this.skill) * (by < 0.6 ? 0.82 : 1) * (1 + (1 - fast) * 0.3);
     const travel = THREE.MathUtils.clamp((wantX - this.pos.x) * this.side, 0, maxTravel);
     this.hipX = this.pos.x + this.side * travel;
     this.hipY = hy;
     this.apex = by > 1.4 ? 0.18 : 0.08;
-    this.diveDur = 0.36 - 0.1 * this.skill;
+    this.diveDur = (0.36 - 0.1 * this.skill) * fast;
   }
   sync() {
     this.root.position.set(this.pos.x, 0, this.pos.z);

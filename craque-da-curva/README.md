@@ -15,9 +15,9 @@ caminho da bola com o dedo, e ela faz a curva: por cima ou em volta da barreira,
 | Ação | Gesto |
 |---|---|
 | Chutar | Deslize **da bola até o gol**. O traço vira um caminho suave: uma curva grande vira curva de verdade, rabiscos e zigue-zague são ignorados, e uma linha reta ganha uma curvinha bonita no final. |
-| Força | Quanto mais rápido o deslize, mais forte o chute. |
+| Força | Quanto mais rápido o deslize, mais forte o chute. Os chutes são bem fortes e as curvas bem grandes; o goleiro voa mais rápido contra bola muito forte. |
 | Conduzir (modo Jogada) | Deslize curto pelo gramado: o jogador toca a bola e corre atrás dela. Desvie dos zagueiros. |
-| Passe | Deslize na direção de um companheiro (anel azul): ele domina e avança, seu jogador corre para o espaço livre à frente dele e recebe a bola em profundidade. |
+| Passe | Deslize na direção de um companheiro (anel azul): ele domina e avança, seu jogador corre para o espaço livre à frente dele e recebe a bola em profundidade. Enquanto o companheiro está com a bola, você pode deslizar da bola dele até o gol e **ele chuta** (bônus GOL DO COMPANHEIRO). |
 | Escanteio | Antes da cobrança, escolha **cabeceio** ou **chute de primeira**. O cruzamento chega em câmera lenta na altura certa. |
 | Rebote | Se o goleiro espalmar e a bola ficar perto, o jogador corre até ela e você pode chutar de novo (até 2 vezes). Se a bola for longe, a tentativa acaba. |
 | Pausar | Botão de pausa no canto, ou o botão voltar do Android. |
@@ -51,11 +51,14 @@ Depois de cada gol aparece a escolha da comemoração: aviãozinho, joelhada, m�
 - **Campeonatos:** Copa Regional, Liga Nacional, Copa Continental e Mundial de Clubes. Chave com 8 times (quartas,
   semifinal e final). Em cada jogo você tem 5 chances (quase todas jogadas) e o adversário também ataca. Empate vai para os pênaltis.
   O Mundial dá a Coroa de Louros.
+  Cada copa tem **inscrição** paga na hora (150, 400, 800 e 1.500 moedas) e um prêmio maior para o campeão (600, 1.200, 2.200
+  e 4.000).
 - **Treino:** faltas, chutes impossíveis (curva extra liberada), tiro ao alvo, pênaltis, jogadas e escanteios.
 
 ## Progressão
 - **Nível e XP:** cada gol dá pontos; os pontos viram moedas e XP. A cada nível você ganha moedas e 1 ponto de habilidade.
 - **Habilidades:** Força (chute mais rápido), Curva (curvas maiores) e Precisão (menos desvio do traço).
+- As faltas ficam cerca de 30% mais longe (até 40 m) e as jogadas começam mais longe do gol.
 - **Loja (com prova no jogador 3D):** chapéus (bonés, gorros, cartola, caubói, viking, coroa, auréola...), máscaras
   (óculos, viseira, herói, ninja, luchador, pintura de guerra...), chuteiras, bolas e rastros.
 - **Seu craque:** escolha o time, nome, número, pele, cabelo, cor do cabelo, barba e olhos.

@@ -84,7 +84,7 @@ function kindSummary(attempts) {
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 function fkSpot(minD, maxD, maxAng) {
-  const d = rnd(minD, maxD), ang = rnd(-maxAng, maxAng);
+  const d = Math.min(40, rnd(minD, maxD) * 1.3), ang = rnd(-maxAng, maxAng);   // ~30% mais longe
   let x = Math.sin(ang) * d, z = Math.cos(ang) * d;
   if (z < 17.5 && Math.abs(x) < 21) z = 17.6 + Math.random() * 1.5;
   return { x: +x.toFixed(2), z: +z.toFixed(2) };
@@ -219,7 +219,7 @@ export class App {
         h('div', { class: 'b' }, ...'CURVA'.split('').map((c, i) => h('span', { style: { animationDelay: (0.4 + 0.08 * i) + 's' } }, c)))),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.6.1'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.7'),
     );
     this.show(el, null);
   }
@@ -582,12 +582,14 @@ export class App {
       const locked = s.level < c.level, tro = s.cups.trophies[c.id] || 0;
       const card = h('div', { class: 'panel row', style: { gap: '12px', cursor: 'pointer', pointerEvents: 'auto', position: 'relative', borderColor: c.color, background: `linear-gradient(120deg, ${c.color}50, rgba(20,60,180,.95) 55%)` }, onclick: () => {
         if (locked) { toast(`Chegue ao nível ${c.level}`); return; }
-        sfx.click(); s.cups.run = newCupRun(c.id, s.team); this.persist(); this.cupBracket();
+        sfx.click(); this.confirmCup(c);
       } },
         h('div', { class: 'trophy-s' + (tro ? '' : ' off') }, icon('trophy')),
         h('div', { class: 'col grow', style: { gap: '3px' } }, h('div', { class: 'h1 title-m' }, c.name),
           h('div', { class: 'muted', style: { fontWeight: 700, fontSize: '13px' } }, '8 times, mata-mata, pênaltis no empate'),
-          h('div', { class: 'row', style: { gap: '10px' } }, h('div', { class: 'price' }, icon('coin'), c.prize.toLocaleString('pt-BR')), c.reward ? h('div', { class: 'tag' }, 'Coroa de Louros') : null, tro ? h('div', { class: 'tag gray' }, `${tro}x campeão`) : null)),
+          h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } },
+            h('div', { class: 'col', style: { gap: '0' } }, h('span', { class: 'muted', style: { fontSize: '11px', fontWeight: 800 } }, 'INSCRIÇÃO'), h('div', { class: 'price', style: { color: '#fff' } }, icon('coin'), c.fee.toLocaleString('pt-BR'))),
+            h('div', { class: 'col', style: { gap: '0' } }, h('span', { class: 'muted', style: { fontSize: '11px', fontWeight: 800 } }, 'PRÊMIO'), h('div', { class: 'price' }, icon('coin'), c.prize.toLocaleString('pt-BR'))), c.reward ? h('div', { class: 'tag' }, 'Coroa de Louros') : null, tro ? h('div', { class: 'tag gray' }, `${tro}x campeão`) : null)),
         locked ? h('div', { class: 'lock' }, icon('lock'), `NÍVEL ${c.level}`) : null);
       list.append(card);
     });
@@ -631,6 +633,22 @@ export class App {
         h('button', { class: 'btn sec small', style: { width: '100%' }, onclick: () => this.confirmAbandon() }, 'ABANDONAR CAMPEONATO')),
     );
     this.show(el, () => this.home());
+  }
+  // inscrição: as moedas são descontadas na hora, antes de começar a copa
+  confirmCup(c) {
+    const s = this.save, can = s.coins >= c.fee;
+    const m = this.modal(h('div', { class: 'col center', style: { gap: '12px' } }, h('div', { class: 'h1 title-m' }, c.name),
+      h('div', { class: 'row center', style: { gap: '22px' } },
+        h('div', { class: 'col center', style: { gap: '2px' } }, h('span', { class: 'muted', style: { fontWeight: 800, fontSize: '12px' } }, 'INSCRIÇÃO'), h('div', { class: 'price', style: { fontSize: '24px', color: '#fff' } }, icon('coin'), c.fee.toLocaleString('pt-BR'))),
+        h('div', { class: 'col center', style: { gap: '2px' } }, h('span', { class: 'muted', style: { fontWeight: 800, fontSize: '12px' } }, 'PRÊMIO DO CAMPEÃO'), h('div', { class: 'price', style: { fontSize: '24px' } }, icon('coin'), c.prize.toLocaleString('pt-BR')))),
+      h('div', { class: 'muted', style: { fontWeight: 700 } }, can ? `Você tem ${s.coins.toLocaleString('pt-BR')} moedas.` : `Moedas insuficientes: você tem ${s.coins.toLocaleString('pt-BR')}.`),
+      h('div', { class: 'row', style: { width: '100%' } },
+        h('button', { class: 'btn sec small grow', onclick: () => m.close() }, 'VOLTAR'),
+        h('button', { class: 'btn gold small grow', disabled: !can, onclick: () => {
+          if (this.save.coins < c.fee) { toast('Moedas insuficientes'); return; }
+          this.save.coins -= c.fee; this.save.cups.run = newCupRun(c.id, this.save.team); this.persist();
+          sfx.coin(); m.close(); toast(`Inscrição paga: -${c.fee.toLocaleString('pt-BR')} moedas`); this.cupBracket();
+        } }, icon('coin', 'mid'), 'PAGAR E JOGAR'))), () => {});
   }
   confirmAbandon() {
     const m = this.modal(h('div', { class: 'col center', style: { gap: '12px' } }, h('div', { class: 'h1 title-m' }, 'Abandonar o campeonato?'), h('div', { class: 'muted', style: { fontWeight: 700 } }, 'Você perde o progresso desta copa.'),
@@ -686,8 +704,9 @@ export class App {
     const round = run.round;
     const iWon = my > opp || (my === opp && wonPens);
     advance(run, my, opp, wonPens);
-    const r = rewardsFor(sum.points);
-    let coins = r.coins + (iWon ? 80 * (round + 1) : 25), xp = r.xp + (iWon ? 40 * (round + 1) : 10);
+    // moedas por partida de copa equilibradas com a inscrição (o grande prêmio é o título)
+    const r = rewardsFor(sum.points); r.coins = Math.round(r.coins * 0.5);
+    let coins = r.coins + (iWon ? 60 * (round + 1) : 15), xp = r.xp + (iWon ? 40 * (round + 1) : 10);
     const champion = run.champion === s.team;
     let note = pensText || null;
     if (champion) {

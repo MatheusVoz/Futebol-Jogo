@@ -46,6 +46,7 @@ try {
   // campeonato
   await click('CAMPEONATOS');
   await click('Copa Regional');
+  await click('PAGAR E JOGAR');
   await shot('bracket');
   await click('JOGAR', { exact: false, nth: 0 });
   await p.waitForTimeout(1500);

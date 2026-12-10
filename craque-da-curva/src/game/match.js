@@ -141,7 +141,7 @@ export class Match {
     const dist = Math.round(bp.distanceTo(new THREE.Vector3(0, BALL_R, 0)));
     const label = kind === 'penalti' ? 'PÊNALTI' : kind === 'jogada' ? START_NAMES[start].toUpperCase() : `FALTA  ${dist} m`;
     this.ui.attemptIntro(label, a.note || '');
-    const hintJ = start === 'escanteio' ? 'Escolha: cabeceio ou chute de primeira' : start === 'lateral' ? 'Domine o lateral e crie a jogada' : 'Deslize até um companheiro para tabelar, no gramado para conduzir, até o gol para chutar';
+    const hintJ = start === 'escanteio' ? 'Escolha: cabeceio ou chute de primeira' : start === 'lateral' ? 'Domine o lateral e crie a jogada' : 'Deslize até um companheiro para passar, no gramado para conduzir, até o gol para chutar';
     this.ui.hint(kind === 'jogada' ? hintJ : 'Arraste da bola até o gol desenhando a curva');
     sfx.whistle();
   }
@@ -150,12 +150,13 @@ export class Match {
   }
   // -------------------------------------------------- entrada
   ballScreen() { return projectToScreen(this.w.camera, this.w.ball.pos, this.w.vw, this.w.vh); }
-  swipeStart(pts) { if (this.state !== 'aim' && this.state !== 'volley') return; this.ui.hint(''); this.overlay.set(pts, this.ballScreen()); }
-  swipeMove(pts) { if (this.state !== 'aim' && this.state !== 'volley') return; this.overlay.set(pts, this.ballScreen()); }
+  swipeStart(pts) { if (this.state !== 'aim' && this.state !== 'volley' && this.state !== 'mateBall') return; this.ui.hint(''); this.overlay.set(pts, this.ballScreen()); }
+  swipeMove(pts) { if (this.state !== 'aim' && this.state !== 'volley' && this.state !== 'mateBall') return; this.overlay.set(pts, this.ballScreen()); }
   swipeEnd(pts) {
-    if ((this.state !== 'aim' && this.state !== 'volley') || pts.length < 2) { this.overlay.clear(); return; }
+    if ((this.state !== 'aim' && this.state !== 'volley' && this.state !== 'mateBall') || pts.length < 2) { this.overlay.clear(); return; }
     const w = this.w, a = this.attempt;
     if (this.state === 'volley') return this.doVolley(pts);
+    if (this.state === 'mateBall') return this.mateShoot(pts);
     if (a.kind === 'jogada') {
       const g = classifyGesture(w.camera, pts, w.vw, w.vh);
       if (g !== 'shot') { const mate = this.pickMate(pts); if (mate) return this.doPass(mate); }
@@ -172,6 +173,19 @@ export class Match {
     this.state = 'runup'; this.t = 0;
     if (this.reboundSlow) { w.timeScale = 1; this.reboundSlow = false; }
     w.kicker.startKick(w.ball.pos.clone(), d0, () => this.launch(path), { runup: a.kind !== 'jogada' && !this.rebounds });
+  }
+  // o companheiro que está com a bola também pode chutar: deslize da bola dele até o gol
+  mateShoot(pts) {
+    const w = this.w, m = this.passMate;
+    if (!m || classifyGesture(w.camera, pts, w.vw, w.vh) !== 'shot') { this.overlay.clear(); return; }
+    const path = computeShotPath(w.camera, pts, w.vw, w.vh, w.ball.pos, this.stats, { curveMul: this.cfg.curveMul || 1, noError: this.cfg.noError });
+    if (!path) { this.overlay.clear(); return; }
+    this.input.enabled = false; this.overlay.fade();
+    this.shotFrom = w.ball.pos.clone(); w.pathLine.show(path.pts); this.shot = path;
+    m.touch(path.pts[Math.min(8, path.pts.length - 1)].clone().sub(path.pts[0]).setY(0));
+    this.flags.mateShot = true; this.mateKickPath = path;
+    this.state = 'mateKick'; this.t = 0;
+    this.ui.pop('CHUTA!');
   }
   launch(path) {
     const w = this.w;
@@ -279,7 +293,7 @@ export class Match {
     if (a.kind === 'jogada') this.updateJogada(dt);
     if (this.state === 'flight') this.updateFlight(dt);
     else if (this.state === 'result' && w.ball.mode !== 'held' && w.ball.mode !== 'rest') this.simulateBall(dt);
-    else if (this.state !== 'touch' && this.state !== 'dribble' && this.state !== 'pass' && this.state !== 'mateBall' && this.state !== 'throw' && this.state !== 'corner' && this.state !== 'cornerPick' && this.state !== 'volley' && w.ball.mode !== 'held') {
+    else if (this.state !== 'touch' && this.state !== 'dribble' && this.state !== 'pass' && this.state !== 'mateBall' && this.state !== 'mateKick' && this.state !== 'throw' && this.state !== 'corner' && this.state !== 'cornerPick' && this.state !== 'volley' && w.ball.mode !== 'held') {
       if (w.ball.mode !== 'rest') w.ball.step(dt);
     }
     if (w.keeper.caught) w.keeper.holdBall(w.ball);
@@ -295,7 +309,7 @@ export class Match {
   }
   updateJogada(dt) {
     const w = this.w;
-    const active = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'runup' || this.state === 'pass' || this.state === 'mateBall';
+    const active = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'runup' || this.state === 'pass' || this.state === 'mateBall' || this.state === 'mateKick';
     // só o zagueiro mais perto da bola aperta; os outros seguram posição
     let presser = null, best = 1e9;
     for (const d of this.defs) { d.hold = true; if (d.decor || d.stun > 0 || d.state === 'down' || d.state === 'tackle') continue; const dd = d.pos.distanceToSquared(w.ball.pos); if (dd < best) { best = dd; presser = d; } }
@@ -304,7 +318,7 @@ export class Match {
     for (const d of this.defs) d.update(dt, w.ball, active);
     const live = this.state === 'aim' || this.state === 'touch' || this.state === 'dribble' || this.state === 'pass' || this.state === 'mateBall';
     for (const m of this.mates) {
-      if (live && !(m === this.passMate && (this.state === 'pass' || this.state === 'touch' || this.state === 'mateBall'))) m.support(w.ball.pos, m.side, this.defs);
+      if (live && !(m === this.passMate && (this.state === 'pass' || this.state === 'touch' || this.state === 'mateBall' || this.state === 'mateKick'))) m.support(w.ball.pos, m.side, this.defs);
       else if (!live) m.target.copy(m.pos);
       m.update(dt, w.ball.pos);
     }
@@ -354,6 +368,11 @@ export class Match {
       }
       return;
     }
+    if (this.state === 'mateKick') {
+      w.kicker.runTo(this.runTarget, 7.8, dt);
+      if (this.t > 0.16) { this.passMate = null; this.launch(this.mateKickPath); }
+      return;
+    }
     if (this.state === 'pass') {
       for (let s = 0; s < 3; s++) w.ball.step(dt / 3);
       w.kicker.runTo(this.runTarget, 7.4, dt); w.kicker.state = 'chase';
@@ -370,6 +389,7 @@ export class Match {
         w.ball.place(w.ball.pos.clone().setY(BALL_R)); sfx.touch();
         for (const d of this.defs) if (d.state !== 'tackle') d.stun = Math.max(d.stun || 0, 0.8);
         this.ui.pop('DOMINOU');
+        this.input.enabled = true; this.ui.hint('Arraste da bola até o gol para o companheiro chutar');
       }
       if (Math.abs(w.ball.pos.x) > 34 || w.ball.pos.z < 0) return this.endAttempt('fora');
     }
@@ -398,6 +418,7 @@ export class Match {
         // a tabela deixa os zagueiros para trás por um instante
         for (const d of this.defs) if (d.state !== 'tackle') d.stun = 2.0;
         this.ui.pop(this.tabelas > 1 ? `TABELA x${this.tabelas}` : 'TABELA');
+        this.input.enabled = false; this.input.cancel && this.input.cancel(); this.overlay.clear(); this.ui.hint('');
         this.state = 'dribble'; this.t = 0;
       }
     }
@@ -452,7 +473,9 @@ export class Match {
   }
   updateFlight(dt) {
     const w = this.w, b = w.ball;
-    const steps = 6, h = dt / steps;
+    // passos pequenos (no máx. ~10 cm) para a bola rápida não atravessar luvas, trave ou zagueiros
+    const sp = Math.max(b.vel.length(), (this.shot && this.shot.v0) || 0);
+    const steps = Math.min(20, Math.max(6, Math.ceil(sp * dt / 0.1))), h = dt / steps;
     for (let s = 0; s < steps && this.state === 'flight'; s++) {
       if (b.mode === 'held') break;
       const prevZ = b.pos.z, prevPos = b.pos.clone();
@@ -600,6 +623,7 @@ export class Match {
       if (this.flags.firstTime === 'head') { pts += 100; bonus.push(['DE CABEÇA', 100]); }
       else if (this.flags.firstTime === 'volley') { pts += 90; bonus.push(['DE PRIMEIRA', 90]); }
       if (this.attempt.kind === 'jogada' && !this.flags.firstTime) {
+        if (this.flags.mateShot) { pts += 60; bonus.push(['GOL DO COMPANHEIRO', 60]); }
         if (this.tabelas) { const v = 70 * this.tabelas; pts += v; bonus.push([this.tabelas > 1 ? `TABELA x${this.tabelas}` : 'TABELA', v]); }
         const passed = (this.defsAhead || []).filter((d) => d.pos.z > (this.shotFrom ? this.shotFrom.z : 99) + 0.3).length;
         if (passed) { pts += 45 * passed; bonus.push([passed > 1 ? `DRIBLOU ${passed}` : 'DRIBLE', 45 * passed]); }

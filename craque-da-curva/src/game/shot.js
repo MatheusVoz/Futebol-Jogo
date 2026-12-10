@@ -50,7 +50,7 @@ function smoothStroke(pts, Bs, curl = 1) {
   const nx = -cy / cl, ny = cx / cl;
   const mx = (Bs.x + E.x) / 2, my = (Bs.y + E.y) / 2;
   const dev = (C.x - mx) * nx + (C.y - my) * ny;
-  const want = 0.16 * cl;   // desvio do ponto de controle = curva leve e bonita
+  const want = 0.22 * cl;   // desvio do ponto de controle = curva leve e bonita
   if (curl && Math.abs(dev) < want) {
     // a bola sai para o lado de dentro e "fecha" no canto para onde você mirou
     const sgn = Math.abs(dev) > 0.02 * cl ? Math.sign(dev) : (E.x > Bs.x + 0.04 * cl ? -1 : 1);
@@ -114,7 +114,7 @@ export function computeShotPath(camera, swipe, vw, vh, ballPos, stats = {}, opts
   T.y = Math.min(T.y, 14);
   // erro de precisão (gira levemente a trajetória)
   const prec = stats.precision ?? 0;
-  const errAng = (0.022 - 0.0019 * prec) * (0.4 + power) * (opts.noError ? 0 : 1);
+  const errAng = 0.75 * (0.022 - 0.0019 * prec) * (0.4 + power) * (opts.noError ? 0 : 1);   // precisão +25%
   const yawErr = (Math.random() * 2 - 1) * errAng, pitchErr = (Math.random() * 2 - 1) * errAng * 0.6;
   // profundidade (espaço da câmera) dos extremos
   const view = camera.matrixWorldInverse;
@@ -142,17 +142,18 @@ export function computeShotPath(camera, swipe, vw, vh, ballPos, stats = {}, opts
   }
   // limita a curva conforme o atributo "curva" e mantém acima do chão
   const curve = stats.curve ?? 0;
-  const maxSide = (2.2 + 0.75 * curve) * (opts.curveMul ?? 1);
-  const maxUp = 4.5 + 0.35 * curve;
+  const maxSide = (4.2 + 1.25 * curve) * (opts.curveMul ?? 1);
+  const maxUp = 5.5 + 0.45 * curve;
+  const gain = 1.7;   // amplia a curva desenhada: curvas bem maiores
   const dir = T.clone().sub(B); dir.y = 0; dir.normalize();
   const side = new THREE.Vector3(-dir.z, 0, dir.x);
   let ms = 0, mu = 0;
-  for (const { P, X } of pts) { const d = P.clone().sub(X); ms = Math.max(ms, Math.abs(d.dot(side))); mu = Math.max(mu, d.y); }
+  for (const { P, X } of pts) { const d = P.clone().sub(X); ms = Math.max(ms, Math.abs(d.dot(side)) * gain); mu = Math.max(mu, d.y); }
   const ks = ms > maxSide ? maxSide / ms : 1, ku = mu > maxUp ? maxUp / mu : 1;
   const final = pts.map(({ P, X }) => {
     const d = P.clone().sub(X);
     const sd = d.dot(side), ud = d.y, fd = d.clone().sub(side.clone().multiplyScalar(sd)).setY(0);
-    const out = X.clone().addScaledVector(side, sd * ks).add(fd);
+    const out = X.clone().addScaledVector(side, sd * gain * ks).add(fd);
     out.y = X.y + ud * (ud > 0 ? ku : 1);
     out.y = Math.max(BALL_R, out.y);
     return out;
@@ -172,8 +173,8 @@ export function computeShotPath(camera, swipe, vw, vh, ballPos, stats = {}, opts
   const L = cum[cum.length - 1];
   // velocidade
   const pw = stats.power ?? 0;
-  const vMax = (21 + 21 * power) * (0.9 + 0.022 * pw);
-  const v0 = Math.max(vMax, ground ? 13 : 18 + L * 0.14);
+  const vMax = (28 + 27 * power) * (0.9 + 0.025 * pw);   // chutes bem mais fortes
+  const v0 = Math.max(vMax, ground ? 16 : 23 + L * 0.18);
   const v1 = v0 * 0.84;
   const a = (v0 * v0 - v1 * v1) / (2 * L);
   const Tf = (v0 - v1) / a;
