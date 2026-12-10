@@ -17,7 +17,7 @@ caminho da bola com o dedo, e ela faz a curva: por cima ou em volta da barreira,
 | Chutar | Deslize **da bola até o gol**. O traço vira um caminho suave: uma curva grande vira curva de verdade, rabiscos e zigue-zague são ignorados, e uma linha reta ganha uma curvinha bonita no final. |
 | Força | Quanto mais rápido o deslize, mais forte o chute. Os chutes são bem fortes e as curvas bem grandes; o goleiro voa mais rápido contra bola muito forte. |
 | Conduzir (modo Jogada) | Deslize curto pelo gramado: o jogador toca a bola e corre atrás dela. Desvie dos zagueiros. |
-| Passe | Deslize na direção de um companheiro (anel azul): ele domina e avança, seu jogador corre para o espaço livre à frente dele e recebe a bola em profundidade. Enquanto o companheiro está com a bola, você pode deslizar da bola dele até o gol e **ele chuta** (bônus GOL DO COMPANHEIRO). |
+| Passe | Deslize na direção de um companheiro (anel azul). Quando ele recebe, **você passa a controlar ele**, igual ao seu jogador: pode chutar, conduzir ou tocar para outro, inclusive de volta. Quem tocou continua correndo para receber de novo. Gol de companheiro dá o bônus GOL DO COMPANHEIRO. |
 | Escanteio | Antes da cobrança, escolha **cabeceio** ou **chute de primeira**. O cruzamento chega em câmera lenta na altura certa. |
 | Rebote | Se o goleiro espalmar e a bola ficar perto, o jogador corre até ela e você pode chutar de novo (até 2 vezes). Se a bola for longe, a tentativa acaba. |
 | Pausar | Botão de pausa no canto, ou o botão voltar do Android. |
@@ -48,11 +48,11 @@ Depois de cada gol aparece a escolha da comemoração: aviãozinho, joelhada, m�
 ## Modos
 - **Carreira:** 100 fases em 10 mundos (de Várzea a Lendas). A maioria das fases é de jogadas (meio, ponta,
   lateral e escanteio), com algumas faltas, pênaltis e tiro ao alvo. Até 3 estrelas por fase.
-- **Campeonatos:** Copa Regional, Liga Nacional, Copa Continental e Mundial de Clubes. Chave com 8 times (quartas,
-  semifinal e final). Em cada jogo você tem 5 chances (quase todas jogadas) e o adversário também ataca. Empate vai para os pênaltis.
-  O Mundial dá a Coroa de Louros.
-  Cada copa tem **inscrição** paga na hora (150, 400, 800 e 1.500 moedas) e um prêmio maior para o campeão (600, 1.200, 2.200
-  e 4.000).
+- **Campeonatos:** Copa do Brasil, Brasileirão, Bundesliga, Libertadores, Premier League e Champions League (cada vez mais
+  difíceis). Chave com 8 times (quartas, semifinal e final). Em cada jogo você tem 5 chances (quase todas jogadas) e o adversário
+  também ataca. Empate vai para os pênaltis. A Champions League dá a Coroa de Louros. Cada copa tem **inscrição** paga na hora
+  (150 a 1.500 moedas) e um prêmio maior para o campeão (600 a 4.000). Os campeonatos usam só o nome das competições; os
+  times, escudos e troféus do jogo continuam fictícios.
 - **Treino:** faltas, chutes impossíveis (curva extra liberada), tiro ao alvo, pênaltis, jogadas e escanteios.
 
 ## Progressão

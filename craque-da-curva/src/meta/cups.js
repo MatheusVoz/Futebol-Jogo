@@ -3,10 +3,12 @@
 import { TEAMS, teamById } from './teams.js';
 
 export const CUPS = [
-  { id: 'regional', name: 'Copa Regional', level: 1, fee: 150, prize: 600, bonus: 0, color: '#65a30d', keeper: [0.4, 0.52], wall: [2, 3] },
-  { id: 'nacional', name: 'Liga Nacional', level: 5, fee: 400, prize: 1200, bonus: 6, color: '#0ea5e9', keeper: [0.55, 0.68], wall: [3, 4] },
-  { id: 'continental', name: 'Copa Continental', level: 10, fee: 800, prize: 2200, bonus: 12, color: '#a855f7', keeper: [0.68, 0.8], wall: [4, 5] },
-  { id: 'mundial', name: 'Mundial de Clubes', level: 15, fee: 1500, prize: 4000, bonus: 18, color: '#f59e0b', keeper: [0.8, 0.94], wall: [5, 6], reward: 'hat:louros' },
+  { id: 'regional', name: 'Copa do Brasil', level: 1, fee: 150, prize: 600, bonus: 0, color: '#16a34a', keeper: [0.4, 0.52], wall: [2, 3] },
+  { id: 'brasileirao', name: 'Brasileirão', level: 3, fee: 250, prize: 900, bonus: 3, color: '#eab308', keeper: [0.48, 0.6], wall: [2, 4] },
+  { id: 'nacional', name: 'Bundesliga', level: 5, fee: 400, prize: 1200, bonus: 6, color: '#dc2626', keeper: [0.55, 0.68], wall: [3, 4] },
+  { id: 'libertadores', name: 'Libertadores', level: 8, fee: 600, prize: 1700, bonus: 9, color: '#b45309', keeper: [0.62, 0.74], wall: [3, 5] },
+  { id: 'continental', name: 'Premier League', level: 10, fee: 800, prize: 2200, bonus: 12, color: '#7c3aed', keeper: [0.68, 0.8], wall: [4, 5] },
+  { id: 'mundial', name: 'Champions League', level: 15, fee: 1500, prize: 4000, bonus: 18, color: '#1d4ed8', keeper: [0.8, 0.94], wall: [5, 6], reward: 'hat:louros' },
 ];
 export const ROUNDS = ['Quartas de final', 'Semifinal', 'Final'];
 

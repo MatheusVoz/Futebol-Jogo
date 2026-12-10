@@ -122,9 +122,9 @@ function cupAttempts(cup, round) {
   const ci = CUPS.indexOf(cup), t = round / 2;
   const keeper = +(cup.keeper[0] + (cup.keeper[1] - cup.keeper[0]) * t).toFixed(2);
   const wall = Math.round(cup.wall[0] + (cup.wall[1] - cup.wall[0]) * t);
-  const jump = 0.25 + 0.13 * ci;
-  const fk = () => ({ kind: 'falta', ...fkSpot(19, 28 + ci, 0.6), wall, jump, keeper, wallMove: ci >= 2 && Math.random() < 0.35 ? 1 : 0 });
-  const jg = () => jogadaSpec(Math.min(4, 2 + ci + (round > 1 ? 1 : 0)), 0.4 + ci * 0.13, keeper);
+  const jump = 0.25 + 0.09 * ci;
+  const fk = () => ({ kind: 'falta', ...fkSpot(19, 28 + ci, 0.6), wall, jump, keeper, wallMove: ci >= 3 && Math.random() < 0.35 ? 1 : 0 });
+  const jg = () => jogadaSpec(Math.min(4, 2 + ci + (round > 1 ? 1 : 0)), 0.4 + ci * 0.09, keeper);
   return [jg(), jg(), Math.random() < 0.5 ? fk() : { kind: 'penalti', keeper: Math.min(0.95, keeper + 0.1) }, jg(), jg()];
 }
 
@@ -219,7 +219,7 @@ export class App {
         h('div', { class: 'b' }, ...'CURVA'.split('').map((c, i) => h('span', { style: { animationDelay: (0.4 + 0.08 * i) + 's' } }, c)))),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn big', onclick: () => { sfx.ensure(); sfx.click(); sfx.crowd(0.5); this.save.team ? this.home() : this.teamSelect(true); } }, icon('play'), 'JOGAR'),
-      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.7'),
+      h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '12px', fontWeight: 700, fontSize: '13px' } }, 'Times e escudos fictícios   v1.8'),
     );
     this.show(el, null);
   }

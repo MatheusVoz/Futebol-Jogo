@@ -18,7 +18,7 @@ export const SHOP = {
       { id: 'viking', name: 'Capacete Viking', price: 1100, level: 7 },
       { id: 'coroa', name: 'Coroa Real', price: 2500, level: 10 },
       { id: 'aureola', name: 'Auréola', price: 3000, level: 12 },
-      { id: 'louros', name: 'Coroa de Louros', price: 0, special: 'Vença o Mundial de Clubes' },
+      { id: 'louros', name: 'Coroa de Louros', price: 0, special: 'Vença a Champions League' },
     ],
   },
   mask: {

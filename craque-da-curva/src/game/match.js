@@ -35,6 +35,7 @@ export class Match {
     this.next();
   }
   destroy() {
+    this.unswapAll();
     this.ui.closePicker && this.ui.closePicker();
     this.w.updaters.delete(this.upd);
     this.input.enabled = false; this.input.onStart = this.input.onMove = this.input.onEnd = null;
@@ -50,6 +51,7 @@ export class Match {
     this.setupAttempt();
   }
   setupAttempt() {
+    this.unswapAll();
     const w = this.w, a = this.attempt;
     const kind = a.kind;
     w.stadium.goalFlash(false);
@@ -84,7 +86,7 @@ export class Match {
       if (sp) { d.skill = a.defSkill ?? 0.5; d.setup(new THREE.Vector3(sp[0][0], 0, sp[0][1]), sp[1], sp[2]); this.defs.push(d); }
     });
     // companheiros (tabelas)
-    this.mates = []; this.tabelas = 0; this.passMate = null;
+    this.mates = []; this.tabelas = 0; this.passMate = null; this.myPlayer = w.kicker.player;
     w.mates.forEach((m, idx) => {
       const on = kind === 'jogada' && (a.mates ?? 2) > idx;
       m.root.visible = on;
@@ -189,6 +191,7 @@ export class Match {
   }
   launch(path) {
     const w = this.w;
+    if (this.myPlayer && w.kicker.player !== this.myPlayer) this.flags.mateShot = true;
     w.ball.followPath(path);
     w.keeper.onKick(w.ball);
     w.wall.onKick();
@@ -265,6 +268,38 @@ export class Match {
       // o batedor dispara em direção ao gol para receber de volta
       this.runTarget = this.freeLane(to);
     });
+  }
+  // troca o boneco controlado: quem recebeu passa a ser o batedor; quem tocou vira companheiro e segue correndo
+  swapPlayers(m) {
+    const k = this.w.kicker;
+    const kp = k.player; k.player = m.player; m.player = kp;
+    k.root = k.player.root; m.root = m.player.root; m.root.add(m.ring);
+  }
+  unswapAll() {
+    if (!this.swaps || !this.swaps.length) return;
+    for (let i = this.swaps.length - 1; i >= 0; i--) this.swapPlayers(this.swaps[i]);
+    this.swaps = [];
+  }
+  takeControl(m) {
+    const w = this.w, k = w.kicker;
+    (this.swaps || (this.swaps = [])).push(m);
+    this.swapPlayers(m);
+    const passerPos = k.pos.clone(), recvPos = m.pos.clone(), recvYaw = m.yaw;
+    k.pos.copy(recvPos).setY(0);
+    const toGoal = GOAL_C.clone().sub(k.pos).setY(0).normalize();
+    k.faceYaw = k.yaw = yawFromDir(toGoal);
+    k.state = 'idle'; k.t = 0; k.sync();
+    // quem tocou continua a corrida para receber de novo
+    m.pos.copy(passerPos).setY(0); m.yaw = recvYaw; m.vel.set(0, 0, 0); m.state = 'support'; m.t = 0;
+    m.target.copy(this.runTarget || passerPos); m.sync();
+    w.ball.place(k.pos.clone().addScaledVector(fwdOf(k.faceYaw), 0.45).addScaledVector(rightOf(k.faceYaw), 0.32).setY(BALL_R));
+    for (const d of this.defs) if (d.state !== 'tackle') d.stun = Math.max(d.stun || 0, 0.9);
+    this.tabelas++; this.passMate = null;
+    this.ui.pop(this.tabelas > 1 ? `PASSE x${this.tabelas}` : 'DOMINOU');
+    sfx.touch();
+    this.state = 'aim'; this.t = 0; this.hasBall = true; this.input.enabled = true;
+    this.ui.hint(k.player === this.myPlayer ? '' : 'Agora você controla o companheiro: chute, conduza ou toque de volta');
+    w.rig.setDribble && w.rig.setDribble(w.ball.pos, toGoal);
   }
   // ponto livre à frente do companheiro, para o batedor passar dele e receber em profundidade
   freeLane(matePos) {
@@ -383,13 +418,8 @@ export class Match {
       }
       const m = this.passMate;
       if (m.pos.distanceTo(w.ball.pos.clone().setY(0)) < 1.0 || (w.ball.mode !== 'path' && this.t > 2.2)) {
-        // o companheiro domina e conduz um pouco; devolve quando você estiver livre
-        this.state = 'mateBall'; this.t = 0; this.laneT = 0;
-        this.runTarget = this.freeLane(m.pos);
-        w.ball.place(w.ball.pos.clone().setY(BALL_R)); sfx.touch();
-        for (const d of this.defs) if (d.state !== 'tackle') d.stun = Math.max(d.stun || 0, 0.8);
-        this.ui.pop('DOMINOU');
-        this.input.enabled = true; this.ui.hint('Arraste da bola até o gol para o companheiro chutar');
+        // o companheiro domina e vira o jogador controlado: chuta, conduz ou toca para outro (inclusive de volta)
+        return this.takeControl(m);
       }
       if (Math.abs(w.ball.pos.x) > 34 || w.ball.pos.z < 0) return this.endAttempt('fora');
     }

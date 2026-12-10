@@ -45,7 +45,7 @@ try {
   await p.locator('.iconbtn').first().click({ force: true }); await p.waitForTimeout(300);   // voltar
   // campeonato
   await click('CAMPEONATOS');
-  await click('Copa Regional');
+  await click('Copa do Brasil');
   await click('PAGAR E JOGAR');
   await shot('bracket');
   await click('JOGAR', { exact: false, nth: 0 });
