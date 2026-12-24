@@ -502,14 +502,16 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         @JavascriptInterface public String padDefaults() { return Pad.defaultsJson(); }
         @JavascriptInterface public void setPadMap(String json) {
             getSharedPreferences("pad", Context.MODE_PRIVATE).edit().putString("map", json == null ? "" : json).commit();
-            pad.load(MainActivity.this);
+            ui.post(new Runnable() { public void run() { pad.load(MainActivity.this); pad.stickAsDpad = true; } });
         }
         @JavascriptInterface public boolean stickAsDpad() { return getSharedPreferences("pad", Context.MODE_PRIVATE).getBoolean("stickAsDpad", true); }
         @JavascriptInterface public void setStickAsDpad(boolean b) { getSharedPreferences("pad", Context.MODE_PRIVATE).edit().putBoolean("stickAsDpad", b).commit(); }
-        @JavascriptInterface public void padRaw(boolean on) {
-            rawMode = on;
-            axisOn.clear(); axisRest.clear();
-            pad.clear(); navMask = 0;
+        @JavascriptInterface public void padRaw(final boolean on) {
+            ui.post(new Runnable() { public void run() {
+                rawMode = on;
+                axisOn.clear(); axisRest.clear();
+                pad.clear(); navMask = 0;
+            } });
         }
         @JavascriptInterface public String controllers() {
             JSONArray a = new JSONArray();

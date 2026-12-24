@@ -330,11 +330,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             saveSram();
             try { saveStateTo(stateFile("auto")); } catch (Throwable ignored) { }
         } });
+        // em segundo plano o Android pode encerrar o jogo: isso não é um "fechou sozinho"
+        new File(getFilesDir(), "jogando.txt").delete();
     }
 
     @Override protected void onResume() {
         super.onResume();
         paused = false;
+        if (running && gameId != null) writeFlag(gameId);
         pad.load(this);
         pad.stickAsDpad = !sys.analog && pad.stickAsDpad;
         immersive();
