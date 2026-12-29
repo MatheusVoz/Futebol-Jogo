@@ -82,18 +82,66 @@ def luta():  # samba-rock acelerado em mi menor
     tune(M, 20, [(0, 76, .5), (.5, 79, .5), (1, 83, .5), (1.5, 88, 1), (2.5, 86, .5), (3, 83, 1), (4, 81, .5), (4.5, 79, .5), (5, 76, 1.5), (6.5, 74, .5), (7, 76, 1), (8, 79, .5), (8.5, 81, .5), (9, 83, 1), (10, 86, 1), (11, 83, 1), (12, 81, 1), (13, 78, 1), (14, 81, 1), (15, 83, 1)], .28)
     tune(M, 24, A, .3); tune(M, 24, A, .15, tr=12, pan=.4); tune(M, 28, B, .32); tune(M, 28, B, .15, tr=-5, pan=-.4); M.out('luta')
 
-def menu():  # groove calmo e confiante
-    M = Mix(104, 16); R = [40, 36, 43, 38]; C = {40: (64, 67, 71, 74), 36: (64, 67, 71, 72), 43: (62, 67, 71, 74), 38: (62, 66, 69, 74)}
-    T = [(0, 71, 1.5), (1.5, 74, .5), (2, 76, 2), (4, 74, .75), (4.75, 71, .75), (5.5, 67, .5), (6, 69, 2), (8, 71, 1.5), (9.5, 74, .5), (10, 79, 1.5), (11.5, 78, .5), (12, 74, 1), (13, 76, .5), (13.5, 74, .5), (14, 69, 2)]
+def bip(m, d, w=.25): n = int(d * SR) + 600; t = np.arange(n) / SR; return np.where((F(m) * t) % 1 < w, 1., -1.) * env(n, .002, .18, .35) * .5
+def sino(m, d): n = int((d + .5) * SR); t = np.arange(n) / SR; f = F(m); return np.sin(2 * np.pi * f * t + 1.6 * np.exp(-t / .12) * np.sin(2 * np.pi * f * 3.5 * t)) * np.exp(-t / .32) * env(n, .002, 9, 1)
+def corda(m, d):  # corda puxada (Karplus-Strong)
+    n = int((d + .35) * SR); N = int(SR / F(m)); r = np.random.default_rng(m); y = np.zeros(n); y[:N] = lp(r.uniform(-1, 1, N), 6000)
+    for i in range(N, n, N - 1): k = min(N - 1, n - i); y[i:i + k] = .496 * (y[i - N:i - N + k] + y[i - N + 1:i - N + 1 + k])
+    return y / np.abs(y).max() * env(n, .001, 9, 1, .05)
+def assobio(m, d): n = int(d * SR) + 900; t = np.arange(n) / SR; return np.sin(2 * np.pi * np.cumsum(F(m) * (1 + .008 * np.sin(2 * np.pi * 5.2 * t))) / SR) * env(n, .03, 2, .8, .05) + hp(rng.standard_normal(n), 2500) * .012
+def palma(): n = int(.16 * SR); t = np.arange(n) / SR; return hp(rng.standard_normal(n), 900) * (np.exp(-t / .03) + (t < .024) * (np.sin(t * 700) ** 2) * .8) * .7
+
+def menu():  # tela inicial: calma e aberta, violão, sinos e quase sem bateria
+    M = Mix(84, 16); C = [(45, (57, 60, 64, 67)), (41, (57, 60, 65, 69)), (48, (55, 60, 64, 67)), (43, (55, 59, 62, 67))]
+    T = [(0, 76, 1.5), (1.5, 79, .5), (2, 81, 2), (4, 77, 1.5), (5.5, 76, .5), (6, 72, 2), (8, 76, 1.5), (9.5, 74, .5), (10, 72, 1), (11, 67, 1), (12, 71, 1.5), (13.5, 72, .5), (14, 74, 2)]
     for b in range(16):
-        r = R[b % 4]; full = b >= 4
-        drums(M, b, 'x.....x.x.x.....', '....x.......x..x' if b % 4 == 3 else '....x.......x...', 'x.xxx.xxx.xxx.xx' if full else 'x...x...x...x...', gk=.95, gs=.62); samba(M, b, .9 if full else .55)
-        if b % 8 == 0: M.put(b * 4, crash(), .3, .2, .3)
-        for i, q in ((0, 0), (.75, 12), (1.5, 0), (2, 7), (2.75, 10), (3.25, 12), (3.5, 7)): M.put(b * 4 + i, bass(r - 12 + q + (12 if r < 38 else 0), M.b * .4), .62)
-        M.put(b * 4, pad([m for m in C[r]], M.b * 4), .4, -.1, .4)
-        for i in (.5, 1.25, 2, 2.75, 3.5):
-            for m in C[r]: M.put(b * 4 + i, organ(m, M.b * .22), .1, .35, .3)
-    tune(M, 4, T, .27); tune(M, 8, T[:11] + [(12, 78, 1), (13, 79, .5), (13.5, 78, .5), (14, 74, 2)], .27); tune(M, 12, T, .27); tune(M, 12, T, .15, tr=12, pan=.35); M.out('menu')
+        r, ch = C[b % 4]; M.put(b * 4, pad(ch, M.b * 4), .75, 0, .5); M.put(b * 4, bass(r - 12, M.b * 2.6), .42); M.put(b * 4 + 3, bass(r - 5, M.b * .9), .3)
+        for i, k in enumerate((0, 2, 1, 3, 2, 1, 3, 2)): M.put(b * 4 + i / 2, corda(ch[k], M.b * .5), .42, -.35 if i % 2 else .35, .35)
+        if b >= 4: M.put(b * 4, kick(), .55); M.put(b * 4 + 2.5, kick(), .4); M.put(b * 4 + 2, palma(), .28, .1, .5)
+        if b >= 4:
+            for i in range(8): M.put(b * 4 + i / 2, shaker(), .1, .3)
+    tune(M, 4, T, .4, sino); tune(M, 8, T, .4, sino); tune(M, 12, T, .4, sino); tune(M, 12, T, .16, sino, tr=12, pan=.4); M.out('menu')
+
+def escolha():  # escolher lutador, mapa e nível: funk de baixo estalado, curioso
+    M = Mix(112, 16); R = [38, 38, 43, 45, 46, 48, 38, 45]
+    for b in range(16):
+        r = R[b % 4 + 4 * (b // 8)]; drums(M, b, 'x.....x...x.....', '', 'x.xxx.xxx.xxx.xx', '......x.......x.', gk=.95); M.put(b * 4 + 1, palma(), .6, 0, .3); M.put(b * 4 + 3, palma(), .6, 0, .3)
+        for i, q in ((0, 0), (.75, 12), (1.25, 0), (1.75, 10), (2.5, 12), (3, 7), (3.5, 5)): M.put(b * 4 + i, bass(r - 12 + q + 12 * (r < 40), M.b * .3), .7)
+        for i in (.5, 1.5, 2.25, 3.5):
+            for m in (r + 24, r + 27 + (r in (43, 46, 48)), r + 31, r + 34 - (r == 46)): M.put(b * 4 + i, organ(m, M.b * .14), .13, .4, .2)
+    for o in (0, 4):
+        for p, m in ((0, 74), (.5, 77), (1, 79), (1.75, 77), (4, 74), (4.5, 72), (5, 69), (8, 74), (8.5, 77), (9, 81), (9.75, 79), (10.5, 77), (12, 76), (12.5, 77), (13, 76), (13.75, 73)): M.put(o * 4 + p, bip(m, M.b * .4), .26, -.3, .3)
+    for p, m in ((0, 77), (1, 74), (1.5, 77), (2, 82), (4, 79), (5, 76), (5.5, 79), (6, 84), (8, 81), (9, 77), (9.5, 74), (10, 69), (12, 73), (12.5, 76), (13, 79), (14, 81)): M.put(32 + p, sino(m, M.b), .34, .2, .4); M.put(48 + p, sino(m, M.b), .3, .2, .4); M.put(48 + p, bip(m - 12, M.b * .5), .22, -.3, .3)
+    M.out('escolha')
+
+def luta2():  # combate eletrônico: teclado em oitavas, bumbo reto, si menor
+    M = Mix(138, 32); R = [47, 47, 43, 45, 47, 47, 50, 45]; A = [(0, 74, .75), (.75, 78, .75), (1.5, 83, 1), (2.5, 81, .5), (3, 78, 1), (4, 76, .75), (4.75, 78, .75), (5.5, 74, 1), (6.5, 73, .5), (7, 71, 1), (8, 71, .75), (8.75, 74, .75), (9.5, 79, 1), (10.5, 78, .5), (11, 74, 1), (12, 76, .75), (12.75, 81, .75), (13.5, 85, 1), (14.5, 83, .5), (15, 81, 1)]
+    for b in range(32):
+        r = R[b % 8]; s = b // 8; drums(M, b, 'x...x...x...x...', '....x.......x...' if s else '', 'x.x.x.x.x.x.x.x.' if s else '', '..x...x...x...x.', gk=1.1, gs=.85)
+        if b % 8 == 0: M.put(b * 4, crash(), .42, .1, .3)
+        if b % 8 == 7: fill(M, b)
+        for i in range(16):
+            if i % 4: M.put(b * 4 + i / 4, bass(r - 12 + (12 if i % 4 == 2 else 0), M.b * .2), .62)
+        mn = r in (47,); ch = (r + 12, r + (15 if mn else 16), r + 19, r + 24)
+        for i in range(16): M.put(b * 4 + i / 4, bip(ch[(0, 1, 2, 3, 2, 1, 3, 2)[i % 8]] + 12, M.b * .2, .15 + .2 * (s % 2)), .2, .6 * np.sin(i), .25)
+        if s != 1: M.put(b * 4, pad(ch, M.b * 4), .5, 0, .3)
+    tune(M, 8, A, .3); tune(M, 12, A, .3); tune(M, 16, A, .2, sino, tr=12); tune(M, 20, A, .22, sino, tr=12); tune(M, 24, A, .3); tune(M, 28, A, .3); tune(M, 24, A, .16, tr=-12, pan=.4); tune(M, 28, A, .16, tr=-12, pan=-.4); M.out('luta2')
+
+def luta3():  # combate de faroeste com surfe: galope, corda puxada e assobio, lá menor
+    M = Mix(160, 32); R = [45, 45, 41, 43, 45, 48, 43, 40]; A = [(0, 76, 1), (1, 81, 1.5), (2.5, 79, .5), (3, 76, 1), (4, 77, 1), (5, 76, .5), (5.5, 74, .5), (6, 72, 2), (8, 74, 1), (9, 76, 1), (10, 77, 1), (11, 74, 1), (12, 76, 1), (13, 74, .5), (13.5, 72, .5), (14, 71, 2)]
+    for b in range(32):
+        r = R[b % 8]; s = b // 8; ch = (r + 12, r + (16 if r in (41, 43, 48, 40) else 15), r + 19)
+        drums(M, b, 'x.....x.x.....x.', '..xx..xx..xx..xx' if s % 2 == 0 else '....x..x....x..x', 'x...x...x...x...', gk=1.05, gs=.5 if s % 2 == 0 else .85); M.put(b * 4 + 1, palma(), .3, .3); M.put(b * 4 + 3, palma(), .3, -.3)
+        if b % 8 == 0: M.put(b * 4, crash(), .4, .1, .3)
+        if b % 8 == 7: fill(M, b)
+        for i, q in ((0, 0), (1, 7), (2, 0), (3, 7), (3.5, 5)): M.put(b * 4 + i, bass(r - 12 + q, M.b * .45), .62)
+        for i in range(8):
+            if i % 2 or s: M.put(b * 4 + i / 2, corda(ch[(0, 2, 1, 2)[i % 4]], M.b * .4), .5, -.5, .2)
+        for i in (.5, 1.5, 2.5, 3.5): M.put(b * 4 + i, gtr(ch[0], M.b * .15, True), .14, .6)
+    for o in (4, 20): tune(M, o, A, .42, assobio, rev=.6)
+    for o in (8, 12, 24, 28): tune(M, o, A, .5, corda, tr=-12, pan=-.2); tune(M, o, A, .22, brass_)
+    tune(M, 28, A, .3, assobio, tr=12, rev=.6); M.out('luta3')
+def brass_(m, d): return brass([m, m - 12], d)
 
 def chefe():  # pesada, mais rápida, com o segundo grau menor
     M = Mix(166, 32); R = [38, 38, 39, 38, 41, 39, 38, 37]; D = [(0, 74, 1.5), (1.5, 75, .5), (2, 74, 1), (3, 69, 1), (4, 70, 1.5), (5.5, 69, .5), (6, 65, 2), (8, 74, 1), (9, 77, 1), (10, 75, 1), (11, 74, 1), (12, 73, 1.5), (13.5, 74, .5), (14, 76, 2)]
@@ -113,6 +161,24 @@ def chefe():  # pesada, mais rápida, com o segundo grau menor
     tune(M, 8, D, .32); tune(M, 12, D, .32); tune(M, 12, D, .16, tr=-12, pan=-.3)
     tune(M, 20, [(i / 2, (74, 77, 81, 77, 75, 79, 82, 79, 74, 77, 80, 77, 73, 76, 79, 76)[i % 16], .45) for i in range(32)], .22)
     tune(M, 24, D, .32); tune(M, 28, D, .32); tune(M, 24, D, .16, tr=12, pan=.3); tune(M, 28, D, .16, tr=12, pan=.3); M.out('chefe')
+class Vez(Mix):  # toca uma vez só, sem emenda
+    pass
+def vitoria():  # fanfarra: sobe, bate palmas e termina no alto
+    M = Vez(132, 4); 
+    for p, m, d in ((0, 67, .33), (.33, 67, .33), (.66, 67, .34), (1, 72, 1), (2, 70, .5), (2.5, 72, .5), (3, 74, 1), (4, 76, .66), (4.66, 74, .34), (5, 76, .5), (5.5, 79, 2.6)): M.put(p, brass([m, m - 5, m - 12, m + 12], M.b * d), .95, 0, .5); M.put(p, lead(m + 12, M.b * d), .22, .2, .4)
+    for p in (0, 1, 2, 3, 4, 5, 5.5): M.put(p, kick(), 1); M.put(p, tom(110), .6)
+    for p in (.33, .66, 1.5, 2.5, 3.5, 4.66): M.put(p, snare(), .6, 0, .3)
+    M.put(1, crash(), .4); M.put(5.5, crash(), .7, 0, .4); M.put(5.5, bass(36, M.b * 2.5), .7); M.put(1, bass(36, M.b), .6); M.put(3, bass(43, M.b), .6)
+    for i in range(10): M.put(5.5 + i / 4, sino((72, 76, 79, 84, 88)[i % 5] + 12, .2), .2 * (1 - i / 12), .5 - i / 10, .5)
+    for i in range(5): M.put(5.5 + i / 2, palma(), .4, 0, .3)
+    M.out('vitoria')
+def derrota():  # desce devagar e apaga
+    M = Vez(80, 3)
+    for p, m, d in ((0, 67, .9), (1, 66, .9), (2, 65, .9), (3, 64, 1), (4, 60, 3.4)): M.put(p, brass([m, m - 3, m - 12] if m > 60 else [60, 55, 51, 48, 36], M.b * d), .9, 0, .5)
+    for p in (0, 1, 2, 3): M.put(p, tom(90 - p * 8), .7, 0, .3)
+    M.put(4, kick(), 1.2, 0, .5); M.put(4, tom(55), 1, 0, .5); M.put(4, bass(36, M.b * 3), .7)
+    for i, m in enumerate((75, 72, 67, 63, 60)): M.put(5 + i * .55, sino(m, .5), .35, .3 - i * .15, .6)
+    M.out('derrota')
 import sys
-for f in (menu, luta, chefe):
+for f in (menu, escolha, luta, luta2, luta3, chefe, vitoria, derrota):
     if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()

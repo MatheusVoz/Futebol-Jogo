@@ -132,6 +132,9 @@ h1,h2,b,.big{font-weight:800}
 #chal{flex-direction:column;justify-content:space-between;background:linear-gradient(100deg,#12151c 0 52%,#251a3c)}#chal header{display:flex;align-items:baseline;justify-content:space-between}#chal h2{font:400 calc(var(--u)*5) Knewave,cursive;line-height:1}#chal header b{color:var(--sol);font-size:calc(var(--u)*2.3)}
 .cg{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*.9)}.cd{display:flex;align-items:center;gap:calc(var(--u)*1.2);height:calc(var(--u)*7.4);text-align:left;background:#262c3c;border-left:calc(var(--u)*.8) solid var(--c);padding:0 calc(var(--u)*1);font-size:calc(var(--u)*1.75);line-height:1.12}.cd em{font:400 calc(var(--u)*3.6) Knewave,cursive;min-width:calc(var(--u)*3.6);text-align:center;color:var(--c)}.cd b{display:block;font-size:calc(var(--u)*2.15);margin-bottom:calc(var(--u)*.25)}.cd.ok{background:#2d4a37}.cd.ok em{color:#7dffa0}.cd.foc{outline:0!important;background:var(--bone);color:var(--ink)}.cd:active{background:#3a4258}
 #chal>.btn{align-self:flex-start;min-width:0}
+#maps{flex-direction:column;justify-content:space-between;background:linear-gradient(100deg,#12151c 0 52%,#251a3c)}#maps h2{font:400 calc(var(--u)*4.6) Knewave,cursive;line-height:1}
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*1)}.mp{position:relative;height:calc(var(--u)*11.4);background:var(--ink);border:calc(var(--u)*.45) solid var(--ink);overflow:hidden;padding:0}.mp span{position:absolute;inset:0;background:var(--c) center/cover}.mp b{position:absolute;left:0;bottom:0;background:var(--ink);padding:calc(var(--u)*.35) calc(var(--u)*1.6) calc(var(--u)*.35) calc(var(--u)*.9);font:400 calc(var(--u)*2) Knewave,cursive;line-height:1.1;clip-path:polygon(0 0,94% 0,100% 100%,0 100%)}.mp.on{border-color:#fff}.mp.on b{background:#fff;color:var(--ink)}.mp.foc{outline:0!important;border-color:var(--sol)}.mp.foc b{background:var(--sol);color:var(--ink)}.mp:active{transform:scale(.97)}.mp.sp span{display:grid;place-items:center;font:400 calc(var(--u)*7.4) Knewave,cursive;color:var(--ink)}.mg .btn{min-width:0;align-self:end;justify-self:start}
+#say em{font-style:normal;color:var(--c)}
 #goal{position:absolute;top:calc(var(--u)*13.2);left:0;right:0;text-align:center;font-weight:800;font-size:calc(var(--u)*2.2);text-shadow:0 0 6px #000,0 2px 0 #000}
 .face.rnd span{display:grid;place-items:center;font:400 calc(var(--u)*7) Knewave,cursive;color:var(--ink)}
 #how table{border-collapse:collapse;font-size:calc(var(--u)*2.05);line-height:1.1}#how td,#how th{text-align:left;padding:calc(var(--u)*.36) calc(var(--u)*1.8);border-bottom:calc(var(--u)*.15) solid rgba(255,255,255,.18)}#how th{font:400 calc(var(--u)*2.6) Knewave,cursive;color:var(--sol)}#how td:first-child{font-weight:800}
@@ -167,13 +170,14 @@ h1,h2,b,.big{font-weight:800}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="splash" class="scr rays on"><div class="bg"></div><div class="bg2"></div><img id="crew" src="arte/elenco.webp" alt=""><!--LOGO--><div id="go"><span class="tc">Toque para começar</span><span class="gp">Aperte qualquer botão</span></div><div id="ver">Versão 1.9</div></div>
+<div id="splash" class="scr rays on"><div class="bg"></div><div class="bg2"></div><img id="crew" src="arte/elenco.webp" alt=""><!--LOGO--><div id="go"><span class="tc">Toque para começar</span><span class="gp">Aperte qualquer botão</span></div><div id="ver">Versão 2.0</div></div>
 <div id="title" class="scr"><div id="art"><img alt=""></div><div class="left"><!--LOGO--><div id="list"></div></div><div id="say2"><p></p><button class="btn hot" data-enter="1">Entrar</button></div></div>
 <div id="diff" class="scr"><h2>Escolha a dificuldade</h2><div id="lv"></div><button class="btn dim" id="dback" style="align-self:flex-start;min-width:0">Voltar</button></div>
 <div id="select" class="scr"><div id="who" class="big"></div><div id="info"></div><div id="row"></div></div>
 <div id="vs" class="scr"><div class="half a"><img alt=""><div></div></div><div class="half b"><img alt=""><div></div></div><div id="vsx">VS</div><div id="say"></div></div>
 <div id="hud" class="scr"></div>
 <div id="chal" class="scr"></div>
+<div id="maps" class="scr"></div>
 <div id="pause" class="scr"></div><div id="res" class="scr"></div><div id="opts" class="scr"></div><div id="how" class="scr panel"></div>
 <script>
 // o toque vale desde o primeiro instante, mesmo com o jogo ainda abrindo

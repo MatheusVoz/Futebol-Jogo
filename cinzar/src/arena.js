@@ -1,6 +1,8 @@
 // Cinzar: planeta destruído. Chão rachado com lava, cidade em ruínas e céu pintado como capa de gibi.
 import * as THREE from 'three';
 import { abre, empacota, traz } from './assado.js';
+import { montaMapa, mapa } from './mapas.js';
+import { luzDaArena } from './fighters.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const ARENA_R = 15;
@@ -148,7 +150,7 @@ export function buildArena(scene) {
   junta(g, bm, items, 0x9c8791);
 
   // luz só para as pedras dos poderes; o resto já vem iluminado
-  g.add(new THREE.HemisphereLight(0xb8c4e8, 0x9a4a30, 1.7)); const sun = new THREE.DirectionalLight(0xffdcb0, 2.6); sun.position.copy(SOL).multiplyScalar(20); g.add(sun);
+  scene.add(new THREE.HemisphereLight(0xb8c4e8, 0x9a4a30, 1.7)); const sun = new THREE.DirectionalLight(0xffdcb0, 2.6); sun.position.copy(SOL).multiplyScalar(20); scene.add(sun);
 
   // brasas subindo
   const N = 48, ep = new Float32Array(N * 3); for (let i = 0; i < N; i++) { ep[i * 3] = rnd(-24, 24); ep[i * 3 + 1] = rnd(0, 13); ep[i * 3 + 2] = rnd(-24, 24); }
@@ -156,7 +158,12 @@ export function buildArena(scene) {
   const em = new THREE.Points(eg, new THREE.PointsMaterial({ fog: false, color: 0xffa050, size: 0.11, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); em.frustumCulled = false; g.add(em);
 
   W.som = true; W.leve = false; W.shade = rigs => { for (const r of rigs) r.sh.visible = W.som; };
+  // troca de mapa: só um além de Cinzar fica na memória; o anterior é liberado
+  W.id = 'cinzar'; W.troca = id => {
+    if (id === W.id) return; const v = W.m; W.m = null; W.id = id; const M = mapa(id); g.visible = M.id === 'cinzar'; if (!g.visible) { W.m = montaMapa(M); scene.add(W.m.g); } luzDaArena(W.m?.luz); v?.fim();
+  };
   W.update = (dt, t) => {
+    if (W.m) { const a = W.m.ar; if (a) { a.P.visible = !W.leve; if (!W.leve) a.up(dt, t); } return; }
     gm.uniforms.k.value = 0.5 + Math.sin(t * 1.7) * 0.12;
     em.visible = !W.leve; if (W.leve) return;
     for (let i = 0; i < N; i++) { ep[i * 3 + 1] += dt * (0.5 + (i % 7) * 0.16); ep[i * 3] += Math.sin(t + i) * dt * 0.35; if (ep[i * 3 + 1] > 13) ep[i * 3 + 1] = 0; } eg.attributes.position.needsUpdate = true;

@@ -3,29 +3,30 @@ import * as THREE from 'three';
 import f5 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2';
 import f8 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-800-normal.woff2';
 import kn from '../node_modules/@fontsource/knewave/files/knewave-latin-400-normal.woff2';
-import { ROSTER, byId, variante, preparar, montado, assa, Rig, POSES, MOODS, MOVES } from './fighters.js';
+import { ROSTER, byId, variante, preparar, montado, assa, Rig, POSES, MOODS, MOVES, detalhe } from './fighters.js';
 import { buildArena, assaArena } from './arena.js';
+import { MAPAS, mapa } from './mapas.js';
 import { FX } from './fx.js';
 import { Placar } from './placar.js';
-import { Fight, Fighter, AI, HP, POWER_COST } from './fight.js';
+import { Fight, Fighter, AI, HP, POWER_COST, RITMO, ITEM } from './fight.js';
 import { ICON, HELP, CMDI } from './ui.js';
 import { pausaHTML, fimHTML, trilhaDesafios, trilhaArcade, nota } from './telas.js';
 import { traz } from './assado.js';
 import { ESP, CMD, zone, Comando } from './golpes.js';
 import { ABAS, PADRAO, criaOpcoes } from './opcoes.js';
 import { DESAFIOS } from './desafios.js';
-import { sfx, music, unlock, vol, setVol } from './audio.js';
+import { sfx, music, prepMusica, nowPlaying, musicaPedida, unlock, vol, setVol } from './audio.js';
 
 for (const [u, w, n] of [[f5, 500, 'Saira'], [f8, 800, 'Saira'], [kn, 400, 'Knewave']]) new FontFace(n, `url(${u})`, { weight: w }).load().then(x => document.fonts.add(x));
 const $ = s => document.querySelector(s), LEVELS = ['Fácil', 'Normal', 'Difícil', 'Brutal'], V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------ opções salvas
-const cfg = { ...PADRAO, pad: { ...PADRAO.pad }, boss: 0, ch: 0, lvl: 0, v: 18 };
-try { const s = JSON.parse(localStorage.getItem('cinzar') || '{}'), velho = !(s.v >= 18); for (const k of Object.keys(cfg)) if (k !== 'v' && s[k] !== undefined && (!velho || ['simple', 'level', 'rounds', 'time', 'music', 'sfx', 'vibra', 'view', 'boss'].includes(k))) cfg[k] = s[k]; cfg.pad = { ...PADRAO.pad, ...cfg.pad }; } catch { /* sem armazenamento */ }
+const cfg = { ...PADRAO, pad: { ...PADRAO.pad }, boss: 0, ch: 0, lvl: 0, mapa: -1, rec: 0, v: 20 };
+try { const s = JSON.parse(localStorage.getItem('cinzar') || '{}'), velho = !(s.v >= 18); for (const k of Object.keys(cfg)) if (k !== 'v' && s[k] !== undefined && (k !== 'lvl' || s.v >= 20) && (!velho || ['simple', 'level', 'rounds', 'time', 'music', 'sfx', 'vibra', 'view', 'boss'].includes(k))) cfg[k] = s[k]; cfg.pad = { ...PADRAO.pad, ...cfg.pad }; } catch { /* sem armazenamento */ }
 const save = () => { try { localStorage.setItem('cinzar', JSON.stringify(cfg)); } catch { /* idem */ } };
 
 // #arte: modo da ferramenta que prerenderiza retratos e pôsteres (tools/arte.mjs)
-const ARTE = location.hash === '#arte';
+const ARTE = location.hash === '#arte'; if (ARTE) detalhe(true);
 let R = null, arena = null;
 // o motor 3D é ligado aos pedaços, entre um toque e outro, com a abertura e o menu já funcionando; quem chegar antes liga na hora
 const liga = [() => { R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: !!cfg.aa || ARTE, stencil: true, alpha: ARTE, powerPreference: 'high-performance' }); size(); }, () => { arena = buildArena(scene); size(); }];
@@ -96,6 +97,11 @@ function drawFace(d) {
     const h = r.j.hd.getWorldPosition(V(0, 0, 0)); const q = { barao: 0.2 }[d.id] ?? 0.16; c.position.set(h.x, h.y + q, h.z + (d.boss ? 3.4 : 1.9)); c.lookAt(h.x, h.y + q, h.z); R.render(s, c); const u = webp(0, 0.86); size(); return u;
 }
 
+// miniatura de cada mapa para a tela de escolha
+function drawMapa(id) {
+  motor(); arena.troca(id); arena.leve = false; const c = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 400), a = { cidade: 0.5, praia: -2.35, vila: 0.4, porto: 0.7, neve: 0.9, deserto: 3.7 }[id] ?? 0.6; R.setPixelRatio(1); R.setSize(480, 270, false); R.setClearColor(0, 1); c.position.set(-Math.cos(a) * 11, 2.6, -Math.sin(a) * 11); c.lookAt(0, 3.1, 0); R.render(scene, c); const u = webp(0, 0.82); size(); return u;
+}
+
 // ------------------------------------------------------------ estado
 const G = { scr: '', mode: 'arcade', fight: null, show: [], pick: 0, sel: [0, 1], step: 0, stage: 0, order: [], wins: [0, 0], round: 1, clock: 90, phase: '', pt: 0, slow: 1, t: 0, side: 0, punch: 0, dummy: 'idle' };
 function show(id) { G.scr = id; document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id)); }
@@ -104,7 +110,7 @@ function clearShow() { for (const r of G.show) { scene.remove(r.root); r.dispose
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
 function stand(d, x, z, yaw, pose) { const r = new Rig(d); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.hold = pose; scene.add(r.root); G.show.push(r); return r; }
 
-const MENU = [['arcade', 'Arcade', 'zeca', 'Vença quatro rivais e derrube o Barão, o dono do que sobrou.'], ['versus', 'Versus', 'maia', 'Escolha seu lutador e enfrente um rival escolhido ou surpresa.'], ['desafio', 'Desafio', 'dante', 'Doze provas, cada uma com uma regra diferente.'], ['pratica', 'Prática', 'tobias', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'marina', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'zeca', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'barao', 'Jogo, toque, controle, câmera, vídeo e áudio.']];
+const MENU = [['arcade', 'Arcade', 'zeca', 'Vença quatro rivais e derrube o Barão, o dono do que sobrou.'], ['versus', 'Versus', 'maia', 'Escolha seu lutador e enfrente um rival escolhido ou surpresa.'], ['desafio', 'Desafio', 'dante', 'Doze provas, cada uma com uma regra diferente.'], ['sobrev', 'Sobrevivência', 'marina', 'Um rival atrás do outro, cada vez em um mapa. Até onde você chega?'], ['pratica', 'Prática', 'tobias', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'zeca', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'maia', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'barao', 'Jogo, toque, controle, câmera, vídeo e áudio.']];
 let mi = 0;
 function splash() { endFight(); clearShow(); show('splash'); }
 let engole = false; function start() { if (G.scr !== 'splash') return; tocou = performance.now(); sfx('ok'); title(); }
@@ -123,13 +129,13 @@ addEventListener('click', e => { if (engole) { e.stopPropagation(); e.preventDef
 const feitos = () => DESAFIOS.filter((_, i) => cfg.ch >> i & 1).length;
 function desafios() { endFight(); clearShow(); G.mode = 'desafio'; show('chal'); music('menu'); $('#chal').innerHTML = `<header><h2>Desafio</h2><b>${feitos()} de ${DESAFIOS.length} cumpridos</b></header><div class="cg">${DESAFIOS.map((c, i) => `<button class="cd${cfg.ch >> i & 1 ? ' ok' : ''}" data-i="${i}" style="--c:${c.foe === 'eu' ? '#ffd23e' : ROSTER[c.foe].css}"><em>${i + 1}</em><span><b>${c.n}</b>${c.d}</span></button>`).join('')}</div><button class="btn dim" data-a="back">Voltar</button>`; const n = DESAFIOS.findIndex((_, i) => !(cfg.ch >> i & 1)); fk = `[data-i="${n < 0 ? 0 : n}"]`; refocus(); }
 $('#chal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) { sfx('ui'); return title(); } G.ci = +b.dataset.i; sfx('ok'); fk = null; select('desafio'); });
-const need = () => G.mode === 'desafio' ? 1 : cfg.rounds, regra = () => G.mode === 'desafio' ? DESAFIOS[G.ci] : null;
+const need = () => ['desafio', 'sobrev'].includes(G.mode) ? 1 : cfg.rounds, regra = () => G.mode === 'desafio' ? DESAFIOS[G.ci] : null;
 // rival surpresa: evita repetir o da última luta; pode cair o mesmo lutador, que aí vem com a outra roupa
 function sorteia() { const l = ROSTER.map((_, i) => i).filter(i => (!ROSTER[i].boss || cfg.boss) && i !== G.lastFoe); return G.lastFoe = l[Math.random() * l.length | 0]; }
 // quem luta de cada lado; se forem iguais, o rival usa a variante
 const dupla = () => { const [a, b] = G.sel.map(i => ROSTER[i]); return [a, a === b ? variante(b) : b]; };
 const lockd = i => ROSTER[i].boss && !cfg.boss && G.mode !== 'pratica' && G.mode !== 'galeria' && G.step === 0;
-function select(mode) { G.mode = mode; G.step = 0; G.pick = G.sel[0]; endFight(); show('select'); music('menu'); if (lockd(G.pick)) G.pick = 0; drawSelect(); }
+function select(mode) { G.mode = mode; G.step = 0; G.pick = G.sel[0]; endFight(); show('select'); music('escolha'); if (lockd(G.pick)) G.pick = 0; drawSelect(); }
 function drawSelect() {
   const rnd = G.pick < 0, mir = G.step && G.pick === G.sel[0], d = rnd ? { ...ROSTER[0], name: 'Surpresa', title: 'O rival é sorteado a cada luta', css: '#ffd23e' } : mir ? variante(ROSTER[G.pick]) : ROSTER[G.pick]; clearShow(); if (!rnd) { const r = stand(d, 0, 0, 0.35, POSES.proud); r.update(1, POSES.proud, 99); }
   const gal = G.mode === 'galeria'; $('#who').textContent = gal ? 'Lutadores' : G.step ? 'Escolha o rival' : 'Escolha seu lutador'; $('#info').style.setProperty('--c', d.css);
@@ -143,38 +149,49 @@ $('#row').addEventListener('click', e => {
 });
 function confirmPick() {
   if (G.mode === 'galeria') return;
-  sfx('ok'); if (G.step) { G.rnd = G.pick < 0; if (!G.rnd) G.sel[1] = G.pick; } else G.sel[0] = G.pick; if (G.mode === 'desafio') return versus();
-  if (G.mode === 'arcade') { G.stage = 0; G.order = ROSTER.map((_, i) => i).filter(i => i !== G.pick && !ROSTER[i].boss).sort(() => Math.random() - 0.5); G.order.push(ROSTER.findIndex(r => r.boss)); return difficulty(); }
-  if (G.step === 0) { G.step = 1; G.pick = G.mode === 'versus' ? -1 : G.sel[1]; return drawSelect(); } G.mode === 'pratica' ? versus() : difficulty();
+  sfx('ok'); if (G.step) { G.rnd = G.pick < 0; if (!G.rnd) G.sel[1] = G.pick; } else G.sel[0] = G.pick; if (G.mode === 'desafio') return versus(); if (G.mode === 'sobrev') { G.serie = 0; G.vida = HP; G.novo = false; G.maps = null; return versus(); }
+  if (G.mode === 'arcade') { G.stage = 0; G.maps = null; G.order = ROSTER.map((_, i) => i).filter(i => i !== G.pick && !ROSTER[i].boss).sort(() => Math.random() - 0.5); G.order.push(ROSTER.findIndex(r => r.boss)); return difficulty(); }
+  if (G.step === 0) { G.step = 1; G.pick = G.mode === 'versus' ? -1 : G.sel[1]; return drawSelect(); } mapas();
+}
+// escolha do mapa (Versus e Prática); nos outros modos ele muda sozinho a cada luta
+function mapas() { show('maps'); music('escolha'); $('#maps').innerHTML = `<h2>Escolha o mapa</h2><div class="mg"><button class="mp sp${cfg.mapa < 0 ? ' on' : ''}" data-i="-1" style="--c:#ffd23e"><span>?</span><b>Surpresa</b></button>${MAPAS.map((m, i) => `<button class="mp${i === cfg.mapa ? ' on' : ''}" data-i="${i}" style="--c:${m.cor}"><span style="background-image:url(${art('mapa-' + m.id)})"></span><b>${m.nome}</b></button>`).join('')}<button class="btn dim" data-a="back">Voltar</button></div>`; fk = `[data-i="${cfg.mapa}"]`; refocus(); }
+$('#maps').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) { sfx('ui'); return back(); } cfg.mapa = +b.dataset.i; save(); sfx('ok'); fk = null; G.mode === 'pratica' ? versus() : difficulty(); });
+const mistura = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const k = Math.random() * (i + 1) | 0; [l[i], l[k]] = [l[k], l[i]]; } return l; };
+function sorteiaMapa() {
+  const outros = () => G.maps ||= mistura(MAPAS.slice(1).map(m => m.id)), sorte = () => { const l = MAPAS.filter(m => m.id !== G.map); return l[Math.random() * l.length | 0].id; };
+  if (G.mode === 'arcade') return ROSTER[G.sel[1]].boss ? 'cinzar' : outros()[G.stage % 9]; if (G.mode === 'sobrev') return outros()[G.serie % 9]; if (G.mode === 'desafio') return MAPAS[(G.ci + 1) % 12 % MAPAS.length].id; return cfg.mapa < 0 ? sorte() : MAPAS[cfg.mapa].id;
 }
 const DIF = [['Rivais calmos. Bom para aprender.', '#5fe07a'], ['Uma luta equilibrada.', '#3fd0ff'], ['Defendem, esquivam e punem erros.', '#ffb02e'], ['Quase não perdoam. Boa sorte.', '#ff5a45']];
 function difficulty() { show('diff'); $('#lv').innerHTML = LEVELS.map((n, i) => `<button class="lv${i === cfg.level ? ' on' : ''}" data-d="${i}" style="--c:${DIF[i][1]}"><b>${n}</b><span>${DIF[i][0]}</span><i>${[0, 1, 2, 3].map(k => `<s class="${k <= i ? 'f' : ''}"></s>`).join('')}</i></button>`).join(''); }
 $('#lv').addEventListener('click', e => { const b = e.target.closest('.lv'); if (!b) return; cfg.level = +b.dataset.d; save(); sfx('ok'); versus(); });
 $('#dback').addEventListener('click', () => { sfx('ui'); back(); });
 function versus() {
-  clearShow(); endFight(); const C = regra(); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; if (G.mode === 'versus' && G.rnd) G.sel[1] = sorteia(); if (C) G.sel[1] = C.foe === 'eu' ? G.sel[0] : C.foe; const [a, b] = dupla(); show('vs');
+  clearShow(); endFight(); const C = regra(); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; if (G.mode === 'versus' && G.rnd) G.sel[1] = sorteia(); if (G.mode === 'sobrev') { const l = ROSTER.map((_, i) => i).filter(i => i !== G.lastFoe && (!ROSTER[i].boss || G.serie % 5 === 4)); G.sel[1] = G.lastFoe = G.serie % 5 === 4 ? 5 : l[Math.random() * l.length | 0]; } if (C) G.sel[1] = C.foe === 'eu' ? G.sel[0] : C.foe; G.map = sorteiaMapa(); const [a, b] = dupla(), mp = mapa(G.map); prepMusica(b.boss ? 'chefe' : mp.musica); show('vs');
   for (const [q, d, s] of [['.a', a, 0], ['.b', b, 1]]) { const h = $('#vs ' + q); h.style.setProperty('--c', d.css); h.querySelector('img').src = bust(d, s); h.querySelector('div').innerHTML = `<b>${d.name}</b>${s && G.mode === 'arcade' ? `“${d.line}”` : d.title}`; }
-  $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${face(ROSTER[o])}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : C ? `Desafio ${G.ci + 1}: ${C.d}` : G.mode === 'pratica' ? 'Prática' : `Versus, ${LEVELS[cfg.level]}`;
+  $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${face(ROSTER[o])}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : C ? `Desafio ${G.ci + 1}: ${C.d}` : G.mode === 'pratica' ? 'Prática' : G.mode === 'sobrev' ? `Rival ${G.serie + 1}` : `Versus, ${LEVELS[cfg.level]}`; $('#say').innerHTML += `<em style="--c:${mp.cor}">${mp.nome}</em>`;
   setTimeout(() => warm(a, b), 160); sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
 }
 // monta os dois lutadores escondidos atrás da tela de confronto, para a luta começar sem engasgo
-function warm(a, b) { if (G.scr !== 'vs' || G.manual) return; motor(); const q = [new Rig(a), new Rig(b)]; q.forEach((r, i) => { r.root.position.x = i ? 1 : -1; r.update(1, POSES.stance, 99); scene.add(r.root); }); cp.set(0, 1.5, 6); cam.position.copy(cp); cam.lookAt(0, 1, 0); q.forEach(r => { r.sh.visible = true; }); const t = ensaio(); scene.add(t); fx.part(0, 1, 0, 0, 0, 0, 0.01, 0.1, 0); fx.update(0.001); placar.m.visible = true; R.render(scene, cam); placar.m.visible = false; scene.remove(t); q.forEach(r => { scene.remove(r.root); r.dispose(); }); }
+function warm(a, b) { if (G.scr !== 'vs' || G.manual) return; motor(); arena.troca(G.map); arena.update(0, G.t); const q = [new Rig(a), new Rig(b)]; q.forEach((r, i) => { r.root.position.x = i ? 1 : -1; r.update(1, POSES.stance, 99); scene.add(r.root); }); cp.set(0, 1.5, 6); cam.position.copy(cp); cam.lookAt(0, 1, 0); q.forEach(r => { r.sh.visible = true; }); const t = ensaio(); scene.add(t); fx.part(0, 1, 0, 0, 0, 0, 0.01, 0.1, 0); fx.update(0.001); placar.m.visible = true; R.render(scene, cam); placar.m.visible = false; scene.remove(t); q.forEach(r => { scene.remove(r.root); r.dispose(); }); }
 // uma amostra de cada tipo de material dos poderes, para nada ser preparado no meio da luta
 let ENS; function ensaio() { if (ENS) return ENS; const g = new THREE.IcosahedronGeometry(0.01, 0), B = o => new THREE.MeshBasicMaterial({ fog: false, ...o }), t = { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }; ENS = new THREE.Group(); for (const m of [B({}), B({ side: THREE.BackSide }), B(t), B({ ...t, blending: THREE.AdditiveBlending }), new THREE.MeshLambertMaterial({ flatShading: true })]) { const q = new THREE.Mesh(g, m); q.position.y = 1; ENS.add(q); } return ENS; }
 function startFight() {
-  clearShow();
-  const C = regra(), [a, b] = dupla().map(d => new Fighter(d, 0)); b.side = 1; b.reset(); const boss = G.mode === 'arcade' && b.def.boss, lv = G.mode === 'arcade' ? Math.min(3, cfg.level + (G.stage > 2 ? 1 : 0)) : C ? C.lv : cfg.level;
-  G.fight = new Fight(scene, fx, a, b, { cpu: [null, G.mode === 'pratica' ? G.dummy : lv], only: C?.only, dmg: [C?.tough || 1, G.mode === 'arcade' ? [0.6, 0.85, 1, 1.15][cfg.level] : 1], on: event }); G.rage = false; G.stat = stat(); G.isBoss = boss; music(boss ? 'chefe' : 'luta'); buildHud(); show('hud'); newRound();
+  clearShow(); motor(); arena.troca(G.map || 'cinzar');
+  const C = regra(), [a, b] = dupla().map(d => new Fighter(d, 0)); b.side = 1; b.reset(); const boss = G.mode === 'arcade' && b.def.boss, lv = G.mode === 'arcade' ? Math.min(3, cfg.level + (G.stage > 2 ? 1 : 0)) : C ? C.lv : G.mode === 'sobrev' ? Math.min(3, G.serie >> 1) : cfg.level, rt = RITMO[lv];
+  G.fight = new Fight(scene, fx, a, b, { cpu: [null, G.mode === 'pratica' ? G.dummy : lv], only: C?.only, dmg: [C?.tough || 1, rt[2]], vel: [1, rt[0]], golpe: [1, rt[1]], itens: !!cfg.itens && !C && G.mode !== 'pratica', on: event }); G.rage = false; G.stat = stat(); G.isBoss = boss; music(b.def.boss ? 'chefe' : mapa(G.map).musica); buildHud(); show('hud'); newRound();
 }
-function newRound() { const C = regra(); G.fight.resetRound(); if (C?.hp) G.fight.f[0].hp = G.fight.f[0].shownHp = C.hp; G.goal = 0; G.force = null; G.clock = C ? C.time || 0 : cfg.time; G.phase = 'intro'; G.pt = 0; G.slow = 1; G.fight.active = false; fx.clear(); G.camSnap = true; stickReset(); msg(C ? C.n : G.mode === 'pratica' ? 'Prática' : cfg.rounds > 1 && G.wins[0] + 1 === cfg.rounds && G.wins[1] + 1 === cfg.rounds ? 'Round final' : `Round ${G.round}`); }
+function newRound() { const C = regra(); G.fight.resetRound(); if (C?.hp) G.fight.f[0].hp = G.fight.f[0].shownHp = C.hp; if (G.mode === 'sobrev') G.fight.f[0].hp = G.fight.f[0].shownHp = G.vida; G.first = false; G.goal = 0; G.force = null; G.clock = C ? C.time || 0 : cfg.time; G.phase = 'intro'; G.pt = 0; G.slow = 1; G.fight.active = false; fx.clear(); G.camSnap = true; stickReset(); msg(C ? C.n : G.mode === 'pratica' ? 'Prática' : G.mode === 'sobrev' ? `Rival ${G.serie + 1}` : cfg.rounds > 1 && G.wins[0] + 1 === cfg.rounds && G.wins[1] + 1 === cfg.rounds ? 'Round final' : `Round ${G.round}`); }
 let msgT = 0;
 function msg(t, sm, dur = 1.1) { const m = $('#msg'); m.className = sm ? 'sm' : ''; void m.offsetWidth; m.classList.add('pop'); m.textContent = t; msgT = dur; }
 const buzz = n => { if (cfg.vibra && navigator.vibrate) try { navigator.vibrate(n); } catch { /* sem vibração */ } };
 function event(k, f, heavy) {
+  if (k === 'cai') return sfx('cai');
   const C = regra(); if (C?.goal && !f.side && G.phase === 'fight') { if (C.goal === 'combo' && k === 'hit') G.goal = Math.max(G.goal, f.combo); if (C.goal === k) G.goal++; }
   if (!f.side && k === 'hit') G.stat.combo = Math.max(G.stat.combo, f.combo); if (!f.side && (k === 'parry' || k === 'dodge')) G.stat.perf++;
   if (k === 'hit') { const e = $('#h' + f.side); if (f.combo > 1) { e.innerHTML = `<em>${f.combo}</em> golpes`; e.classList.add('on'); } if (heavy) buzz(f.side ? 60 : 25); }
   if (k === 'hit' && heavy) G.punch = 1; if (!f.side) { if (k === 'esp') msg(heavy, true, 0.9); if (k === 'parry') msg('Defesa perfeita!', true, 0.8); if (k === 'dodge') msg('Esquiva perfeita!', true, 0.8); if (k === 'counter') msg('Contra-ataque!', true, 0.8); }
+  if (k === 'hit' && !f.side && G.phase === 'fight' && G.mode !== 'pratica') { if (!G.first) { G.first = true; f.energy = Math.min(100, f.energy + 10); msg('Primeiro golpe!', true, 0.7); } else { const g = { 4: 'Boa sequência!', 7: 'Arrasador!', 10: 'Imparável!', 14: 'Lendário!' }[f.combo]; if (g) msg(g, true, 0.8); } }
+  if (k === 'hit' && f.side) G.first = true; if (k === 'item') { msg(f.side ? `O rival pegou ${ITEM[heavy].n}` : `${ITEM[heavy].n}!`, true, 0.9); buzz(20); } if (k === 'virada') msg('Virada! Mais força e energia', true, 1.3);
   if (k === 'wall') { G.punch = 1; buzz(40); }
   if (k === 'ult') msg(f.def.uName, true, 1.3); if (k === 'guard') msg('Defesa quebrada', true, 0.8);
   if (k === 'ko' && G.phase === 'fight') { G.phase = 'ko'; G.pt = 0; G.fight.active = false; G.fight.clearObjs(); G.slow = 0.25; msg('Nocaute!', false, 1.6); sfx('bell'); buzz(150); }
@@ -248,12 +265,12 @@ function refocus() { document.querySelectorAll('.foc').forEach(e => e.classList.
 function setFocus(e) { const k = ['p', 'o', 'd', 'a', 'h', 'enter', 'i'].find(n => e.dataset[n] !== undefined); fk = k ? `[data-${k}="${e.dataset[k]}"]` : '#' + e.id; refocus(); }
 function nav(dir) {
   document.body.classList.add('nopad'); if (G.scr === 'opts') return opc.nav(dir); if (G.scr === 'title') { if (dir === 'up' || dir === 'down') { sfx('ui'); pickMenu((mi + (dir === 'up' ? MENU.length - 1 : 1)) % MENU.length); } return; }
-  const all = [...(scrEl()?.querySelectorAll('button') || [])].filter(b => b.offsetParent !== null); if (!all.length) return; let cur = focused(); if (!cur) return setFocus(scrEl().querySelector('.face.on,.cd,.lv.on,.btn.hot,.tl.hot') || all[0]);
+  const all = [...(scrEl()?.querySelectorAll('button') || [])].filter(b => b.offsetParent !== null); if (!all.length) return; let cur = focused(); if (!cur) return setFocus(scrEl().querySelector('.face.on,.mp.on,.cd,.lv.on,.btn.hot,.tl.hot') || all[0]);
   const c = cur.getBoundingClientRect(), cx = c.x + c.width / 2, cy = c.y + c.height / 2, h = dir === 'left' || dir === 'right', s = dir === 'left' || dir === 'up' ? -1 : 1; let best = null, bd = 1e9;
   for (const b of all) if (b !== cur) { const r = b.getBoundingClientRect(), dx = r.x + r.width / 2 - cx, dy = r.y + r.height / 2 - cy, a = (h ? dx : dy) * s, o = Math.abs(h ? dy : dx); if (a > 4 && a + o * 2.2 < bd) { bd = a + o * 2.2; best = b; } }
   if (best) { sfx('ui'); setFocus(best); if (best.classList.contains('face')) best.click(); }
 }
-function activate() { if (G.scr === 'splash') return start(); if (G.scr === 'opts') return opc.next(); if (G.scr === 'title') return enterMenu(); if (G.scr === 'vs') return $('#vs').click(); const f = focused() || scrEl()?.querySelector('.lv.on,.btn.hot,.tl.hot'); if (!f) return; const s = G.scr; if (f.classList.contains('face')) confirmPick(); else f.click(); if (G.scr !== s) fk = null; refocus(); }
+function activate() { if (G.scr === 'splash') return start(); if (G.scr === 'opts') return opc.next(); if (G.scr === 'title') return enterMenu(); if (G.scr === 'vs') return $('#vs').click(); const f = focused() || scrEl()?.querySelector('.lv.on,.btn.hot,.tl.hot'); if (!f) return; const s = G.scr, k = fk; if (f.classList.contains('face')) confirmPick(); else f.click(); if (G.scr !== s && fk === k) fk = null; refocus(); }
 // controle: botões chegam pelo Android (MainActivity) ou pela API do navegador
 const pad = { on: false, last: -99, x: 0, y: 0, hx: 0, hy: 0, was: {}, dir: null, rep: 0 };
 const PADK = b => Object.keys(cfg.pad).find(k => cfg.pad[k] === b) || (b === 'LT' || b === 'LB' ? 'block' : null), PADD = { U: 'up', D: 'down', L: 'left', R: 'right' };
@@ -290,13 +307,14 @@ function readInput(dt) {
 
 // ------------------------------------------------------------ painéis
 const DUM = { idle: 'Parado', block: 'Defendendo', 1: 'Lutando' };
-const modoTxt = () => { const C = regra(); return C ? `Desafio ${G.ci + 1}: ${C.d}` : G.mode === 'arcade' ? `Arcade, luta ${G.stage + 1} de ${G.order.length}` : G.mode === 'pratica' ? 'Prática' : `Versus, ${LEVELS[cfg.level]}`; };
+const modoTxt = () => { const C = regra(); return C ? `Desafio ${G.ci + 1}: ${C.d}` : G.mode === 'arcade' ? `Arcade, luta ${G.stage + 1} de ${G.order.length}` : G.mode === 'pratica' ? 'Prática' : G.mode === 'sobrev' ? `Sobrevivência, rival ${G.serie + 1}` : `Versus, ${LEVELS[cfg.level]}`; };
 function pause() {
   if (G.scr !== 'hud' || !G.fight) return; sfx('ui'); stickReset(); fk = null; show('pause'); const f = G.fight.f, [a, b] = f.map(q => q.def);
   $('#pause').innerHTML = pausaHTML({ a, b, hp: f.map(q => q.hp / HP), wins: G.wins, need: G.mode === 'pratica' ? 0 : need(), cara: [face(a), face(b)], corpo: bust(a, 0), modo: G.mode === 'pratica' ? modoTxt() : `${modoTxt()}<br>Round ${G.round}`, golpes: ESP[a.id], botoes: [...(G.mode === 'pratica' ? [['dummy', DUM[G.dummy]]] : []), ['re', 'Recomeçar'], ['opt', 'Opções'], ['sel', 'Trocar'], ['menu', 'Sair']] }); refocus();
 }
 $('#pause').addEventListener('click', e => { const q = e.target.closest('[data-p]'), p = q?.dataset.p; if (!p) return; sfx('ok'); if (p === 'go') show('hud'); if (p === 'opt') options(); if (p === 'dummy') { G.dummy = G.dummy === 'idle' ? 'block' : G.dummy === 'block' ? 1 : 'idle'; const f = G.fight.f[1]; Object.assign(f.in, { x: 0, z: 0, block: false }); G.fight.ai[1] = new AI(G.fight, f, G.dummy); q.querySelector('b').textContent = DUM[G.dummy]; } if (p === 're') { G.wins = [0, 0]; G.round = 1; G.rage = false; G.stat = stat(); G.fight.f[0].dealt = 0; show('hud'); newRound(); } if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
 function result(won) {
+  const rec = G.mode === 'sobrev' && G.novo; won = won || rec;
   const C = regra(), f = G.fight.f, a = f[0].def, b = f[1].def, s = { ...G.stat, vida: won ? f[0].hp / HP : 0 }, x = { a, arte: art(`${won ? 'venceu' : 'perdeu'}-${a.id}`), nota: nota(won, s) }; let extra = [['sel', 'Trocar']];
   const mm = Math.floor(s.tempo / 60), ss = String(Math.floor(s.tempo % 60)).padStart(2, '0');
   x.numeros = [['tempo', 'Tempo', `${mm}:${ss}`], ['combo', 'Maior combo', s.combo], ['dano', 'Dano', Math.round(f[0].dealt || 0)], won ? ['vida', 'Vida', Math.round(s.vida * 100) + '%'] : ['vida', 'Vida do rival', Math.round(f[1].hp / HP * 100) + '%'], ['perf', 'Perfeitas', s.perf]];
@@ -311,15 +329,16 @@ function result(won) {
     x.main = G.mode === 'arcade' ? (last ? ['menu', 'Menu inicial', 'menu'] : won ? ['next', 'Próxima luta', 'next'] : ['re', 'Tentar de novo', 're']) : G.rnd && G.mode === 'versus' ? ['re', 'Próximo rival', 'next'] : ['re', 'Revanche', 're'];
     extra = [...(!won && G.mode !== 'pratica' ? [['dif', 'Nível']] : []), ['sel', 'Trocar'], ...(last ? [] : [['menu', 'Sair']])];
   }
-  x.botoes = extra; fk = null; $('#res').className = `scr ${won ? 'won' : 'lost'}`; $('#res').innerHTML = fimHTML(x); show('res'); refocus();
+  if (G.mode === 'sobrev') { x.titulo = 'Fim da linha'; x.texto = `<b>${G.serie}</b> ${G.serie === 1 ? 'rival vencido' : 'rivais vencidos'}. ${G.novo ? '<b>Novo recorde!</b>' : `Recorde: ${cfg.rec}`}`; x.main = ['re', 'De novo', 're']; extra = [['sel', 'Trocar'], ['menu', 'Sair']]; x.numeros[3] = ['vida', 'Rivais', G.serie]; if (rec) x.titulo = 'Recorde!'; }
+  music(won ? 'vitoria' : 'derrota'); x.botoes = extra; fk = null; $('#res').className = `scr ${won ? 'won' : 'lost'}`; $('#res').innerHTML = fimHTML(x); show('res'); refocus();
 }
-$('#res').addEventListener('click', e => { const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 'cnext') { G.ci++; versus(); } if (p === 'clist') desafios(); if (p === 're') versus(); if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
+$('#res').addEventListener('click', e => { const p = e.target.closest('[data-p]')?.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 'cnext') { G.ci++; versus(); } if (p === 'clist') desafios(); if (p === 're') { if (G.mode === 'sobrev') { G.serie = 0; G.vida = HP; G.novo = false; G.maps = null; } versus(); } if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
 const opc = criaOpcoes({ el: $('#opts'), cfg, sfx, sair: () => { if (cfg.aa !== opcAA && !G.fight) { save(); return location.reload(); } if (G.fight) show('pause'); else title(); }, mudou: k => {
   if (k === 'quality') { const q = cfg.quality; cfg.som = q > 0 ? 1 : 0; cfg.efx = q > 0 ? 1 : 0; cfg.aa = q > 1 ? 1 : 0; cfg.esc = 100; } if (ABAS[4][1].some(e => e[0] === k) || k === 'tudo') { cfg.lvl = 0; medidor.reset(); } if (k === 'simple' && G.fight) buildHud(); if (!cfg.fps) $('#fps')?.remove(); applyCfg(); } }), opcAA = cfg.aa;
 function options() { show('opts'); opc.open(); }
 $('#vs').addEventListener('click', () => { if (G.pt > 0.4) G.pt = 9; });
 $('#title').addEventListener('click', e => { const i = e.target.dataset.i; if (e.target.dataset.enter || (i && +i === mi)) return enterMenu(); if (i) { sfx('ui'); pickMenu(+i); } });
-function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'opts') $('#opts [data-o=back]').click(); else if (G.scr === 'splash') return 'exit'; else if (G.scr === 'title') splash(); else if (G.scr === 'diff') { if (G.fight) title(); else { show('select'); drawSelect(); } } else if (G.scr === 'select' && G.mode === 'desafio') desafios(); else if (G.scr === 'res' && G.mode === 'desafio') desafios(); else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
+function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'opts') $('#opts [data-o=back]').click(); else if (G.scr === 'splash') return 'exit'; else if (G.scr === 'title') splash(); else if (G.scr === 'diff') { if (G.fight) title(); else if (G.mode === 'versus') mapas(); else { show('select'); drawSelect(); } } else if (G.scr === 'maps') { show('select'); drawSelect(); } else if (G.scr === 'select' && G.mode === 'desafio') desafios(); else if (G.scr === 'res' && G.mode === 'desafio') desafios(); else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
 
 // ------------------------------------------------------------ câmera
 const cp = V(0, 3, 9), ct = V(0, 1, 0); let camYaw = 0;
@@ -360,11 +379,11 @@ function tick(dt) {
       if (G.isBoss && !G.rage && b.hp < HP * 0.5) { G.rage = true; b.energy = 100; F.o.dmg[1] *= 1.15; msg('O Barão entrou em fúria!', true, 1.6); fx.shake = 0.6; fx.ring(b.pos.clone().setY(0.1), 0xff5a2e, 0.5, 9, 0.7); sfx('boom'); }
     }
     if (G.phase === 'ko') { if (G.pt > 0.6) G.slow = 1; if (G.pt > 1.5) { const tie = !G.force && Math.abs(a.hp - b.hp) < 0.5; G.phase = 'win'; G.pt = 0; if (tie) { G.wins[0]++; G.wins[1]++; if (G.wins[0] >= need()) G.wins = [need() - 1, need() - 1]; G.winner = null; msg('Empate'); } else { G.winner = G.force || (a.hp > b.hp ? a : b); G.wins[G.winner.side]++; G.winner.y = 0; G.winner.vy = 0; G.winner.rig.spin = 0; G.winner.set('win'); msg(G.winner.def.name + ' vence!', true, 2.2); } } }
-    else if (G.phase === 'win' && G.pt > 1.9) { if (G.winner && G.wins[G.winner.side] >= need()) { result(G.winner === a); } else { G.round++; newRound(); } }
-    readInput(dt); if (F === G.fight) F.update(dt * G.slow);
+    else if (G.phase === 'win' && G.pt > 1.9) { if (G.mode === 'sobrev' && G.winner === a) { G.serie++; G.vida = Math.min(HP, a.hp + 350); if (G.serie > cfg.rec) { cfg.rec = G.serie; G.novo = true; save(); } versus(); } else if (G.winner && G.wins[G.winner.side] >= need()) { result(G.winner === a); } else { G.round++; newRound(); } }
+    if (F === G.fight) { readInput(dt); F.update(dt * G.slow); }
   }
   for (const r of G.show) r.update(dt, r.hold, 6);
-  if (G.scr !== 'pause') fx.update(dt * (G.fight?.stop > 0 ? 0.35 : G.slow));
+  if (G.scr !== 'pause') fx.update(dt * G.slow);
 }
 // Mede a velocidade de verdade e desce um degrau por vez até ficar fluido. No fim, se nada disso ajudou,
 // o peso não está na imagem: devolve a nitidez.
@@ -373,24 +392,24 @@ const medidor = {
   reset() { this.n = this.s = this.ini = 0; this.hold = 1; this.fim = false; },
   frame(ms) {
     if (ms > 250) return; this.n++; this.s += ms; if (this.n < 24) return; const a = this.s / this.n; this.n = this.s = 0; this.fps = Math.round(1000 / a); if (cfg.fps) this.show(); if (this.hold-- > 0 || this.fim || !cfg.auto || cfg.lim < 60) return; this.ini ||= a;
-    if (a < 18.6) return; if (cfg.lvl < NIVEL.length - 1) { cfg.lvl = Math.min(NIVEL.length - 1, cfg.lvl + (a > 34 ? 2 : 1)); this.hold = 1; } else { this.fim = true; if (a > this.ini * 0.9) cfg.lvl = 1; } size(); save();
+    if (a < 18.6) return; if (cfg.lvl < NIVEL.length - 1) { cfg.lvl = Math.min(NIVEL.length - 1, cfg.lvl + (a > 50 ? 3 : a > 34 ? 2 : 1)); this.hold = 1; } else { this.fim = true; if (a > this.ini * 0.9) cfg.lvl = 1; } size(); save();
   },
   show() { let e = $('#fps'); if (!e) { e = document.createElement('div'); e.id = 'fps'; document.body.append(e); } const c = R.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); e.textContent = `${this.fps} quadros/s | ${c.drawingBufferWidth}x${c.drawingBufferHeight} | conta ${this.cpu.toFixed(1)} ms | degrau ${cfg.auto ? cfg.lvl : '-'} | ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL).slice(0, 40) : ''}`; },
 };
-let last = 0;
+let last = 0, suave = 16.7;
 // telas de 120 Hz ou mais rodam a 60; nas de 60 e 90 nenhum quadro é pulado, a não ser que a pessoa escolha 30
 function loop(t) {
   requestAnimationFrame(loop); if (G.manual || t - last < (cfg.lim < 60 ? 26 : 9.5)) return; const raw = t - last; last = t;
-  if (G.scr === 'hud') medidor.frame(raw); const dt = Math.min(0.05, Math.max(0.001, raw / 1000)), c = performance.now(); tick(dt); draw(dt); medidor.cpu += (performance.now() - c - medidor.cpu) * 0.05;
+  if (G.scr === 'hud') medidor.frame(raw); suave = Math.abs(raw - suave) > 14 ? raw : suave + (raw - suave) * 0.2; /* passo regular: o movimento não treme com a variação do relógio */ const dt = Math.min(0.05, Math.max(0.001, suave / 1000)), c = performance.now(); tick(dt); draw(dt); medidor.cpu += (performance.now() - c - medidor.cpu) * 0.05;
 }
-const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how', 'chal', 'res']; let parado = 0;
+const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how', 'chal', 'res', 'maps']; let parado = 0;
 function draw(dt) { if (OPAQUE.includes(G.scr)) return; motor(); parado = G.scr === 'pause' ? parado + 1 : 0; if (parado > 3 && !G.manual) return; // pausado: a imagem já está na tela
   camera(dt); arena.shade(G.fight ? G.fight.f.map(f => f.rig) : G.show); arena.update(dt, G.t); placar.m.visible = !!G.fight && G.scr === 'hud'; if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
 
 // sem tela de carregamento: a abertura já está no HTML e a arena se monta por trás dela
-cfg.lvl = Math.max(0, Math.min(NIVEL.length - 1, cfg.lvl) - 1); applyCfg(); addEventListener('resize', size); show('splash');
-if (ARTE) { motor(); window.__ARTE = { drawFim, assa, assaArena, drawFace, drawBust, drawSheet, drawCrew }; }
-window.__CZ = { montado, medidor, variante, dupla, opc, desafios, DESAFIOS, poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, get R() { return motor(); }, st, cmd, camera, event };
+cfg.lvl = Math.max(0, Math.min(NIVEL.length - 1, cfg.lvl)); applyCfg(); addEventListener('resize', size); show('splash');
+if (ARTE) { motor(); window.__ARTE = { MAPAS, drawMapa, detalhe, drawFim, assa, assaArena, drawFace, drawBust, drawSheet, drawCrew }; }
+window.__CZ = { MAPAS, mapa, mapas, nowPlaying, musicaPedida, RITMO, get arena() { return arena; }, montado, medidor, variante, dupla, opc, desafios, DESAFIOS, poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, get R() { return motor(); }, st, cmd, camera, event };
 requestAnimationFrame(loop);
 if (window.__toque) start(); // tocou antes de o jogo acabar de abrir
 if (!ARTE) setTimeout(monta, 60);

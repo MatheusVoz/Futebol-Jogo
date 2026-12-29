@@ -9,25 +9,27 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // desenhada de uma vez. As juntas viram números enviados para a placa de vídeo.
 const toon = color => ({ color, lit: 1 }), glow = color => ({ color, lit: 0 });
 
+// na luta os corpos usam menos faces; os retratos (tools/arte.mjs) usam a versão cheia
+let cheio = false; export const detalhe = v => { cheio = v; }; const Q = (a, b) => cheio ? a : b;
 const G = {
-  ball: (r, w = 12, h = 9) => new THREE.SphereGeometry(r, r < 0.045 ? 9 : Math.min(w, 16), r < 0.045 ? 6 : Math.min(h, 10)),
-  cyl: (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, Math.min(n, 12)),
-  cap: (r, l) => new THREE.CapsuleGeometry(r, l, r < 0.012 ? 1 : 2, r < 0.012 ? 5 : 7),
-  cone: (r, h, n = 8) => new THREE.ConeGeometry(r, h, n),
-  box: (x, y, z, r = 0.03) => r < 0.005 ? new THREE.BoxGeometry(x, y, z) : new RoundedBoxGeometry(x, y, z, 1, r),
-  tor: (r, t, a = Math.PI * 2) => new THREE.TorusGeometry(r, t, t < 0.01 ? 4 : 5, r < 0.06 ? 12 : 16, a),
+  ball: (r, w = 12, h = 9) => new THREE.SphereGeometry(r, r < 0.045 ? Q(9, 6) : Math.min(w, r > 0.11 ? Q(16, 12) : Q(16, 9)), r < 0.045 ? Q(6, 4) : Math.min(h, r > 0.11 ? Q(10, 8) : Q(10, 6))),
+  cyl: (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, Math.min(n, Q(12, 9))),
+  cap: (r, l) => new THREE.CapsuleGeometry(r, l, r < 0.012 ? 1 : Q(2, 1), r < 0.012 ? Q(5, 4) : Q(7, 6)),
+  cone: (r, h, n = 8) => new THREE.ConeGeometry(r, h, Math.min(n, Q(99, 7))),
+  box: (x, y, z, r = 0.03) => r < Q(0.005, 0.02) ? new THREE.BoxGeometry(x, y, z) : new RoundedBoxGeometry(x, y, z, 1, r),
+  tor: (r, t, a = Math.PI * 2) => new THREE.TorusGeometry(r, t, t < 0.01 ? Q(4, 3) : Q(5, 4), r < 0.06 ? Q(12, 8) : Q(16, 12), a),
   // membro com volume de músculo, da junta (y=0) até y=-len
   limb: (len, a, m, b) => {
     const p = [];
-    for (let i = 0; i <= 7; i++) {
-      const t = i / 7, r = t < 0.35 ? a + (m - a) * Math.sin(t / 0.35 * Math.PI / 2) : m + (b - m) * (1 - Math.cos((t - 0.35) / 0.65 * Math.PI / 2));
+    const N = Q(7, 5); for (let i = 0; i <= N; i++) {
+      const t = i / N, r = t < 0.35 ? a + (m - a) * Math.sin(t / 0.35 * Math.PI / 2) : m + (b - m) * (1 - Math.cos((t - 0.35) / 0.65 * Math.PI / 2));
       p.push(new THREE.Vector2(r, -t * len));
     }
     p.unshift(new THREE.Vector2(a * 0.6, a * 0.7), new THREE.Vector2(0.001, a * 0.85));
     p.push(new THREE.Vector2(b * 0.6, -len - b * 0.6), new THREE.Vector2(0.001, -len - b * 0.75));
-    return new THREE.LatheGeometry(p.reverse(), 11);
+    return new THREE.LatheGeometry(p.reverse(), Q(11, 9));
   },
-  lathe: pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 18),
+  lathe: pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), Q(18, 12)),
 };
 
 // quinas vivas precisam de normais suaves para o contorno não abrir
@@ -325,7 +327,8 @@ const FS = 'precision mediump float; varying mediump vec3 a, m, l; varying mediu
 // sombra: a própria silhueta achatada no chão
 const VSS = `attribute vec4 nb; uniform vec4 J[${NJ * 3}]; uniform vec3 sol; void main(){ int i=int(nb.w*127.+.5)*3; vec4 p=vec4(position,1.); vec3 w=vec3(dot(J[i],p),dot(J[i+1],p),dot(J[i+2],p)); w.xz-=sol.xz/sol.y*max(w.y,0.); w.y=.035; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 // luz do estúdio (retratos) e da arena, já divididas por pi
-const lz = (c, k) => new THREE.Color(c).multiplyScalar(k / Math.PI), LUZ = { estudio: { sol: new THREE.Vector3(3, 4, 4).normalize(), luz: lz(0xffffff, 2.6), ceu: lz(0xffffff, 2), piso: lz(0x8a6a70, 2) }, arena: { sol: new THREE.Vector3(-9, 16, 7).normalize(), luz: lz(0xffe6c8, 2.7), ceu: lz(0xd4d6ec, 1.9), piso: lz(0xa8604a, 1.9) } };
+const lz = (c, k) => new THREE.Color(c).multiplyScalar(k / Math.PI), LUZ = { estudio: { sol: new THREE.Vector3(3, 4, 4).normalize(), luz: lz(0xffffff, 2.6), ceu: lz(0xffffff, 2), piso: lz(0x8a6a70, 2) }, arena: { sol: new THREE.Vector3(-9, 16, 7).normalize(), luz: lz(0xffe6c8, 2.7), ceu: lz(0xd4d6ec, 1.9), piso: lz(0xa8604a, 1.9) } }, LA = LUZ.arena;
+export const luzDaArena = l => { LUZ.arena = l || LA; };
 
 // segunda roupa de cada lutador, para quando os dois lados escolhem o mesmo: cor original -> cor nova
 const TROCA = {

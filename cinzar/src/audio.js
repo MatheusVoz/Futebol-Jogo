@@ -1,4 +1,4 @@
-// Efeitos de luta sintetizados na hora e trilha original.
+// Efeitos de luta sintetizados e trilha original.
 let ac, master, sfxG, musG, noiseB, mode = null;
 export const vol = { music: 0.6, sfx: 0.9, geral: 1 };
 
@@ -8,7 +8,7 @@ export function unlock() {
     const c = ac.createDynamicsCompressor(); c.connect(ac.destination); master = ac.createGain(); master.gain.value = 0.8; master.connect(c);
     sfxG = ac.createGain(); musG = ac.createGain(); sfxG.connect(master); musG.connect(master); setVol();
     noiseB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    setTimeout(play, 900);
+    setTimeout(play, 60); setTimeout(prepara, 1500);
   }
   if (ac.state === 'suspended' && !document.hidden) ac.resume();
 }
@@ -44,16 +44,31 @@ const FX = {
   marina: t => noise(sfxG, t, 'lowpass', 400, 2600, 0.75, 0.65),
   dante: t => { tone(sfxG, t, 'sine', 330, 52, 0.75, 0.5); tone(sfxG, t, 'sine', 337, 55, 0.75, 0.4); },
   barao: t => { noise(sfxG, t, 'lowpass', 900, 200, 0.4, 0.8); tone(sfxG, t, 'sawtooth', 115, 48, 0.35, 0.3); },
+  item: t => { [523, 659, 784, 1047].forEach((f, i) => tone(sfxG, t + i * 0.06, 'triangle', f, f, 0.2, 0.32)); },
+  cai: t => { tone(sfxG, t, 'sine', 1500, 500, 0.6, 0.16, 0.05); tone(sfxG, t, 'triangle', 1510, 504, 0.6, 0.08, 0.05); },
   bell: t => { for (const [f, g] of [[220, 0.4], [447, 0.25], [671, 0.15], [1190, 0.08]]) tone(sfxG, t, 'sine', f, f * 0.995, 1.5, g); },
 };
-export function sfx(n) { if (ac && ac.state === 'running' && FX[n]) FX[n](ac.currentTime + 0.001); }
-// trilha: três músicas próprias (tools/musica.py), cada uma num arquivo carregado só quando precisa
-const buf = {}; let src = null, srcG = null, playing = null;
-function load(m) { return buf[m] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = `musica-${m}.js`; e.onerror = no; e.onload = () => { const b = atob(window.__MUS[m]), a = new Uint8Array(b.length); delete window.__MUS[m]; for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); ac.decodeAudioData(a.buffer, ok, no); }; document.head.append(e); }); }
-export function music(m) { mode = m; if (ac) setTimeout(play, m === 'menu' ? 700 : 0); }
-export const nowPlaying = () => playing;
+// cada efeito é desenhado uma vez só, numa folga, e depois apenas tocado: nada é montado no meio do golpe
+const DUR = { heavy: 0.5, charge: 0.9, boom: 1, zeca: 0.35, tobias: 0.7, maia: 0.5, marina: 0.85, dante: 0.85, barao: 0.5, bell: 1.6, item: 0.6, cai: 0.7, parry: 0.45 }, som = {};
+async function prepara() {
+  const real = ac, saida = sfxG; for (const n in FX) { await new Promise(r => setTimeout(r, 25)); try { const o = new OfflineAudioContext(1, Math.ceil((DUR[n] || 0.32) * 24000), 24000); ac = o; sfxG = o.destination; FX[n](0); ac = real; sfxG = saida; const b = await o.startRendering(); som[n] = b; } catch { /* fica o jeito direto */ } ac = real; sfxG = saida; }
+}
+const ult = {};
+export function sfx(n) {
+  if (!ac || ac.state !== 'running' || !FX[n]) return; const t = ac.currentTime; if (t - (ult[n] ?? -1) < 0.035) return; ult[n] = t;
+  if (som[n]) { const s = ac.createBufferSource(); s.buffer = som[n]; s.connect(sfxG); s.start(); } else FX[n](t + 0.001);
+}
+// trilha: uma música para cada situação (tools/musica.py). Só a atual fica na memória.
+// 'vitoria' e 'derrota' tocam uma vez e passam para a música de escolha.
+const UMA = { vitoria: 'escolha', derrota: 'escolha' }; const buf = {}; let src = null, srcG = null, playing = null;
+function load(m) { return buf[m] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.async = true; e.src = `musica-${m}.js`; e.onerror = no; e.onload = () => { e.remove(); const b = atob(window.__MUS[m]), a = new Uint8Array(b.length); delete window.__MUS[m]; for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); ac.decodeAudioData(a.buffer, ok, no); }; document.head.append(e); }); }
+export function music(m) { if (mode === m) return; mode = m; if (ac) play(); }
+export const nowPlaying = () => playing, musicaPedida = () => mode;
+// deixa a próxima música pronta sem trocar a atual
+export const prepMusica = m => { if (ac) load(m).catch(() => { delete buf[m]; }); };
 async function play() {
-  const m = mode; if (!m || playing === m) return; let b; try { b = await load(m); } catch { delete buf[m]; return; } if (mode !== m || playing === m) return; const t = ac.currentTime;
-  if (src) { srcG.gain.setValueAtTime(1, t); srcG.gain.linearRampToValueAtTime(0.0001, t + 0.4); src.stop(t + 0.45); }
-  src = ac.createBufferSource(); srcG = ac.createGain(); src.buffer = b; src.loop = true; src.connect(srcG); srcG.connect(musG); src.start(t); playing = m; if (m === 'menu') setTimeout(() => load('luta').catch(() => {}), 5000);
+  const m = mode; if (!m || playing === m) return; if (src) { const t = ac.currentTime; srcG.gain.setValueAtTime(1, t); srcG.gain.linearRampToValueAtTime(0.0001, t + 0.3); src.onended = null; src.stop(t + 0.32); src = null; playing = null; }
+  let b; try { b = await load(m); } catch { delete buf[m]; return; } if (mode !== m || playing === m) return;
+  src = ac.createBufferSource(); srcG = ac.createGain(); src.buffer = b; src.loop = !UMA[m]; src.connect(srcG); srcG.connect(musG); src.start(); playing = m;
+  if (UMA[m]) src.onended = () => { if (mode === m) music(UMA[m]); }; for (const k in buf) if (k !== m && !UMA[k]) delete buf[k];
 }

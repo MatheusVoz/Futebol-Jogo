@@ -4,7 +4,9 @@ Luta 3D em arena num planeta destruído, para Android. APK pronto: [`release/Fur
 
 Seis lutadores em desenho, câmera de lado e golpes de comando.
 
-Modos: Arcade (4 rivais e o chefão), Versus (rival escolhido ou surpresa), Desafio (12 provas) e Prática. Vencer o Arcade libera o Barão.
+Modos: Arcade (4 rivais e o chefão), Versus (rival escolhido ou surpresa), Desafio (12 provas), Sobrevivência (um rival atrás do outro) e Prática. Vencer o Arcade libera o Barão.
+
+Dez mapas (`src/mapas.js` e `src/arena.js`), itens de vida, energia e força que caem durante a luta e uma música para cada situação: menu, escolha, três de combate, chefe, vitória e derrota.
 
 | Ação | Celular | Controle | Teclado |
 |---|---|---|---|
@@ -23,7 +25,7 @@ Em Opções dá para voltar aos 7 botões. A dificuldade é escolhida antes de c
 ```bash
 npm install
 npm run build   # dist/
-npm run arte    # refaz os retratos em assets/arte depois de mudar um lutador
+npm run arte    # refaz retratos, miniaturas dos mapas e malhas prontas
 npm test        # testes em paralelo e capturas em .shots/
 npm run apk     # requer Android SDK 35 e JDK 17+
 ```

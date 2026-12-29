@@ -8,5 +8,6 @@ fs.mkdirSync('assets/arte', { recursive: true }); let kb = 0; const put = (n, u)
 put('elenco', await p.evaluate(() => __ARTE.drawCrew()));
 for (let i = 0; i < 12; i++) { const r = await p.evaluate(i => { const o = __CZ.ROSTER[i % 6], d = i > 5 ? __CZ.variante(o) : o, A = __ARTE, n = d.art || d.id; return { [`rosto-${n}`]: A.drawFace(d), [`caras-${n}`]: A.drawSheet(d), [`corpo-${n}-0`]: A.drawBust(d, 0), [`corpo-${n}-1`]: A.drawBust(d, 1) }; }, i); for (const n in r) put(n, r[n]); }
 for (let i = 0; i < 6; i++) { const r = await p.evaluate(i => { const d = __CZ.ROSTER[i]; return { [`venceu-${d.id}`]: __ARTE.drawFim(d, 1), [`perdeu-${d.id}`]: __ARTE.drawFim(d, 0) }; }, i); for (const n in r) put(n, r[n]); }
+for (const id of await p.evaluate(() => __ARTE.MAPAS.map(m => m.id))) put('mapa-' + id, await p.evaluate(id => __ARTE.drawMapa(id), id)); await p.evaluate(() => { __ARTE.drawMapa('cinzar'); __ARTE.detalhe(false); }); // as malhas da luta usam menos faces
 fs.mkdirSync('assets/malha', { recursive: true }); for (const k of ['arena', 'zeca', 'maia', 'tobias', 'marina', 'dante', 'barao']) fs.writeFileSync(`assets/malha/${k}.json`, await p.evaluate(k => JSON.stringify(k === 'arena' ? __ARTE.assaArena() : __ARTE.assa(__CZ.ROSTER.find(d => d.id === k))), k));
 await b.close(); console.log('assets/arte', kb | 0, 'KB');
