@@ -50,7 +50,7 @@ function crew() {
 // render de conferência usado pelas ferramentas de teste
 function probe(d, yaw, mode) {
   const { s, c } = studio(), r = new Rig(d), z = d.scale, ic = mode === 'icone', H = mode === 'rosto' || ic; R.setPixelRatio(1); R.setSize(640, 640, false); R.setClearColor(0, 0); s.add(r.root); r.update(1, mode === 'guarda' ? POSES.stance : POSES.proud, 99); r.root.rotation.y = yaw; r.root.updateMatrixWorld(true);
-  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); if (H) { c.fov = 22; c.position.set(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.2 : 0.12) * z, h.z + 1.75 * z * (d.boss ? 1.5 : 1)); c.lookAt(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.2 : 0.1) * z, h.z); } else { c.fov = 28; c.position.set(0, 1.2 * z, 4.6 * z); c.lookAt(0, 0.98 * z, 0); } c.updateProjectionMatrix(); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
+  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); if (H) { c.fov = 22; c.position.set(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.12) * z, h.z + (ic ? 2.15 : 1.75) * z * (d.boss ? 1.5 : 1)); c.lookAt(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.1) * z, h.z); } else { c.fov = 28; c.position.set(0, 1.2 * z, 4.6 * z); c.lookAt(0, 0.98 * z, 0); } c.updateProjectionMatrix(); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
 }
 function portrait(d) {
     const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
