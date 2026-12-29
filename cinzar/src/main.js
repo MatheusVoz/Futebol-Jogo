@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import f5 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2';
 import f8 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-800-normal.woff2';
 import kn from '../node_modules/@fontsource/knewave/files/knewave-latin-400-normal.woff2';
-import { ROSTER, byId, Rig, POSES, MOVES } from './fighters.js';
+import { ROSTER, byId, Rig, POSES, MOODS, MOVES } from './fighters.js';
 import { buildArena } from './arena.js';
 import { FX } from './fx.js';
 import { Fight, Fighter, AI, HP, POWER_COST } from './fight.js';
@@ -31,12 +31,19 @@ function applyCfg() { vol.music = cfg.music / 5; vol.sfx = cfg.sfx / 5; setVol()
 
 // ------------------------------------------------------------ retratos dos lutadores
 const faces = {}, busts = {};
+// tira com todas as expressões de um lutador, usada no retrato da barra de vida
+const MK = Object.keys(MOODS), sheets = {};
+function sheet(d) {
+  if (sheets[d.id]) return sheets[d.id]; const N = 176, k = document.createElement('canvas'), x = k.getContext('2d'); k.width = N * MK.length; k.height = N; const { s, c } = studio(), r = new Rig(d), z = d.scale; s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); R.setPixelRatio(1); R.setSize(N, N, false);
+  r.t = 1; r.update(1, POSES.proud, 99); r.root.rotation.y = 0.3; r.root.updateMatrixWorld(true); const h = r.j.hd.getWorldPosition(V(0, 0, 0)); c.fov = 24; c.updateProjectionMatrix(); c.position.set(h.x + 0.02, h.y + 0.17 * z, h.z + 1.3 * z); c.lookAt(h.x + 0.02, h.y + 0.17 * z, h.z);
+  MK.forEach((m, i) => { r.express(1, m); R.render(s, c); x.drawImage(R.domElement, i * N, 0, N, N); }); size(); return sheets[d.id] = `url(${k.toDataURL('image/jpeg', 0.88)})`;
+}
 function studio() {
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 20); s.add(new THREE.HemisphereLight(0xffffff, 0x8a6a70, 2)); const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(3, 4, 4); s.add(l);
   return { s, c };
 }
 // corpo recortado para a tela de confronto
-const TOP = { zeca: 2.06, maia: 2.0, tobias: 1.98, marina: 1.98, dante: 2.04, barao: 2.06 };
+const TOP = { zeca: 2.16, maia: 2.04, tobias: 2.02, marina: 2.02, dante: 2.06, barao: 2.2 };
 function bust(d, side) {
   const k = d.id + side; if (busts[k]) return busts[k]; const { s, c } = studio(), r = new Rig(d), z = d.scale, H = (d.boss ? 2.3 : 2.05) * z, y = TOP[d.id] * z - H / 2; R.setPixelRatio(1); R.setSize(720, 720, false); R.setClearColor(0, 0);
   s.add(r.root); r.update(1, d.boss ? POSES.slamT : side ? POSES.stance : POSES.block2, 99); r.root.rotation.y = side ? -0.62 : 0.62; c.fov = 28; c.updateProjectionMatrix(); c.position.set(0, y, H / 2 / Math.tan(0.2443)); c.lookAt(0, y, 0); R.render(s, c); busts[k] = R.domElement.toDataURL('image/png'); size(); return busts[k];
@@ -48,9 +55,15 @@ function crew() {
   c.aspect = 1.28; c.fov = 26; c.updateProjectionMatrix(); c.position.set(0.1, 1.5, 9.1); c.lookAt(0.1, 1.62, 0); R.render(s, c); $('#crew').src = R.domElement.toDataURL('image/png'); size();
 }
 // render de conferência usado pelas ferramentas de teste
-function probe(d, yaw, mode) {
-  const { s, c } = studio(), r = new Rig(d), z = d.scale, ic = mode === 'icone', H = mode === 'rosto' || ic; R.setPixelRatio(1); R.setSize(640, 640, false); R.setClearColor(0, 0); s.add(r.root); r.update(1, mode === 'guarda' ? POSES.stance : POSES.proud, 99); r.root.rotation.y = yaw; r.root.updateMatrixWorld(true);
-  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); if (H) { c.fov = 22; c.position.set(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.12) * z, h.z + (ic ? 2.15 : 1.75) * z * (d.boss ? 1.5 : 1)); c.lookAt(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.1) * z, h.z); } else { c.fov = 28; c.position.set(0, 1.2 * z, 4.6 * z); c.lookAt(0, 0.98 * z, 0); } c.updateProjectionMatrix(); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
+function probe(d, yaw, mode, mood) {
+  const { s, c } = studio(), r = new Rig(d), z = d.scale, ic = mode === 'icone', H = mode === 'rosto' || ic; R.setPixelRatio(1); R.setSize(640, 640, false); R.setClearColor(0, 0); s.add(r.root); r.t = 1; r.update(1, mode === 'guarda' || mode === 'maos' ? POSES.stance : POSES.proud, 99, null, mood); r.root.rotation.y = yaw; r.root.updateMatrixWorld(true);
+  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); if (H) { c.fov = 22; c.position.set(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.12) * z, h.z + (ic ? 2.15 : 1.75) * z * (d.boss ? 1.5 : 1)); c.lookAt(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.1) * z, h.z); } else { c.fov = 28; c.position.set(0, 1.2 * z, 4.6 * z); c.lookAt(0, 0.98 * z, 0); } if (mode === 'maos') { const a = r.j.hL.getWorldPosition(V(0, 0, 0)).add(r.j.hR.getWorldPosition(V(0, 0, 0))).multiplyScalar(0.5); c.fov = 22; c.position.set(a.x, a.y + 0.25, a.z + 2.1 * z); c.lookAt(a.x, a.y - 0.03, a.z); } c.updateProjectionMatrix(); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
+}
+// lutador da logo do app: rosto gritando e punho vindo para a câmera
+function poster(d) {
+  const { s, c } = studio(), r = new Rig(d), z = d.scale; R.setPixelRatio(1); R.setSize(900, 900, false); R.setClearColor(0, 0); s.add(r.root); r.t = 1;
+  r.update(1, { ...POSES.stance, sp: [0.12, 0.25, 0], hd: [0.02, -0.3, 0.12], aR: [-0.62, 0, 0.1], eR: -1.75, aL: [-0.5, 0, -0.1], eL: -1.8 }, 99, null, 'roar'); r.root.updateMatrixWorld(true);
+  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); c.fov = 46; c.updateProjectionMatrix(); c.position.set(h.x - 0.08 * z, h.y + 0.1 * z, h.z + 1.2 * z); c.lookAt(h.x - 0.05 * z, h.y + 0.02 * z, h.z); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
 }
 function portrait(d) {
     const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
@@ -104,7 +117,7 @@ function versus() {
   clearShow(); endFight(); arena.moon.position.set(-58, 52, -150); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; const [a, b] = G.sel.map(i => ROSTER[i]); show('vs');
   for (const [q, d, s] of [['.a', a, 0], ['.b', b, 1]]) { const h = $('#vs ' + q); h.style.setProperty('--c', d.css); h.querySelector('img').src = bust(d, s); h.querySelector('div').innerHTML = `<b>${d.name}</b>${s && G.mode === 'arcade' ? `“${d.line}”` : d.title}`; }
   $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${faces[ROSTER[o].id]}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : G.mode === 'pratica' ? 'Prática' : `Versus CPU, ${LEVELS[cfg.level]}`;
-  sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
+  sheet(a); sheet(b); sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
 }
 function startFight() {
   clearShow();
@@ -127,14 +140,14 @@ const BTN = [['punch', 'Soco', 13, 4, 3.5, '#e23b2a', '#b3261f'], ['kick', 'Chut
 const BTN3 = [['attack', 'Golpe', 18, 4, 3.5, '#e23b2a', '#b3261f'], ['magic', 'Poder', 14, 12, 23.8, '#8a45e0', '#6730b3', 'en3'], ['guard', 'Defesa', 13, 26.5, 3.5, '#3a86d8', '#2766ad']];
 let U = null;
 function buildHud() {
-  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${faces[f[i].def.id]}"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
+  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${sheet(f[i].def)};background-size:${MK.length * 100}% 100%"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
   $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1" style="right:calc(var(--u)*${cfg.simple ? 30 : 41} + var(--sr))"></div><div id="msg"></div><div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, c2, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y};--kc:${c};--kd:${c2}" aria-label="${n}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<i>${n}</i></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
-  U = ['.l', '.r'].map(s => ({ lag: $(s + ' .lag'), now: $(s + ' .now'), hp: $(s + ' .hp'), en: $(s + ' .en'), e: $(s + ' .en i'), g: $(s + ' .gd i'), w: [...document.querySelectorAll(s + ' .wins s')] }));
+  U = ['.l', '.r'].map(s => ({ pic: $(s + ' .pic'), lag: $(s + ' .lag'), now: $(s + ' .now'), hp: $(s + ' .hp'), en: $(s + ' .en'), e: $(s + ' .en i'), g: $(s + ' .gd i'), w: [...document.querySelectorAll(s + ' .wins s')] }));
   bindPad(); $('#pz').onclick = pause;
 }
 function drawHud() {
   const f = G.fight.f;
-  f.forEach((p, i) => { const u = U[i]; u.lag.style.transform = `scaleX(${p.shownHp / HP})`; u.now.style.transform = `scaleX(${p.hp / HP})`; u.hp.classList.toggle('low', p.hp < HP * 0.25); u.e.style.transform = `scaleX(${p.energy / 100})`; u.en.classList.toggle('full', p.energy >= 100); u.g.style.transform = `scaleX(${Math.max(0, p.guard) / 100})`; u.w.forEach((s, k) => s.classList.toggle('on', k < G.wins[i])); if (p.comboT <= 0) $('#h' + i).classList.remove('on'); });
+  f.forEach((p, i) => { const u = U[i], m = p.rig.mood; if (u.m !== m) { u.m = m; u.pic.style.backgroundPosition = `${Math.max(0, MK.indexOf(m)) / (MK.length - 1) * 100}% 0`; u.pic.classList.toggle('ouch', m === 'hurt' || m === 'fear'); } u.lag.style.transform = `scaleX(${p.shownHp / HP})`; u.now.style.transform = `scaleX(${p.hp / HP})`; u.hp.classList.toggle('low', p.hp < HP * 0.25); u.e.style.transform = `scaleX(${p.energy / 100})`; u.en.classList.toggle('full', p.energy >= 100); u.g.style.transform = `scaleX(${Math.max(0, p.guard) / 100})`; u.w.forEach((s, k) => s.classList.toggle('on', k < G.wins[i])); if (p.comboT <= 0) $('#h' + i).classList.remove('on'); });
   $('#clock').textContent = G.mode === 'pratica' || !cfg.time ? '∞' : Math.ceil(Math.max(0, G.clock));
   if (cfg.simple) { const m = $('[data-k=magic]'), e = f[0].energy, r = e >= 100; m.style.setProperty('--e', e + '%'); m.classList.toggle('off', e < POWER_COST); if (m.classList.contains('rdy') !== r) { m.classList.toggle('rdy', r); m.setAttribute('aria-label', r ? 'Especial' : 'Poder'); m.querySelector('i').textContent = r ? 'Especial' : 'Poder'; } return; }
   $('[data-k=power]').style.setProperty('--e', f[0].energy + '%'); $('[data-k=power]').classList.toggle('off', f[0].energy < POWER_COST); const u = $('[data-k=ult]'); u.classList.toggle('off', f[0].energy < 100); u.classList.toggle('rdy', f[0].energy >= 100);
@@ -237,7 +250,7 @@ function camera(dt) {
     const s = Math.sin(camYaw), o = Math.cos(camYaw), big = Math.max(a.def.scale, b.def.scale);
     if (c) { const y = c.f.yaw + 0.5 - c.t * 0.5, z = c.f.def.scale; p = V(c.f.pos.x + Math.sin(y) * 3 * z, 1.1 * z, c.f.pos.z + Math.cos(y) * 3 * z); t = V(c.f.pos.x, 1.25 * z, c.f.pos.z); k = 11; fov = 46; }
     else if (G.phase === 'win') { const f = G.winner || a, y = f.yaw + 0.4 + G.pt * 0.15, z = f.def.scale; p = V(f.pos.x + Math.sin(y) * 3.6 * z, 1.4 * z, f.pos.z + Math.cos(y) * 3.6 * z); t = V(f.pos.x, 1.05 * z, f.pos.z); }
-    else { const back = 4.3 + big * 0.7 + Math.min(3, d * 0.16), sd = 1.35 * a.def.scale ** 1.6 + Math.max(0, 2.6 - d) * 0.75; p = V(a.pos.x - s * back - o * sd, 2.35 + big * 0.35 + a.y * 0.4, a.pos.z - o * back + s * sd); const m = Math.min(0.62, 0.45 + d * 0.02); t = V(a.pos.x + dx * m, 1.05 + (a.y + b.y) * 0.2 + (big - 1) * 0.4, a.pos.z + dz * m); k = 9; if (G.phase === 'intro') { const e = Math.max(0, 1 - G.pt / 1.1); p.x += o * 5 * e; p.y += 2.5 * e; } }
+    else { const back = 3.6 + big * 0.7 + Math.min(3, d * 0.16), sd = 1.35 * a.def.scale ** 1.6 + Math.max(0, 2.6 - d) * 0.75; p = V(a.pos.x - s * back - o * sd, 2.35 + big * 0.35 + a.y * 0.4, a.pos.z - o * back + s * sd); const m = Math.min(0.62, 0.45 + d * 0.02); t = V(a.pos.x + dx * m, 1.05 + (a.y + b.y) * 0.2 + (big - 1) * 0.4, a.pos.z + dz * m); k = 9; if (G.phase === 'intro') { const e = Math.max(0, 1 - G.pt / 1.1); p.x += o * 5 * e; p.y += 2.5 * e; } }
     if (G.camSnap) { cp.copy(p); ct.copy(t); G.camSnap = false; }
   } else if (G.scr === 'select') { const z = ROSTER[G.pick].scale; p = V(-0.45 * z, 1.4 * z, 3.55 * z); t = V(-0.85 * z, 0.92 * z, 0); k = 7; }
   else { p = V(-0.75 + Math.sin(w * 0.22) * 0.4, 0.75, 5.1); t = V(0.05, 1.62, -1); k = 3; }
@@ -283,6 +296,6 @@ async function boot() {
   await step('Reunindo o elenco', crew);
   await step('Acendendo a lava', async () => { applyCfg(); addEventListener('resize', size); splash(); tick(0.016); draw(0.016); $('#load').classList.add('on'); });
   await new Promise(r => setTimeout(r, 350)); $('#load').classList.add('on', 'out'); setTimeout(() => $('#load')?.remove(), 500); requestAnimationFrame(loop);
-  window.__CZ = { probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R };
+  window.__CZ = { poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R };
 }
 boot();

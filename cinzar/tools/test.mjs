@@ -43,6 +43,10 @@ for (const i of [+part[1] * 2, +part[1] * 2 + 1]) for (const k of ['power', 'ult
   const h = await p.evaluate(() => { run(3.5); return 1000 - h0.hp; }); ok(h > 40, `${k} do lutador ${i}: dano ${h | 0}`);
 }
 }
+if (part === 'p0') {
+  const m = await p.evaluate(() => { const C = __CZ, F = C.G.fight, [a, b] = F.f, got = {}; const see = n => { C.tick(1 / 60); got[n] = [a.rig.mood, b.rig.mood]; }; a.reset(); b.reset(); F.active = true; F.o.cpu = [null, 'idle']; run(0.2); a.set('cast'); see('poder'); b.stun = 0.4; b.set('hit'); see('apanha'); b.set('down'); see('caido'); a.set('win'); see('vitoria'); b.hp = 0; b.set('down'); see('nocaute'); return got; });
+  ok(m.poder[0] === 'roar' && m.apanha[1] === 'hurt' && m.caido[1] === 'dizzy' && m.vitoria[0] === 'win' && m.nocaute[1] === 'ko', 'rosto muda na luta ' + JSON.stringify(m));
+}
 if (part === 'sim') {
 // CPU x CPU
 const sim = await p.evaluate(() => { const C = __CZ, w = Array(6).fill(0), out = []; let tot = 0, n = 0, to = 0; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) if (a !== b) for (let r = 0; r < 2; r++) { C.G.fight?.dispose(); C.fx.clear(); C.G.fight = null; const x = new C.Fighter(C.ROSTER[a], 0), y = new C.Fighter(C.ROSTER[b], 1); const f = new C.Fight(C.scene, C.fx, x, y, { cpu: [1, 1] }); f.active = true; let t = 0; while (t < 120 && x.hp > 0 && y.hp > 0) { f.update(1 / 60); C.fx.update(1 / 60); t += 1 / 60; if (!isFinite(x.pos.x + y.pos.z)) throw new Error('NaN'); } if (t >= 120) to++; w[x.hp > y.hp ? a : b]++; tot += t; n++; f.dispose(); } return { w: w.map((v, i) => C.ROSTER[i].name + ' ' + v + '/20'), media: tot / n, to }; });

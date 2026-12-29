@@ -70,20 +70,20 @@ function skeleton(b) {
 }
 
 // mão: tamanho aplicado na forma, para o contorno ficar fino em qualquer lutador
-function hand(h, s, m, q) {
+function hand(w, s, m, q) {
+  const h = new THREE.Group(); h.rotation.y = s * 1.4; w.add(h); // palma para dentro, dedão virado para o próprio lutador
   const put = (geo, p, r = [0, 0, 0], c = [1, 1, 1]) => { geo.scale(q * c[0], q * c[1], q * c[2]); add(h, geo, m.hand, p.map(v => v * q), r); };
-  const path = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 14, r, 10);
   if (m.glove) { // luva de boxe: bojo liso, polegar e punho largo
     put(G.ball(0.062, 26, 20), [0, -0.062, 0.006], [0, 0, 0], [0.98, 1.08, 1.05]); put(G.ball(0.03, 18, 14), [-s * 0.05, -0.048, -0.012], [0.3, 0, s * 0.25], [0.85, 1.35, 1]);
     const c = G.cyl(0.043, 0.047, 0.045, 22); c.scale(q, q, q); add(h, c, m.trim, [0, 0.012 * q, 0]); return;
   }
-  put(G.ball(0.05, 24, 18), [0, -0.04, 0.006], [0, 0, 0], [1.06, 1.05, 0.88]);
-  // quatro dedos dobrados: nó, frente e ponta encostada na palma
-  for (let i = 0; i < 4; i++) { const x = s * (i - 1.5) * 0.0245, l = [0, 0.005, 0.003, -0.005][i], r = [0.0148, 0.0155, 0.015, 0.0135][i]; put(path([[x * 0.92, -0.045, 0.034], [x, -0.078 - l, 0.03], [x, -0.093 - l, 0.004], [x, -0.083 - l, -0.026], [x, -0.05, -0.034]], r), [0, 0, 0]); put(G.ball(r * 1.06, 12, 10), [x * 0.92, -0.047, 0.034]); put(G.ball(r, 12, 10), [x, -0.05, -0.034]); }
-  // traço fino entre os dedos
-  for (const i of [-1, 0, 1]) { const x = i * 0.0245, g = path([[x * 0.92, -0.05, 0.0445], [x, -0.084, 0.0415], [x, -0.1065, 0.005], [x, -0.095, -0.034]], 0.0032); g.scale(q, q, q); add(h, g, INK, [0, 0, 0], [0, 0, 0], 1, false); }
-  // polegar por cima dos dedos
-  put(path([[-s * 0.036, -0.018, -0.006], [-s * 0.054, -0.044, -0.014], [-s * 0.05, -0.068, -0.036], [-s * 0.014, -0.074, -0.05]], 0.0165), [0, 0, 0]); put(G.ball(0.0165, 12, 10), [-s * 0.012, -0.0745, -0.0505]);
+  // costas da mão estreitando no pulso
+  put(G.ball(0.04, 22, 16), [0, -0.012, 0.004], [0, 0, 0], [0.9, 0.9, 0.82]); put(G.box(0.104, 0.074, 0.074, 0.03), [0, -0.047, 0.006]);
+  // quatro dedos fechados, com vão escuro entre eles
+  const v = new THREE.BoxGeometry(0.066, 0.034, 0.062); v.scale(q, q, q); add(h, v, INK, [0, -0.088 * q, 0.002 * q], [0, 0, 0], 1, false);
+  for (let i = 0; i < 4; i++) put(G.box(0.0245, [0.054, 0.058, 0.055, 0.048][i], [0.088, 0.092, 0.088, 0.08][i], 0.0115), [s * (i - 1.5) * -0.0272, -[0.086, 0.089, 0.087, 0.082][i], 0.0], [0, 0, 0]);
+  // polegar em duas partes, cruzando na frente dos dedos
+  put(G.cap(0.0195, 0.034), [-s * 0.052, -0.044, -0.018], [0.55, 0, s * 0.12]); put(G.cap(0.018, 0.034), [-s * 0.03, -0.074, -0.049], [0, 0, s * 1.2]);
 }
 
 function basicBody(j, b, m) {
@@ -102,9 +102,9 @@ function basicBody(j, b, m) {
     add(j['f' + k], G.box(0.13, 0.1, 0.29, 0.045), m.foot, [0, -0.04, 0.055], [0, 0, 0], b.foot || 1);
     // acabamento: dedos fechados, punho da luva, sola, cano da bota e joelheira
     const z = b.foot || 1, tr = m.trim || m.hand;
-    add(j['e' + k], G.tor(b.armR * 0.8, b.armR * 0.24), tr, [0, -b.arm + 0.035, 0], [Math.PI / 2, 0, 0]);
+    add(j['e' + k], G.tor(b.armR * 0.78, b.armR * 0.13), tr, [0, -b.arm + 0.035, 0], [Math.PI / 2, 0, 0]);
     add(j['f' + k], G.box(0.134, 0.05, 0.294, 0.022), m.sole || tr, [0, -0.072 * z, 0.055 * z], [0, 0, 0], [z, 1, z]);
-    add(j['k' + k], G.tor(b.legR * 0.62, b.legR * 0.17), tr, [0, -b.leg + 0.075, 0], [Math.PI / 2, 0, 0]);
+    add(j['k' + k], G.tor(b.legR * 0.62, b.legR * 0.09), tr, [0, -b.leg + 0.075, 0], [Math.PI / 2, 0, 0]);
     if (m.pad) add(j['k' + k], G.ball(b.legR * 0.8, 16, 12), m.pad, [0, 0, b.legR * 0.42], [0, 0, 0], [0.85, 1.05, 0.6]);
     if (m.chest) add(j.sp, G.ball(w * 0.5, 20, 14), m.chest, [s * w * 0.42, t * 0.7, w * (b.depth || 0.68) * 0.52], [0.1, s * 0.25, s * 0.12], [1, 0.78, 0.55]);
   }
@@ -116,25 +116,47 @@ function horn(pts, r, seg = 18, n = 10) { const c = new THREE.CatmullRomCurve3(p
 // recorte chapado com espessura
 const flat = (pts, d = 0.03, bv = 0.008) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: bv, bevelThickness: bv, bevelSegments: 1 }).translate(0, 0, -d / 2); };
 const INK = new THREE.MeshBasicMaterial({ color: 0x15111d });
-const cape = (j, m, y, z, w, h) => { const g = j.cape = new THREE.Group(); g.position.set(0, y, z); j.sp.add(g); add(g, flat([[-w * 0.6, 0.02], [w * 0.6, 0.02], [w, -h * 0.86], [w * 0.66, -h], [w * 0.33, -h * 0.86], [0, -h], [-w * 0.33, -h * 0.86], [-w * 0.66, -h], [-w, -h * 0.86]], 0.02), m); return g; };
+const cape = (j, m, y, z, w, h) => { const g = j.cape = new THREE.Group(); g.position.set(0, y, z); j.sp.add(g); add(g, flat([[-w * 0.6, 0.02], [w * 0.6, 0.02], [w, -h * 0.86], [w * 0.66, -h], [w * 0.33, -h * 0.86], [0, -h], [-w * 0.33, -h * 0.86], [-w * 0.66, -h], [-w, -h * 0.86]], 0.006, 0.004), m); return g; };
 
 const S2 = [1, -1], side = (j, n, s) => j[n + (s > 0 ? 'L' : 'R')];
-// rosto mínimo: cabeça lisa, dois olhos pretos, sobrancelhas e um traço de boca
+// rosto simples que muda de expressão: olhos, sobrancelhas e bocas prontos, o Rig escolhe quais aparecem
+const oval = (w, h, n = 22) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * w, Math.sin(a) * h]; });
+const RED = glow(0xd8483f), TEETH = glow(0xffffff), DROP = glow(0x7fd4ff);
 function face(h, skin, o = {}) {
+  const f = h.userData.face = { eyes: [], brows: [], mouths: {}, tilt: o.tilt ?? 0.25, by: 0, bt: 0 };
   add(h, G.ball(0.16, 28, 20), skin, [0, 0.155, 0.005], [0, 0, 0], [0.96 * (o.jaw || 1), 1.12, 0.98]);
+  const bit = (g, geo, mat, p = [0, 0, 0], r = [0, 0, 0], c = 1) => add(g, geo, mat, p, r, c, false);
   for (const s of S2) {
     add(h, G.ball(0.034), skin, [s * 0.152 * (o.jaw || 1), 0.145, -0.005], [0, 0, 0], [0.5, 1.1, 0.9]);
-    add(h, G.ball(0.02, 14, 10), INK, [s * 0.056, 0.165, 0.152], [0, s * 0.35, 0], [0.85, 1.35, 0.4], false);
-    add(h, G.cap(o.thick || 0.01, 0.045), o.brow || INK, [s * 0.06, 0.218, 0.142], [0, s * 0.35, Math.PI / 2 + s * (o.tilt ?? 0.25)], 1, false);
+    const e = new THREE.Group(), E = {}; e.position.set(s * 0.057, 0.165, 0.152); e.rotation.y = s * 0.35; h.add(e); for (const k of ['dot', 'wide', 'shut', 'glad', 'x']) { E[k] = new THREE.Group(); E[k].visible = k === 'dot'; e.add(E[k]); } f.eyes.push(E);
+    bit(E.dot, G.ball(0.02, 14, 10), INK, [0, 0, 0], [0, 0, 0], [0.85, 1.35, 0.4]);
+    bit(E.wide, G.ball(0.041, 18, 12), INK, [0, 0, -0.004], [0, 0, 0], [0.94, 1.1, 0.3]); bit(E.wide, G.ball(0.036, 18, 12), TEETH, [0, 0, 0.001], [0, 0, 0], [0.92, 1.1, 0.35]); bit(E.wide, G.ball(0.012, 12, 8), INK, [0, 0, 0.012], [0, 0, 0], [1, 1.2, 0.4]);
+    for (const q of S2) { bit(E.shut, G.cap(0.0075, 0.038), INK, [0, q * 0.011, 0.002], [0, 0, Math.PI / 2 + s * q * 0.5]); bit(E.x, G.cap(0.0075, 0.045), INK, [0, 0, 0.002], [0, 0, q * 0.78]); }
+    bit(E.glad, G.tor(0.024, 0.0075, Math.PI), INK, [0, -0.01, 0.002]);
+    f.brows.push(bit(h, G.cap(o.thick || 0.01, 0.045), o.brow || INK, [s * 0.06, 0.218, 0.142], [0, s * 0.35, Math.PI / 2 + s * f.tilt]));
   }
-  add(h, G.cap(0.006, 0.035), INK, [0, 0.085, 0.151], [0.2, 0, Math.PI / 2 + (o.smirk || 0)], 1, false);
+  const m = new THREE.Group(); m.position.set(0, o.my || 0.083, o.mz || 0.147); m.rotation.x = o.mz ? 0.05 : 0.3; h.add(m); for (const k of ['line', 'smile', 'grin', 'shout', 'grit', 'sad', 'ow']) { const g = f.mouths[k] = new THREE.Group(); g.visible = k === 'line'; m.add(g); } const M = f.mouths;
+  bit(M.line, G.cap(0.006, 0.035), INK, [0, 0, 0.004], [0, 0, Math.PI / 2 + (o.smirk || 0)]);
+  bit(M.smile, G.tor(0.034, 0.0065, 2.2), INK, [0, 0.026, 0.003], [0, 0, Math.PI + 0.47]);
+  bit(M.sad, G.tor(0.03, 0.0065, 2.2), INK, [0, -0.026, 0.003], [0, 0, 0.47]);
+  const half = (w, d) => [[-w, 0.012], [w, 0.012], ...Array.from({ length: 11 }, (_, i) => { const a = i / 10 * Math.PI; return [Math.cos(a) * w, -Math.sin(a) * d]; })];
+  bit(M.grin, flat(half(0.052, 0.046), 0.01, 0.005), INK); bit(M.grin, G.box(0.088, 0.017, 0.01, 0.004), TEETH, [0, 0.002, 0.008]); bit(M.grin, G.ball(0.021), RED, [0, -0.028, 0.004], [0, 0, 0], [1.25, 0.7, 0.4]);
+  bit(M.shout, flat(oval(0.042, 0.047), 0.01, 0.005), INK, [0, -0.008, 0]); bit(M.shout, G.box(0.05, 0.016, 0.01, 0.005), TEETH, [0, 0.024, 0.008]); bit(M.shout, G.ball(0.023), RED, [0, -0.034, 0.004], [0, 0, 0], [1.1, 0.7, 0.4]);
+  bit(M.grit, G.box(0.108, 0.05, 0.016, 0.007), INK); bit(M.grit, G.box(0.092, 0.034, 0.016, 0.006), TEETH, [0, 0, 0.004]); bit(M.grit, G.box(0.094, 0.005, 0.004, 0.0015), INK, [0, 0, 0.013]); for (const x of [-0.03, -0.01, 0.01, 0.03]) bit(M.grit, G.box(0.004, 0.034, 0.004, 0.0015), INK, [x, 0, 0.013]);
+  bit(M.ow, flat(oval(0.024, 0.029), 0.01, 0.004), INK, [0, -0.004, 0]); bit(M.ow, G.ball(0.014), RED, [0, -0.018, 0.004], [0, 0, 0], [1.1, 0.7, 0.4]);
+  const d = f.drop = bit(h, G.lathe([[0.001, -0.018], [0.014, -0.012], [0.015, 0], [0.007, 0.018], [0.001, 0.032]]), DROP, [0.13 * (o.jaw || 1), 0.225, 0.105]); d.visible = false;
 }
+// olhos, boca, altura e inclinação das sobrancelhas (positivo = bravo, negativo = aflito)
+export const MOODS = {
+  calm: ['dot', 'line', 0, 0], focus: ['dot', 'line', -0.006, 0.12], punch: ['dot', 'grit', -0.012, 0.28], roar: ['dot', 'shout', -0.01, 0.38], guard: ['shut', 'grit', -0.008, 0.2],
+  hurt: ['shut', 'shout', 0.014, -0.75], fear: ['wide', 'shout', 0.034, -0.6], dizzy: ['shut', 'sad', 0.006, -0.6], tired: ['dot', 'ow', 0.012, -0.62], mock: ['dot', 'smile', 0.01, 0.05], win: ['glad', 'grin', 0.018, -0.2], ko: ['x', 'ow', 0.014, -0.6],
+};
 const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 28, r, 8);
 // barra de tecido solto na perna e faixa com pontas
 const cuff = (j, n, m, y, r0, r1, h) => { for (const s of S2) add(side(j, n, s), G.cyl(r0, r1, h, 18), m, [0, y, 0]); };
-const belt = (j, m, r, y = 0.05, dz = 0.82) => { add(j.hips, G.tor(r, 0.026), m, [0, y, 0], [Math.PI / 2, 0, 0], [1, dz, 1.3]); add(j.hips, G.box(0.06, 0.055, 0.045, 0.015), m, [0.02, y, r * dz + 0.012]); for (const s of S2) add(j.hips, G.box(0.042, 0.23, 0.018, 0.006), m, [0.02 + s * 0.035, y - 0.13, r * dz + 0.03], [-0.12, 0, s * 0.2]); };
+const belt = (j, m, r, y = 0.05, dz = 0.82) => { add(j.hips, G.tor(r + 0.006, 0.011), m, [0, y, 0], [Math.PI / 2, 0, 0], [1, dz, 2.2]); add(j.hips, G.box(0.045, 0.045, 0.028, 0.011), m, [0.02, y, r * dz + 0.012]); for (const s of S2) add(j.hips, G.box(0.03, 0.22, 0.01, 0.004), m, [0.02 + s * 0.035, y - 0.13, r * dz + 0.03], [-0.12, 0, s * 0.2]); };
 const abs = (j, m, y0, z) => { for (const y of [0, 0.065]) add(j.sp, G.cap(0.0045, 0.09), m, [0, y0 + y, z], [0, 0, Math.PI / 2], 1, false); add(j.sp, G.cap(0.0045, 0.17), m, [0, y0 + 0.045, z + 0.002], [0, 0, 0], 1, false); };
-const wraps = (j, m, r) => { for (const s of S2) for (const y of [-0.13, -0.17, -0.21]) add(side(j, 'e', s), G.tor(r, 0.013), m, [0, y, 0], [Math.PI / 2 + (y < -0.2 ? -0.15 : 0.15), 0, 0], 1, false); };
+const wraps = (j, m, r) => { for (const s of S2) for (const y of [-0.13, -0.17, -0.21]) add(side(j, 'e', s), G.tor(r + 0.003, 0.008), m, [0, y, 0], [Math.PI / 2 + (y < -0.2 ? -0.15 : 0.15), 0, 0], 1, false); };
 
 export const ROSTER = [
   {
@@ -146,10 +168,10 @@ export const ROSTER = [
       const b = { leg: 0.46, torso: 0.46, arm: 0.3, shoulder: 0.215, waist: 0.135, hip: 0.095, armR: 0.058, legR: 0.092, fist: 1.2, foot: 1.0 };
       const { root, j } = skeleton(b), sk = toon(0x8a5535), ln = toon(0x5d3520), wh = toon(0xf7f4ea), yel = toon(0xffc71f), grn = toon(0x2f9e5a), hair = toon(0x231a1c);
       basicBody(j, b, { torso: sk, hips: wh, skin: sk, arm: sk, fore: sk, hand: sk, leg: wh, shin: wh, foot: sk, trim: yel, sole: sk, chest: sk, buckle: yel });
-      abs(j, ln, 0.1, 0.1); belt(j, yel, 0.14); cuff(j, 'k', wh, -0.3, 0.075, 0.1, 0.24); cuff(j, 'k', grn, -0.4, 0.103, 0.105, 0.035);
+      abs(j, ln, 0.1, 0.1); belt(j, yel, 0.14); cuff(j, 'k', wh, -0.3, 0.068, 0.082, 0.24); cuff(j, 'k', grn, -0.41, 0.0835, 0.084, 0.02);
       face(j.hd, sk, { smirk: 0.22, tilt: 0.18 });
       // cabelo black com faixa verde
-      add(j.hd, G.ball(0.2, 26, 18), hair, [0, 0.27, -0.045], [0, 0, 0], [1.05, 0.88, 1]); for (const s of S2) add(j.hd, G.ball(0.08), hair, [s * 0.135, 0.2, -0.05]); add(j.hd, G.tor(0.158, 0.021), grn, [0, 0.25, 0.0], [Math.PI / 2 - 0.12, 0, 0], [0.97, 1.02, 1.5]);
+      add(j.hd, G.ball(0.2, 26, 18), hair, [0, 0.27, -0.045], [0, 0, 0], [1.05, 0.88, 1]); for (const s of S2) add(j.hd, G.ball(0.08), hair, [s * 0.135, 0.2, -0.05]); add(j.hd, G.tor(0.165, 0.012), grn, [0, 0.25, 0.0], [Math.PI / 2 - 0.12, 0, 0], [0.97, 1.02, 2]);
       add(j.sp, G.tor(0.088, 0.011), ln, [0, 0.455, 0.022], [Math.PI / 2 + 0.35, 0, 0]); add(j.sp, G.cone(0.018, 0.06, 8), wh, [0, 0.395, 0.126], [Math.PI, 0, 0]);
       return { root, j };
     },
@@ -164,7 +186,7 @@ export const ROSTER = [
       const { root, j } = skeleton(b), sk = toon(0xc98357), org = toon(0xf2711c), blk = toon(0x2b2733), wh = toon(0xf6f1e6), hair = toon(0x3a201c), gold = toon(0xffc62e);
       basicBody(j, b, { torso: org, hips: blk, skin: sk, arm: sk, fore: sk, hand: wh, leg: blk, shin: sk, foot: wh, trim: wh, sole: org, buckle: gold });
       add(j.sp, G.ball(0.105, 20, 14), sk, [0, 0.405, 0.005], [0, 0, 0], [1.05, 0.55, 0.85]); 
-      add(j.hips, G.tor(0.119, 0.02), gold, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.4]); cuff(j, 'l', gold, -0.42, 0.08, 0.077, 0.03); wraps(j, wh, 0.043); for (const s of S2) for (const y of [-0.32, -0.36]) add(side(j, 'k', s), G.tor(0.056, 0.013), wh, [0, y, 0], [Math.PI / 2, 0, 0], 1, false);
+      add(j.hips, G.tor(0.124, 0.01), gold, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.4]); cuff(j, 'l', gold, -0.42, 0.076, 0.074, 0.018); wraps(j, wh, 0.043); for (const s of S2) for (const y of [-0.32, -0.36]) add(side(j, 'k', s), G.tor(0.058, 0.007), wh, [0, y, 0], [Math.PI / 2, 0, 0], 1, false);
       face(j.hd, sk, { jaw: 0.88, brow: hair, thick: 0.009, tilt: 0.22, smirk: 0.12 });
       // cabelo preso em trança comprida
       add(j.hd, G.ball(0.168, 26, 18), hair, [0, 0.198, -0.034], [0, 0, 0], [1, 1.02, 0.98]); for (const s of S2) add(j.hd, G.ball(0.1, 20, 14), hair, [s * 0.062, 0.268, 0.045], [0.1, s * 0.3, s * -0.5], [1.05, 0.6, 1.02]);
@@ -175,7 +197,7 @@ export const ROSTER = [
   },
   {
     id: 'tobias', name: 'Tobias', title: 'O estivador de pedra', color: 0x5fd08c, css: '#58c983', scale: 1.1,
-    speed: 4.9, power: 1.2, armor: 0.81, stats: [5, 2, 5],
+    speed: 5, power: 1.22, armor: 0.78, stats: [5, 2, 5],
     pName: 'Tremor', uName: 'Terremoto', pDesc: 'Soca o chão: a onda corre pela arena', uDesc: 'Quatro ondas gigantes, uma maior que a outra',
     line: 'Fica em pé se conseguir.', lore: 'Carregava navio nas costas quando ainda havia porto. Hoje carrega a cidade inteira na memória.',
     make() {
@@ -183,12 +205,12 @@ export const ROSTER = [
       const { root, j } = skeleton(b), sk = toon(0xe5a57e), grn = toon(0x2f8f55), brn = toon(0x6b5138), red = toon(0xc4511f), boot = toon(0x33292b), wh = toon(0xe9e2d2), gold = toon(0xd9a62e);
       basicBody(j, b, { torso: grn, hips: brn, skin: sk, arm: sk, fore: sk, hand: sk, leg: brn, shin: brn, foot: boot, trim: boot, sole: wh, buckle: gold, chest: grn });
       add(j.sp, G.ball(0.17, 22, 16), sk, [0, 0.515, 0.02], [0, 0, 0], [1, 0.42, 0.85]); for (const s of S2) add(j.sp, G.ball(0.1), sk, [s * 0.17, 0.5, -0.01], [0, 0, 0], [1.2, 0.7, 0.9]);
-      add(j.hips, G.tor(0.208, 0.026), boot, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.84, 1.3]); cuff(j, 'k', boot, -0.32, 0.088, 0.09, 0.15); for (const s of S2) { add(side(j, 'l', s), G.box(0.05, 0.13, 0.15, 0.015), brn, [s * 0.125, -0.22, 0]); add(side(j, 'e', s), G.cyl(0.078, 0.07, 0.11, 18), boot, [0, -0.24, 0]); }
-      face(j.hd, sk, { jaw: 1.22, brow: red, thick: 0.018, tilt: 0.32, smirk: 0 });
+      add(j.hips, G.tor(0.214, 0.012), boot, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.84, 1.3]); cuff(j, 'k', boot, -0.33, 0.08, 0.078, 0.12); for (const s of S2) { add(side(j, 'l', s), G.box(0.024, 0.12, 0.12, 0.01), brn, [s * 0.134, -0.22, 0]); add(side(j, 'e', s), G.cyl(0.071, 0.064, 0.07, 18), boot, [0, -0.26, 0]); }
+      face(j.hd, sk, { jaw: 1.22, brow: red, thick: 0.018, tilt: 0.32, smirk: 0, my: 0.03, mz: 0.176 });
       // barba ruiva cheia e cabelo raspado dos lados
       add(j.hd, G.ball(0.135, 24, 16), red, [0, 0.01, 0.055], [0, 0, 0], [1.08, 0.85, 0.9]); for (const s of S2) { add(j.hd, G.ball(0.055), red, [s * 0.125, 0.075, 0.03], [0, 0, 0], [0.7, 1.35, 1]); add(j.hd, horn([[0, 0.092, 0.168], [s * 0.05, 0.085, 0.165], [s * 0.115, 0.045, 0.125]], 0.028), red); }
  add(j.hd, G.ball(0.13, 22, 16), red, [0, 0.27, -0.03], [-0.15, 0, 0], [0.82, 0.62, 1.2]);
-      add(j.aR, G.tor(0.1, 0.014), boot, [0, -0.12, 0], [Math.PI / 2, 0, 0], 1, false);
+      add(j.aR, G.tor(0.104, 0.008), boot, [0, -0.12, 0], [Math.PI / 2, 0, 0], 1, false);
       return { root, j };
     },
   },
@@ -202,9 +224,9 @@ export const ROSTER = [
       const { root, j } = skeleton(b), sk = toon(0xf0b98e), blu = toon(0x2a63c4), lap = toon(0x1c4694), blk = toon(0x23212b), wh = toon(0xf5f3ee), hair = toon(0x27222f), aqua = toon(0x3fc4e8);
       basicBody(j, b, { torso: blu, hips: blu, skin: sk, arm: blu, fore: sk, hand: sk, leg: blu, shin: blu, foot: sk, trim: sk, sole: sk, buckle: blk });
       // quimono: gola cruzada, saia curta e mangas largas
-      add(j.sp, flat([[-0.075, 0.12], [0.075, 0.12], [0.01, -0.1]], 0.02, 0.004), wh, [0, 0.33, 0.11], [-0.14, 0, 0], 1, false); for (const s of S2) add(j.sp, G.box(0.05, 0.36, 0.035, 0.012), lap, [s * 0.042, 0.28, 0.114 + (s > 0 ? 0.012 : 0)], [-0.1, s * 0.2, s * -0.33]);
-      add(j.hips, G.lathe([[0.001, -0.17], [0.19, -0.17], [0.165, -0.05], [0.14, 0.05], [0.001, 0.06]]), blu, [0, 0, 0], [0, 0, 0], [1, 1, 0.86]); belt(j, blk, 0.146, 0.05, 0.84);
-      for (const s of S2) { add(side(j, 'e', s), G.cyl(0.066, 0.086, 0.17, 18), blu, [0, -0.06, 0]); add(side(j, 'e', s), G.cyl(0.088, 0.089, 0.03, 18), lap, [0, -0.15, 0]); } cuff(j, 'k', blu, -0.25, 0.08, 0.1, 0.22); cuff(j, 'k', lap, -0.37, 0.102, 0.103, 0.03);
+      add(j.sp, flat([[-0.075, 0.12], [0.075, 0.12], [0.01, -0.1]], 0.02, 0.004), wh, [0, 0.33, 0.11], [-0.14, 0, 0], 1, false); for (const s of S2) add(j.sp, G.box(0.034, 0.36, 0.014, 0.006), lap, [s * 0.042, 0.28, 0.114 + (s > 0 ? 0.012 : 0)], [-0.1, s * 0.2, s * -0.33]);
+      add(j.hips, G.lathe([[0.001, -0.15], [0.17, -0.15], [0.158, -0.05], [0.14, 0.05], [0.001, 0.06]]), blu, [0, 0, 0], [0, 0, 0], [1, 1, 0.86]); belt(j, blk, 0.146, 0.05, 0.84);
+      for (const s of S2) { add(side(j, 'e', s), G.cyl(0.06, 0.07, 0.17, 18), blu, [0, -0.06, 0]); add(side(j, 'e', s), G.cyl(0.071, 0.0715, 0.018, 18), lap, [0, -0.148, 0]); } cuff(j, 'k', blu, -0.25, 0.074, 0.084, 0.22); cuff(j, 'k', lap, -0.36, 0.085, 0.0855, 0.018);
       face(j.hd, sk, { jaw: 0.9, brow: hair, thick: 0.009, tilt: 0.15, smirk: 0 });
       // chanel curto com franja reta e mecha azul
       add(j.hd, G.ball(0.176, 26, 18), hair, [0, 0.2, -0.032], [0, 0, 0], [1.03, 1.02, 1]); add(j.hd, G.ball(0.15, 24, 16), hair, [0, 0.283, 0.045], [0.12, 0, 0], [1.02, 0.48, 0.86]); for (const s of S2) add(j.hd, G.cap(0.042, 0.15), s > 0 ? aqua : hair, [s * 0.148, 0.125, 0.045], [0.06, 0, s * 0.06], [0.85, 1, 1.25]); add(j.hd, G.box(0.27, 0.2, 0.08, 0.035), hair, [0, 0.11, -0.13]);
@@ -219,12 +241,13 @@ export const ROSTER = [
     make() {
       const b = { leg: 0.47, torso: 0.47, arm: 0.31, shoulder: 0.215, waist: 0.15, hip: 0.095, armR: 0.06, legR: 0.082, fist: 1.7, foot: 1.2 };
       const { root, j } = skeleton(b), sk = toon(0xb87750), hood = toon(0x5a5f78), dk = toon(0x3d4157), blk = toon(0x25222e), vio = toon(0x7d5ae0), wh = toon(0xf2effa), hair = toon(0x1f1a1e);
-      basicBody(j, b, { torso: hood, hips: vio, skin: sk, arm: sk, shoulder: hood, fore: sk, hand: vio, glove: 1, leg: vio, shin: sk, foot: blk, trim: wh, sole: wh, buckle: wh });
-      // moletom sem manga, capuz e bolso; calção largo
-      add(j.sp, G.box(0.2, 0.1, 0.04, 0.02), dk, [0, 0.07, 0.115]); add(j.sp, G.cap(0.005, 0.32), dk, [0, 0.24, 0.142], [-0.04, 0, 0], 1, false); for (const s of S2) { add(j.sp, G.cap(0.007, 0.1), wh, [s * 0.04, 0.33, 0.148], [0.05, 0, s * 0.05], 1, false); add(side(j, 'a', s), G.tor(0.066, 0.017), dk, [0, -0.045, 0], [Math.PI / 2, 0, 0]); }
-      add(j.hips, G.tor(0.155, 0.03), wh, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.2]); cuff(j, 'l', vio, -0.2, 0.1, 0.135, 0.32); cuff(j, 'l', wh, -0.35, 0.136, 0.137, 0.025); cuff(j, 'k', blk, -0.33, 0.066, 0.064, 0.18); add(j.lL, flat(Array.from({ length: 13 }, (_, i) => { const a = -2.2 + i * 0.367; return [Math.sin(a) * 0.045, Math.cos(a) * 0.045]; }).concat(Array.from({ length: 9 }, (_, i) => { const a = 1.7 - i * 0.42; return [0.02 + Math.sin(a) * 0.034, Math.cos(a) * 0.034 - 0.006]; })), 0.01, 0.002), wh, [0.04, -0.24, 0.118], [-0.1, 0.3, 0], 1, false);
+      basicBody(j, b, { torso: hood, hips: vio, skin: sk, arm: sk, fore: sk, hand: vio, glove: 1, leg: sk, shin: sk, foot: blk, trim: wh, sole: wh, buckle: wh });
+      // regata fina com capuz caído nas costas; calção leve
+      add(j.sp, G.cap(0.005, 0.32), dk, [0, 0.24, 0.142], [-0.04, 0, 0], 1, false); for (const s of S2) { add(j.sp, G.cap(0.004, 0.08), wh, [s * 0.035, 0.36, 0.142], [0.05, 0, s * 0.05], 1, false); }
+      add(j.hips, G.tor(0.158, 0.013), wh, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.2]); for (const s of S2) add(side(j, 'l', s), G.ball(0.1), vio, [0, -0.015, 0]); cuff(j, 'l', vio, -0.19, 0.096, 0.114, 0.32); cuff(j, 'l', wh, -0.343, 0.1145, 0.115, 0.016); cuff(j, 'k', blk, -0.36, 0.055, 0.054, 0.1); add(j.lL, flat(Array.from({ length: 13 }, (_, i) => { const a = -2.2 + i * 0.367; return [Math.sin(a) * 0.045, Math.cos(a) * 0.045]; }).concat(Array.from({ length: 9 }, (_, i) => { const a = 1.7 - i * 0.42; return [0.02 + Math.sin(a) * 0.034, Math.cos(a) * 0.034 - 0.006]; })), 0.01, 0.002), wh, [0.03, -0.24, 0.103], [-0.06, 0.28, 0], 1, false);
       face(j.hd, sk, { jaw: 1.05, brow: hair, thick: 0.013, tilt: 0.3, smirk: -0.05 });
-      add(j.hd, G.ball(0.195, 28, 20), hood, [0, 0.185, -0.055], [0, 0, 0], [1, 1.1, 1]); add(j.hd, G.tor(0.163, 0.034), hood, [0, 0.17, 0.045], [-0.12, 0, 0], [1, 1.16, 1.3]); add(j.sp, G.tor(0.11, 0.05), hood, [0, 0.44, 0], [Math.PI / 2 + 0.2, 0, 0], [1.1, 0.95, 1]);
+      add(j.hd, G.ball(0.166, 28, 20), hair, [0, 0.196, -0.024], [0, 0, 0], [0.98, 1.02, 1]); add(j.hd, G.ball(0.115, 22, 16), hair, [0, 0.31, 0.02], [-0.1, 0, 0], [1.05, 0.5, 1.05]);
+      add(j.sp, G.tor(0.1, 0.012), hood, [0, 0.455, 0.005], [Math.PI / 2 + 0.25, 0, 0], [1.05, 1, 1.6]); add(j.sp, G.ball(0.1, 22, 16), hood, [0, 0.385, -0.105], [0.35, 0, 0], [1.15, 0.85, 0.42]);
       return { root, j };
     },
   },
@@ -238,14 +261,14 @@ export const ROSTER = [
       const { root, j } = skeleton(b), sk = toon(0xd79a78), red = toon(0xb92530), blk = toon(0x2b2630), gry = toon(0x4a4452), wh = toon(0xf0ece4), slv = toon(0xc9cbd6), gold = toon(0xf0b430), hot = glow(0xff7a24);
       basicBody(j, b, { torso: blk, hips: blk, skin: sk, arm: red, fore: red, hand: sk, leg: gry, shin: gry, foot: blk, trim: wh, sole: red, buckle: gold, chest: blk });
       // camisa vermelha de manga dobrada, colete e gravata
-      add(j.sp, flat([[-0.095, 0.16], [0.095, 0.16], [0.03, -0.14], [-0.03, -0.14]], 0.03, 0.01), red, [0, 0.42, 0.192], [-0.13, 0, 0]); add(j.sp, flat([[-0.03, 0.14], [0.03, 0.14], [0.02, 0.09], [0.038, -0.14], [0, -0.18], [-0.038, -0.14], [-0.02, 0.09]], 0.02, 0.008), blk, [0, 0.41, 0.222], [-0.13, 0, 0]); for (const s of S2) { add(j.sp, flat([[0, 0.05], [0.08, 0.02], [0.045, -0.06], [0.005, -0.02]], 0.03, 0.01), red, [s * 0.015, 0.565, 0.13], [-0.55, 0, 0], [s, 1, 1]); add(side(j, 'e', s), G.cyl(0.095, 0.092, 0.07, 18), red, [0, -0.09, 0]); add(side(j, 'e', s), G.limb(0.24, 0.082, 0.085, 0.06), sk, [0, -0.1, 0]); }
-      for (const y of [0.2, 0.12]) add(j.sp, G.ball(0.017), gold, [0, y, 0.165], [0, 0, 0], 1, false); add(j.sp, tube([[0.02, 0.17, 0.165], [0.07, 0.11, 0.17], [0.13, 0.15, 0.14]], 0.007), gold, [0, 0, 0], [0, 0, 0], 1, false); add(j.hips, G.tor(0.195, 0.024), blk, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.3]);
+      add(j.sp, flat([[-0.095, 0.16], [0.095, 0.16], [0.03, -0.14], [-0.03, -0.14]], 0.01, 0.005), red, [0, 0.42, 0.2], [-0.13, 0, 0]); add(j.sp, flat([[-0.03, 0.14], [0.03, 0.14], [0.02, 0.09], [0.038, -0.14], [0, -0.18], [-0.038, -0.14], [-0.02, 0.09]], 0.008, 0.005), blk, [0, 0.41, 0.213], [-0.13, 0, 0]); for (const s of S2) { add(j.sp, flat([[0, 0.05], [0.08, 0.02], [0.045, -0.06], [0.005, -0.02]], 0.01, 0.005), red, [s * 0.015, 0.565, 0.148], [-0.55, 0, 0], [s, 1, 1]); add(side(j, 'e', s), G.cyl(0.09, 0.088, 0.04, 18), red, [0, -0.1, 0]); add(side(j, 'e', s), G.limb(0.24, 0.082, 0.085, 0.06), sk, [0, -0.1, 0]); }
+      for (const y of [0.2, 0.12]) add(j.sp, G.ball(0.017), gold, [0, y, 0.165], [0, 0, 0], 1, false); add(j.sp, tube([[0.02, 0.17, 0.165], [0.07, 0.11, 0.17], [0.13, 0.15, 0.14]], 0.007), gold, [0, 0, 0], [0, 0, 0], 1, false); add(j.hips, G.tor(0.2, 0.011), blk, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.82, 1.3]);
       // veias de magma nas mãos
       for (const s of S2) add(side(j, 'e', s), flat([[-0.012, 0.09], [0.018, 0.08], [0.0, 0.02], [0.028, -0.01], [0, -0.1], [-0.004, -0.02], [-0.028, 0.01]], 0.01, 0.003), hot, [0, -0.2, 0.082], [0.08, 0, 0], 1.1, false);
       face(j.hd, sk, { jaw: 1.2, brow: slv, thick: 0.017, tilt: 0.42, smirk: -0.08 });
       // cabelo grisalho penteado para trás
       add(j.hd, G.ball(0.168, 26, 18), slv, [0, 0.215, -0.04], [0, 0, 0], [1, 0.98, 1.02]); for (const x of [-0.075, 0, 0.075]) add(j.hd, horn([[x * 0.9, 0.262, 0.105], [x, 0.325, 0.07], [x * 1.15, 0.35, -0.05], [x * 1.2, 0.25, -0.2]], 0.05), slv);
-      cape(j, red, 0.52, -0.22, 0.32, 0.98); for (const s of S2) add(side(j, 'a', s), G.ball(0.125, 20, 14), red, [s * 0.01, 0.02, 0]);
+      cape(j, red, 0.52, -0.22, 0.32, 0.98); for (const s of S2) add(side(j, 'a', s), G.ball(0.112, 20, 14), red, [0, 0, 0]);
       return { root, j };
     },
   },
@@ -299,8 +322,16 @@ export class Rig {
     this.mats = new Set(); root.traverse(o => { if (o.isMesh && o.material.isMeshToonMaterial) this.mats.add(o.material); });
   }
   setFlash(c, k) { for (const m of this.mats) m.emissive.setHex(c).multiplyScalar(k); }
+  // troca o rosto; pisca quando está de olho aberto
+  express(dt, name) {
+    const f = this.j.hd.userData.face; if (!f) return; const [eye, mouth, by, bt] = MOODS[name] || MOODS.calm, k = 1 - Math.exp(-dt * 22); this.mood = name;
+    for (const E of f.eyes) { for (const n in E) E[n].visible = n === eye; E.dot.scale.y = this.t % 3.1 < 0.11 ? 0.12 : 1; }
+    for (const n in f.mouths) f.mouths[n].visible = n === mouth; if (mouth === 'shout') f.mouths.shout.scale.setScalar(1 + Math.sin(this.t * 34) * 0.05);
+    f.by += (by - f.by) * k; f.bt += (bt - f.bt) * k; f.brows.forEach((b, i) => { b.position.y = 0.218 + f.by; b.rotation.z = Math.PI / 2 + S2[i] * (f.tilt + f.bt); });
+    f.drop.visible = name === 'tired'; f.drop.position.y = 0.225 - (this.t * 0.9 % 1) * 0.07;
+  }
   // move = {f, r}: velocidade para frente e para o lado, em -1..1
-  update(dt, pose, rate = 13, move = null) {
+  update(dt, pose, rate = 13, move = null, mood = null) {
     this.t += dt; const t = this.t, j = this.j, c = this.cur, k = 1 - Math.exp(-dt * rate);
     let p = pose;
     if (move && Math.hypot(move.f, move.r) > 0.1) {
@@ -318,6 +349,7 @@ export class Rig {
       j['a' + s].rotation.set(...c['a' + s]); j['e' + s].rotation.x = c['e' + s]; j['l' + s].rotation.set(...c['l' + s]); j['k' + s].rotation.x = c['k' + s];
       j['f' + s].rotation.x = -(c['l' + s][0] + c['k' + s]) * 0.65;
     }
+    this.express(dt, mood || (pose === POSES.win ? 'win' : 'calm'));
     // detalhes vivos: capa e trança
     const mv = Math.min(1, move ? Math.hypot(move.f, move.r) : pose === POSES.dash ? 1 : 0), cast = pose === POSES.castA || pose === POSES.castB || pose === POSES.rise2 || pose === POSES.slamA; this.air = (this.air || 0) + (mv - (this.air || 0)) * Math.min(1, dt * 6); this.open = (this.open || 0) + ((cast ? 1 : 0) - (this.open || 0)) * Math.min(1, dt * 12);
     const w = Math.sin(t * 3.4), v = Math.sin(t * 3.4 - 1);

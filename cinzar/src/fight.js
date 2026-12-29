@@ -40,7 +40,7 @@ export class Fight {
   update(dt) {
     if (this.stop > 0) { this.stop -= dt; dt *= 0.04; }
     if (this.cine) {
-      const c = this.cine; c.t += dt; c.f.rig.update(dt, c.t < 0.75 ? POSES.rise2 : POSES.slamB, 9);
+      const c = this.cine; c.t += dt; c.f.rig.update(dt, c.t < 0.75 ? POSES.rise2 : POSES.slamB, 9, null, c.t < 0.3 ? 'punch' : 'roar'); this.foe(c.f).rig.express(dt, 'fear');
       if (Math.random() < 0.7) { const a = rand(0, 6.28); this.fx.part(c.f.pos.x + Math.cos(a) * 1.5, rand(0, 2.4), c.f.pos.z + Math.sin(a) * 1.5, -Math.cos(a) * 2.6, 1, -Math.sin(a) * 2.6, 0.5, 0.3, c.f.def.color); }
       if (c.t > 1) { this.cine = null; c.f.set('cast'); c.f.castKind = 'after'; c.f.inv = 0.4; this.ult(c.f); }
       return;
@@ -94,9 +94,17 @@ export class Fight {
     else if (f.st === 'win') { pose = POSES.win; rate = 6; f.vel.set(0, 0, 0); }
     this.finish(f, dt, pose, rate, mv);
   }
+  // expressão do rosto conforme o que está acontecendo na luta
+  mood(f) {
+    const st = f.st, foe = this.foe(f), low = f.hp < HP * 0.25;
+    if (f.hp <= 0) return st === 'fly' ? 'fear' : 'ko'; if (st === 'win') return 'win';
+    if (st === 'hit') return f.stun > 0.9 ? 'dizzy' : 'hurt'; if (st === 'fly') return 'fear'; if (st === 'down') return 'dizzy'; if (st === 'rise') return 'punch';
+    if (st === 'cast') return 'roar'; if (st === 'atk') return f.move.heavy || f.move.air ? 'roar' : 'punch'; if (st === 'block') return 'guard'; if (st === 'dash') return 'punch';
+    if (foe.st === 'down' || foe.st === 'fly') return 'mock'; return low ? 'tired' : 'focus';
+  }
   finish(f, dt, pose, rate, mv) {
     if (!f.grounded || f.vy > 0) { f.vy -= 21 * dt; f.y = Math.max(0, f.y + f.vy * dt); if (f.y === 0) { f.vy = 0; f.airUsed = false; } }
-    f.pos.x += f.vel.x * dt; f.pos.z += f.vel.z * dt; f.pos.y = f.y; f.rig.root.rotation.y = f.yaw; f.rig.update(dt, pose, rate, mv);
+    f.pos.x += f.vel.x * dt; f.pos.z += f.vel.z * dt; f.pos.y = f.y; f.rig.root.rotation.y = f.yaw; f.rig.update(dt, pose, rate, mv, this.mood(f));
     f.rig.setFlash(f.flashC || 0xffffff, f.flashT > 0 ? 0.32 : 0);
     if (f.def.boss && Math.random() < 0.2) this.fx.part(f.pos.x + rand(-0.5, 0.5), f.y + rand(0.8, 2.2), f.pos.z + rand(-0.4, 0.4), rand(-0.3, 0.3), 1.4, rand(-0.3, 0.3), 0.8, 0.22, 0xff6a20);
   }
