@@ -22,7 +22,7 @@ echo "== 1/7 bundle JS"
 node tools/build.mjs
 rm -rf "$B"; mkdir -p "$B/res" "$B/compiled" "$B/classes" "$B/dex" "$B/assets"
 cp -r android/res/. "$B/res/"
-cp dist/index.html dist/game.js "$B/assets/"
+cp -r dist/index.html dist/game.js dist/musica-*.js dist/arte "$B/assets/"
 
 echo "== 2/7 icons"
 node android/make_icons.mjs "$B/res"

@@ -1,11 +1,12 @@
 {
   "name": "furia-de-cinzar",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "description": "Furia de Cinzar - luta 3D em arena num planeta destruido.",
   "scripts": {
     "build": "node tools/build.mjs",
+    "arte": "node tools/build.mjs && node tools/arte.mjs && node tools/build.mjs",
     "test": "node tools/test.mjs",
     "apk": "bash android/build_apk.sh"
   },

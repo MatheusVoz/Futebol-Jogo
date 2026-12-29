@@ -3,6 +3,7 @@ package com.cinzar.arena;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
+import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.DisplayCutout;
@@ -38,9 +39,11 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
         if (Build.VERSION.SDK_INT >= 28) {
+            // ocupa também a faixa da câmera frontal: sem tarja preta na lateral
             WindowManager.LayoutParams lp = w.getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             w.setAttributes(lp);
         }
 
@@ -66,18 +69,37 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
-            public void onPageFinished(WebView view, String url) { pushSafeArea(); }
+            public void onPageFinished(WebView view, String url) { pushSafeArea(); if (hasPad()) js("conn(1)"); }
         });
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
             lastInsets = insets;
             pushSafeArea();
             return v.onApplyWindowInsets(insets);
         });
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         web.addJavascriptInterface(new AppBridge(), "AndroidApp");
+        ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(pads, null);
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
         hideSystemUi();
+    }
+
+    /** Avisa o jogo quando um controle é ligado ou desligado. */
+    private final InputManager.InputDeviceListener pads = new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { js("conn(" + (hasPad() ? 1 : 0) + ")"); }
+        @Override public void onInputDeviceRemoved(int id) { js("conn(" + (hasPad() ? 1 : 0) + ")"); }
+        @Override public void onInputDeviceChanged(int id) { }
+    };
+
+    private static boolean hasPad() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            // alguns celulares têm sensores que se dizem controle: exige botões A e B de verdade
+            if (d != null && !d.isVirtual() && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+                boolean[] k = d.hasKeys(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B);
+                if (k[0] && k[1]) return true;
+            }
+        }
+        return false;
     }
 
     /** Ponte JS -> Android (botão "Sair do jogo" do título). */
@@ -206,6 +228,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(pads);
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }

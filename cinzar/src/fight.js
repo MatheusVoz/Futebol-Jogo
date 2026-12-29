@@ -17,7 +17,7 @@ export class Fighter {
   constructor(def, side) { this.def = def; this.side = side; this.rig = new Rig(def); this.pos = this.rig.root.position; this.r = 0.45 * def.scale; this.in = noInput(); this.reset(); }
   reset() {
     Object.assign(this, { hp: HP, shownHp: HP, energy: 35, guard: 100, vel: V(), y: 0, vy: 0, yaw: this.side ? Math.PI : 0, st: 'idle', t: 0, move: null, didHit: false, queue: null, stun: 0, inv: 0, dashCd: 0, combo: 0, comboT: 0, rooted: 0, flashT: 0, airUsed: false, blocking: false, espCd: 0, esp: null, jug: 0, bounced: false, cd: 0 });
-    this.pos.set(0, 0, this.side ? 4 : -4); this.rig.spin = this.rig.flip = 0; this.in = noInput();
+    this.pos.set(0, 0, this.side ? 3 : -3); this.rig.spin = this.rig.flip = 0; this.in = noInput();
   }
   get grounded() { return this.y <= 0.001; }
   get free() { return this.st === 'idle'; }
@@ -59,7 +59,7 @@ export class Fight {
     const foe = this.foe(f), I = this.active ? f.in : noInput(); f.t += dt;
     for (const k of ['inv', 'dashCd', 'rooted', 'flashT', 'espCd']) f[k] = Math.max(0, f[k] - dt);
     if (f.comboT > 0 && (f.comboT -= dt) <= 0) f.combo = 0;
-    if (this.active) f.energy = Math.min(100, f.energy + dt * 4.6); if (f.st !== 'block') f.guard = Math.min(100, f.guard + dt * 16);
+    if (this.active) f.energy = Math.min(100, f.energy + dt * 6); if (f.st !== 'block') f.guard = Math.min(100, f.guard + dt * 16);
     f.shownHp += (f.hp - f.shownHp) * Math.min(1, dt * 2.5);
     const toFoe = Math.atan2(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z);
     if (['idle', 'block', 'cast'].includes(f.st) || (f.st === 'atk' && (f.t < 0.12 || f.move.air)) || (f.st === 'esp' && f.t < 0.12)) f.yaw += angDiff(toFoe, f.yaw) * Math.min(1, dt * 14);
@@ -68,7 +68,7 @@ export class Fight {
     if (f.st === 'idle' || f.st === 'block') {
       f.blocking = I.block && f.grounded && f.guard > 0;
       if (f.blocking !== (f.st === 'block')) f.set(f.blocking ? 'block' : 'idle');
-      const sp = f.blocking || f.rooted > 0 ? 0 : f.def.speed * 1.12;
+      const sp = f.blocking || f.rooted > 0 ? 0 : f.def.speed * 1.28;
       if (f.grounded) { const k = Math.min(1, dt * 14); f.vel.x += (I.x * sp - f.vel.x) * k; f.vel.z += (I.z * sp - f.vel.z) * k; } else { f.vel.x += I.x * dt * 9; f.vel.z += I.z * dt * 9; }
       if (f.blocking) pose = POSES.block; else if (!f.grounded) pose = POSES.jump;
       else if (len > 0.1 && sp) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); mv = { f: I.x * s + I.z * c, r: I.x * c - I.z * s }; }
