@@ -67,17 +67,17 @@ export function buildArena(scene) {
   })); g.add(sky); W.sky = sky;
 
   // lua partida: duas metades e estilhaços
-  const tr = load(rocha, 1), moonM = new THREE.MeshLambertMaterial({ map: tr, color: 0xd9cfe0, fog: false, emissive: 0x2c1f35 });
+  const tr = load(rocha, 1), moonM = new THREE.MeshLambertMaterial({ map: tr, color: 0xffffff, fog: false, emissive: 0x8d6878 });
   const moon = new THREE.Group(); moon.position.set(-58, 52, -150); moon.rotation.set(0.2, 0.3, 0.5); g.add(moon); W.moon = moon;
   const coreM = new THREE.MeshBasicMaterial({ color: 0xff7436, fog: false });
   for (const s of [0, 1]) {
-    const h = new THREE.Group(); h.position.x = s ? 6 : -5; h.rotation.z = s ? -0.16 : 0.1; moon.add(h);
+    const h = new THREE.Group(); h.position.x = s ? 7 : -7; h.rotation.z = s ? -0.14 : 0.12; moon.add(h);
     const half = new THREE.Mesh(new THREE.SphereGeometry(28, 28, 20, s ? Math.PI / 2 : -Math.PI / 2, Math.PI), moonM); h.add(half);
     const cap = new THREE.Mesh(new THREE.CircleGeometry(27.6, 30), coreM); cap.rotation.y = s ? -Math.PI / 2 : Math.PI / 2; h.add(cap);
   }
   const rg = rockGeo(1), shards = new THREE.InstancedMesh(rg, moonM, 60), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
   const put = (im, i, x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => im.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sc.set(sx, sy, sz)));
-  for (let i = 0; i < 60; i++) { const a = rnd(6.28), r = rnd(4, 52); put(shards, i, rnd(-5, 5) + Math.cos(a) * r * 0.5, Math.sin(a) * r, rnd(-10, 26), rnd(6), rnd(6), 0, rnd(0.5, 3.4)); }
+  for (let i = 0; i < 60; i++) { const a = rnd(6.28), r = rnd(33, 54); put(shards, i, Math.cos(a) * r, Math.sin(a) * r, rnd(-10, 16), rnd(6), rnd(6), 0, rnd(0.5, 3.4)); }
   moon.add(shards);
 
   // chão

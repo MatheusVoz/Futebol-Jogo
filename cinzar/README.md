@@ -7,9 +7,12 @@ Modos: Arcade (4 rivais e o chefão), Versus CPU e Prática. Vencer o Arcade lib
 | Ação | Celular | Teclado |
 |---|---|---|
 | Andar | analógico | WASD / setas |
-| Soco, Chute | botões | J, K |
-| Poder, Especial | botões | L, I |
-| Pulo, Esquiva, Defesa | botões | Espaço, Shift, U |
+| Combo | Golpe (tocar ou segurar) | J, K |
+| Voadora | deslizar Golpe para cima | Espaço, K |
+| Poder, Especial | Poder (energia cheia = Especial) | L, I |
+| Defesa, Esquiva | Defesa (segurar, tocar) | U, Shift |
+
+Em Opções dá para voltar aos 7 botões. A dificuldade é escolhida antes de cada luta.
 
 ```bash
 npm install

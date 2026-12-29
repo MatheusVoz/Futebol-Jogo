@@ -2,24 +2,24 @@
 import * as THREE from 'three';
 import f5 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2';
 import f8 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-800-normal.woff2';
-import { ROSTER, byId, Rig, POSES } from './fighters.js';
+import { ROSTER, byId, Rig, POSES, MOVES } from './fighters.js';
 import { buildArena } from './arena.js';
 import { FX } from './fx.js';
 import { Fight, Fighter, AI, HP, POWER_COST } from './fight.js';
 import { sfx, music, unlock, vol, setVol } from './audio.js';
 
-for (const [u, w] of [[f5, 500], [f8, 800]]) { const f = new FontFace('Saira', `url(${u})`, { weight: w }); f.load().then(x => document.fonts.add(x)); }
+const fonts = Promise.all([[f5, 500], [f8, 800]].map(([u, w]) => new FontFace('Saira', `url(${u})`, { weight: w }).load().then(x => document.fonts.add(x))));
 const $ = s => document.querySelector(s), LEVELS = ['Fácil', 'Normal', 'Difícil', 'Brutal'], V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------ opções salvas
-const cfg = { level: 1, rounds: 2, time: 90, music: 3, sfx: 4, quality: 1, shake: 1, vibra: 1, boss: 0, best: 0 };
+const cfg = { simple: 1, level: 1, rounds: 2, time: 90, music: 3, sfx: 4, quality: 1, shake: 1, vibra: 1, boss: 0, best: 0 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('cinzar') || '{}')); } catch { /* sem armazenamento */ }
 const save = () => { try { localStorage.setItem('cinzar', JSON.stringify(cfg)); } catch { /* idem */ } };
 
-const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreference: 'high-performance' });
+const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, alpha: true, powerPreference: 'high-performance' });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 2, 0.1, 400), arena = buildArena(scene), fx = new FX(scene);
-let auto = 1;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 2, 0.1, 400), fx = new FX(scene);
+let auto = 1, arena;
 function size() {
   const w = innerWidth, h = innerHeight, q = [0.8, 1.35, 2][cfg.quality]; R.setPixelRatio(Math.max(0.5, Math.min(devicePixelRatio || 1, q) * auto)); R.setSize(w, h, false);
   cam.aspect = w / h; cam.updateProjectionMatrix(); fx.mat.uniforms.h.value = h * R.getPixelRatio() * 1.05; arena.sun.castShadow = cfg.quality > 0;
@@ -28,14 +28,19 @@ function size() {
 function applyCfg() { vol.music = cfg.music / 5; vol.sfx = cfg.sfx / 5; setVol(); size(); save(); }
 
 // ------------------------------------------------------------ retratos dos lutadores
-const faces = {};
-function portraits() {
+const faces = {}, busts = {};
+function studio() {
   const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 20); s.add(new THREE.HemisphereLight(0xffffff, 0x8a6a70, 2)); const l = new THREE.DirectionalLight(0xffffff, 2.6); l.position.set(3, 4, 4); s.add(l);
-  R.setPixelRatio(1); R.setSize(320, 320, false);
-  for (const d of ROSTER) {
-    const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.42); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
+  return { s, c };
+}
+// corpo recortado para a tela de confronto
+function bust(d, side) {
+  const k = d.id + side; if (busts[k]) return busts[k]; const { s, c } = studio(), r = new Rig(d), z = d.scale; R.setPixelRatio(1); R.setSize(720, 720, false); R.setClearColor(0, 0);
+  s.add(r.root); r.update(1, side ? POSES.stance : d.boss ? POSES.stance : POSES.block2, 99); r.root.rotation.y = side ? -0.62 : 0.62; c.fov = 28; c.updateProjectionMatrix(); c.position.set(0, 1.25 * z, 4.1 * z); c.lookAt(0, 1.2 * z, 0); R.render(s, c); busts[k] = R.domElement.toDataURL('image/png'); size(); return busts[k];
+}
+function portrait(d) {
+    const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.42); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
     const h = r.j.hd.getWorldPosition(V(0, 0, 0)); c.position.set(h.x, h.y + 0.12, h.z + (d.boss ? 4.4 : 2.1)); c.lookAt(h.x, h.y + (d.boss ? 0 : 0.06), h.z); R.render(s, c); faces[d.id] = `url(${R.domElement.toDataURL('image/jpeg', 0.86)})`; s.remove(r.root);
-  }
 }
 
 // ------------------------------------------------------------ estado
@@ -47,7 +52,8 @@ function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.positi
 
 function title() {
   endFight(); clearShow(); show('title'); music('menu');
-  stand('ferrugem', 2, -1.6, -0.15, POSES.stance); stand('lume', -0.35, 1, 0.25, POSES.stance); stand('bumbo', 3.7, 1, -0.6, POSES.stance);
+  arena.moon.position.set(34, 47, -150);
+  stand('ferrugem', 1.75, -1.3, -0.2, POSES.slamT); stand('lume', 0.1, 0.9, 0.25, POSES.stance); stand('bumbo', 3.15, 0.8, -0.5, POSES.stance); stand('mare', -0.35, -1.5, 0.25, POSES.castB); stand('orbita', 4.1, -1.3, -0.5, POSES.stance);
 }
 const lockd = i => ROSTER[i].boss && !cfg.boss && G.mode !== 'pratica' && G.step === 0;
 function select(mode) { G.mode = mode; G.step = 0; G.pick = G.sel[0]; endFight(); show('select'); music('menu'); if (lockd(G.pick)) G.pick = 0; drawSelect(); }
@@ -64,13 +70,17 @@ $('#row').addEventListener('click', e => {
 });
 function confirmPick() {
   sfx('ok'); G.sel[G.step] = G.pick;
-  if (G.mode === 'arcade') { G.stage = 0; G.order = ROSTER.map((_, i) => i).filter(i => i !== G.pick && !ROSTER[i].boss).sort(() => Math.random() - 0.5); G.order.push(ROSTER.findIndex(r => r.boss)); return versus(); }
-  if (G.step === 0) { G.step = 1; G.pick = G.sel[1]; return drawSelect(); } versus();
+  if (G.mode === 'arcade') { G.stage = 0; G.order = ROSTER.map((_, i) => i).filter(i => i !== G.pick && !ROSTER[i].boss).sort(() => Math.random() - 0.5); G.order.push(ROSTER.findIndex(r => r.boss)); return difficulty(); }
+  if (G.step === 0) { G.step = 1; G.pick = G.sel[1]; return drawSelect(); } G.mode === 'pratica' ? versus() : difficulty();
 }
+const DIF = [['Rivais calmos. Bom para aprender.', '#5fe07a'], ['Uma luta equilibrada.', '#3fd0ff'], ['Defendem, esquivam e punem erros.', '#ffb02e'], ['Quase não perdoam. Boa sorte.', '#ff5a45']];
+function difficulty() { show('diff'); $('#lv').innerHTML = LEVELS.map((n, i) => `<button class="lv${i === cfg.level ? ' on' : ''}" data-d="${i}" style="--c:${DIF[i][1]}"><b>${n}</b><span>${DIF[i][0]}</span><i>${[0, 1, 2, 3].map(k => `<s class="${k <= i ? 'f' : ''}"></s>`).join('')}</i></button>`).join(''); }
+$('#lv').addEventListener('click', e => { const b = e.target.closest('.lv'); if (!b) return; cfg.level = +b.dataset.d; save(); sfx('ok'); versus(); });
+$('#dback').addEventListener('click', () => { sfx('ui'); back(); });
 function versus() {
-  clearShow(); endFight(); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; const [a, b] = G.sel.map(i => ROSTER[i]); show('vs');
-  for (const [q, d] of [['.a', a], ['.b', b]]) { const h = $('#vs ' + q); h.style.setProperty('--c', d.css); h.style.backgroundImage = faces[d.id]; h.querySelector('b').textContent = d.name; }
-  $('#say span').textContent = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length} — ${b.name}: “${b.line}”` : G.mode === 'pratica' ? 'Prática' : `Versus CPU — ${LEVELS[cfg.level]}`;
+  clearShow(); endFight(); arena.moon.position.set(-58, 52, -150); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; const [a, b] = G.sel.map(i => ROSTER[i]); show('vs');
+  for (const [q, d, s] of [['.a', a, 0], ['.b', b, 1]]) { const h = $('#vs ' + q); h.style.setProperty('--c', d.css); h.querySelector('img').src = bust(d, s); h.querySelector('div').innerHTML = `<b>${d.name}</b>${s && G.mode === 'arcade' ? `“${d.line}”` : d.title}`; }
+  $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${faces[ROSTER[o].id]}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : G.mode === 'pratica' ? 'Prática' : `Versus CPU, ${LEVELS[cfg.level]}`;
   sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
 }
 function startFight() {
@@ -91,10 +101,12 @@ function event(k, f, heavy) {
 // ------------------------------------------------------------ placar e botões
 const BTN = [['punch', 'Soco', 11, 3, 12.5, '#c93f2c'], ['kick', 'Chute', 10.5, 15.5, 7, '#c06a14'], ['jump', 'Pulo', 9.5, 14.5, 18.5], ['power', 'Poder', 10.5, 2.5, 15.2, '#2374a8'], ['ult', 'Especial', 10.5, 3, 27, '#8a6a00'], ['dash', 'Esquiva', 9, 26.5, 5], ['block', 'Defesa', 9.5, 25.5, 15.5]];
 BTN[0][4] = 3; BTN[0][3] = 3.5;
+// controle simples: três botões que fazem tudo
+const BTN3 = [['attack', 'Golpe', 18, 3, 3, '#c93f2c', 'huge'], ['magic', 'Poder', 13.5, 4.5, 23, '#2374a8', 'en3'], ['guard', 'Defesa<small>toque: esquiva</small>', 13, 23, 3.5]];
 let U = null;
 function buildHud() {
   const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${faces[f[i].def.id]}"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
-  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1"></div><div id="msg"></div><div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${BTN.map(([k, n, s, x, y, c]) => `<button class="k" data-k="${k}" style="--s:${s};--x:${x};--y:${y}${c ? ';--kc:' + c + 'cc' : ''}">${n}</button>`).join('')}</div><button id="pz">Pausa</button>`;
+  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1"></div><div id="msg"></div><div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y}${c ? ';--kc:' + c + 'cc' : ''}">${n}</button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
   U = ['.l', '.r'].map(s => ({ lag: $(s + ' .lag'), now: $(s + ' .now'), hp: $(s + ' .hp'), en: $(s + ' .en'), e: $(s + ' .en i'), g: $(s + ' .gd i'), w: [...document.querySelectorAll(s + ' .wins s')] }));
   bindPad(); $('#pz').onclick = pause;
 }
@@ -102,19 +114,28 @@ function drawHud() {
   const f = G.fight.f;
   f.forEach((p, i) => { const u = U[i]; u.lag.style.transform = `scaleX(${p.shownHp / HP})`; u.now.style.transform = `scaleX(${p.hp / HP})`; u.hp.classList.toggle('low', p.hp < HP * 0.25); u.e.style.transform = `scaleX(${p.energy / 100})`; u.en.classList.toggle('full', p.energy >= 100); u.g.style.transform = `scaleX(${Math.max(0, p.guard) / 100})`; u.w.forEach((s, k) => s.classList.toggle('on', k < G.wins[i])); if (p.comboT <= 0) $('#h' + i).classList.remove('on'); });
   $('#clock').textContent = G.mode === 'pratica' || !cfg.time ? '∞' : Math.ceil(Math.max(0, G.clock));
+  if (cfg.simple) { const m = $('[data-k=magic]'), e = f[0].energy, r = e >= 100; m.style.setProperty('--e', e + '%'); m.classList.toggle('off', e < POWER_COST); if (m.classList.contains('rdy') !== r) { m.classList.toggle('rdy', r); m.textContent = r ? 'Especial' : 'Poder'; } return; }
   $('[data-k=power]').classList.toggle('off', f[0].energy < POWER_COST); const u = $('[data-k=ult]'); u.classList.toggle('off', f[0].energy < 100); u.classList.toggle('rdy', f[0].energy >= 100);
 }
 
 // ------------------------------------------------------------ controles
 const st = { id: null, x: 0, y: 0 }, keys = {}, held = {};
-function press(k) { if (G.scr === 'hud' && G.fight) { if (k === 'block') held.block = true; else G.fight.f[0].in[k] = 0.22; } }
-function stickReset() { st.id = null; st.x = st.y = 0; held.block = false; const k = $('#knob'); if (k) k.style.transform = ''; }
+const CHAIN = { p1: 'punch', p2: 'kick', k1: 'kick' };
+function press(k) {
+  if (G.scr === 'hud' && G.fight && cfg.simple) {
+    const f = G.fight.f[0], I = f.in;
+    if (k === 'attack') { if (f.st === 'atk') { const n = CHAIN[Object.keys(MOVES).find(m => MOVES[m] === f.move)]; if (n) f.queue = n; } else I[f.grounded ? 'punch' : 'kick'] = 0.22; return; }
+    if (k === 'magic') { I[f.energy >= 100 ? 'ult' : 'power'] = 0.25; return; }
+    if (k === 'leap') { I.jump = 0.2; G.leap = 0.24; return; }
+  } if (G.scr === 'hud' && G.fight) { if (k === 'block') held.block = true; else G.fight.f[0].in[k] = 0.22; } }
+function stickReset() { st.id = null; st.x = st.y = 0; held.block = held.attack = false; G.leap = 0; const k = $('#knob'); if (k) k.style.transform = ''; }
 function bindPad() {
   const z = $('#zone'), s = $('#stick'), k = $('#knob');
   const mv = e => { const b = s.getBoundingClientRect(), r = b.width / 2; let x = (e.clientX - b.left - r) / r, y = (e.clientY - b.top - r) / r; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } st.x = x; st.y = y; k.style.transform = `translate(${x * r * 0.75}px,${y * r * 0.75}px)`; };
   z.onpointerdown = e => { if (st.id !== null) return; st.id = e.pointerId; try { z.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } mv(e); }; z.onpointermove = e => { if (e.pointerId === st.id) mv(e); };
   z.onpointerup = z.onpointercancel = e => { if (e.pointerId === st.id) { st.id = null; st.x = st.y = 0; k.style.transform = ''; } };
-  document.querySelectorAll('.k').forEach(b => { const n = b.dataset.k; b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* idem */ } b.classList.add('d'); press(n); }; b.onpointerup = b.onpointercancel = () => { b.classList.remove('d'); if (n === 'block') held.block = false; }; });
+  document.querySelectorAll('.k').forEach(b => { const n = b.dataset.k; b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* idem */ } b.classList.add('d'); b._t = performance.now(); b._y = e.clientY; if (n === 'guard') held.block = true; else press(n); if (n === 'attack') { held.attack = true; held.at = 0.28; } };
+    b.onpointermove = e => { if (n === 'attack' && held.attack && b._y - e.clientY > b.offsetHeight * 0.4) { held.attack = false; const I = G.fight.f[0].in; I.punch = I.kick = 0; G.fight.f[0].queue = null; press('leap'); } }; b.onpointerup = b.onpointercancel = e => { b.classList.remove('d'); if (n === 'attack') held.attack = false; if (n === 'block' || n === 'guard') held.block = false; if (n === 'guard' && e.type === 'pointerup' && performance.now() - b._t < 220) G.fight.f[0].in.dash = 0.22; }; });
 }
 const KM = { KeyJ: 'punch', KeyK: 'kick', KeyL: 'power', KeyI: 'ult', Space: 'jump', ShiftLeft: 'dash', KeyU: 'block' };
 addEventListener('keydown', e => { if (e.repeat) return; unlock(); keys[e.code] = 1; if (KM[e.code] && G.scr === 'hud') { e.preventDefault(); document.body.classList.add('nopad'); press(KM[e.code]); } if (e.code === 'Escape' || e.code === 'KeyP') back(); });
@@ -126,10 +147,12 @@ function readInput(dt) {
   const f = G.fight.f[0], I = f.in; if (G.fight.ai[0]) return; for (const k of ['punch', 'kick', 'power', 'ult', 'jump', 'dash']) I[k] = Math.max(0, I[k] - dt);
   let x = st.x, y = -st.y; const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (kx || ky) { const l = Math.hypot(kx, ky); x = kx / l; y = ky / l; }
   if (Math.hypot(x, y) < 0.18) x = y = 0; const d = cam.getWorldDirection(V(0, 0, 0)); d.y = 0; d.normalize(); I.x = d.x * y - d.z * x; I.z = d.z * y + d.x * x; I.block = !!held.block;
+  if (held.attack && (held.at -= dt) <= 0) { held.at = 0.12; press('attack'); }
+  if (G.leap > 0 && (G.leap -= dt) <= 0) I.kick = 0.2;
 }
 
 // ------------------------------------------------------------ painéis
-const moves = d => `<div class="mv"><b>Soco 4x</b><span>Combo que joga longe</span><b>Soco, Soco, Chute</b><span>Combo misto</span><b>Chute, Chute</b><span>Lança o rival para o alto</span><b>Pulo + Chute</b><span>Voadora</span><b>Poder</b><span>${d.pName}: ${d.pDesc}</span><b>Especial</b><span>${d.uName}: energia cheia</span><b>Defesa</b><span>Segure. Muitos golpes quebram</span><b>Esquiva</b><span>Atravessa ataques por um instante</span></div>`;
+const moves = d => cfg.simple ? `<div class="mv"><b>Golpe</b><span>Toque várias vezes ou segure: combo</span><b>Golpe para cima</b><span>Deslize o dedo no botão: voadora</span><b>Poder</b><span>${d.pName}: ${d.pDesc}</span><b>Especial</b><span>${d.uName}: Poder com energia cheia</span><b>Segurar Defesa</b><span>Bloqueia. Muitos golpes quebram</span><b>Tocar Defesa</b><span>Esquiva: atravessa ataques</span></div>` : `<div class="mv"><b>Soco 4x</b><span>Combo que joga longe</span><b>Soco, Soco, Chute</b><span>Combo misto</span><b>Chute, Chute</b><span>Lança o rival para o alto</span><b>Pulo + Chute</b><span>Voadora</span><b>Poder</b><span>${d.pName}: ${d.pDesc}</span><b>Especial</b><span>${d.uName}: energia cheia</span><b>Defesa</b><span>Segure. Muitos golpes quebram</span><b>Esquiva</b><span>Atravessa ataques por um instante</span></div>`;
 const DUM = { idle: 'Parado', block: 'Defendendo', 1: 'Lutando' };
 function pause() {
   if (G.scr !== 'hud' || !G.fight) return; sfx('ui'); stickReset(); show('pause');
@@ -140,14 +163,15 @@ function result(won) {
   const last = G.mode === 'arcade' && won && G.stage === G.order.length - 1, me = G.fight.f[0].def, foe = G.fight.f[1].def; let h = won ? 'Vitória' : 'Derrota', t = won ? `${me.name} venceu ${foe.name}.` : `${foe.name} venceu desta vez.`;
   if (last) { h = 'Cinzar respira'; t = `A fornalha apagou. Entre as rachaduras, ${me.name} viu a primeira brasa esfriar e virar chão de novo.${cfg.boss ? '' : ' Ferrugem liberado para jogar!'}`; cfg.boss = 1; save(); }
   const main = G.mode === 'arcade' ? (last ? ['menu', 'Menu inicial'] : won ? ['next', 'Próxima luta'] : ['re', 'Tentar de novo']) : ['re', 'Revanche'];
-  $('#res').innerHTML = `<div class="menu"><h2>${h}</h2><p>${t}</p><button class="btn hot" data-p="${main[0]}">${main[1]}</button><button class="btn" data-p="sel">Trocar lutador</button>${last ? '' : '<button class="btn dim" data-p="menu">Menu inicial</button>'}</div>`; show('res');
+  $('#res').innerHTML = `<div class="menu"><h2>${h}</h2><p>${t}</p><button class="btn hot" data-p="${main[0]}">${main[1]}</button>${!won && G.mode !== 'pratica' ? '<button class="btn" data-p="dif">Mudar dificuldade</button>' : ''}<button class="btn" data-p="sel">Trocar lutador</button>${last ? '' : '<button class="btn dim" data-p="menu">Menu inicial</button>'}</div>`; show('res');
 }
-$('#res').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 're') versus(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
-const OPT = [['level', 'Dificuldade', LEVELS], ['rounds', 'Vitórias para ganhar', { 1: '1 round', 2: '2 rounds', 3: '3 rounds' }], ['time', 'Tempo do round', { 60: '60 segundos', 90: '90 segundos', 0: 'Sem limite' }], ['music', 'Música', [0, 1, 2, 3, 4, 5]], ['sfx', 'Efeitos', [0, 1, 2, 3, 4, 5]], ['quality', 'Gráficos', ['Leve', 'Médio', 'Alto']], ['shake', 'Tremor da câmera', ['Não', 'Sim']], ['vibra', 'Vibração', ['Não', 'Sim']]];
+$('#res').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 're') versus(); if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
+const OPT = [['simple', 'Botões', ['Completo: 7', 'Simples: 3']], ['rounds', 'Vitórias para ganhar', { 1: '1 round', 2: '2 rounds', 3: '3 rounds' }], ['time', 'Tempo do round', { 60: '60 segundos', 90: '90 segundos', 0: 'Sem limite' }], ['music', 'Música', [0, 1, 2, 3, 4, 5]], ['sfx', 'Efeitos', [0, 1, 2, 3, 4, 5]], ['quality', 'Gráficos', ['Leve', 'Médio', 'Alto']], ['shake', 'Tremor da câmera', ['Não', 'Sim']], ['vibra', 'Vibração', ['Não', 'Sim']]];
 function options() { show('opts'); $('#opts').innerHTML = `<div class="menu"><h2>Opções</h2><button class="btn hot" data-o="back">Voltar</button></div><div class="opt">${OPT.map(([k, n, v]) => `<span>${n}</span><button data-o="${k}">${v[cfg[k]]}</button>`).join('')}</div>`; }
 $('#opts').addEventListener('click', e => { const o = e.target.dataset.o; if (!o) return; if (o === 'back') { sfx('ok'); return title(); } const v = OPT.find(x => x[0] === o)[2], ks = Object.keys(v).map(Number); cfg[o] = ks[(ks.indexOf(cfg[o]) + 1) % ks.length]; auto = 1; applyCfg(); sfx('ui'); options(); });
+$('#vs').addEventListener('click', () => { if (G.pt > 0.8) G.pt = 9; });
 $('#title').addEventListener('click', e => { const g = e.target.dataset.go; if (!g) return; sfx('ok'); g === 'opcoes' ? options() : select(g); });
-function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'title') return 'exit'; else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
+function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'title') return 'exit'; else if (G.scr === 'diff') { if (G.fight) title(); else { show('select'); drawSelect(); } } else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
 
 // ------------------------------------------------------------ câmera
 const cp = V(0, 3, 9), ct = V(0, 1, 0); let camYaw = 0;
@@ -161,14 +185,14 @@ function camera(dt) {
     else { const back = 4.3 + big * 0.7 + Math.min(3, d * 0.16), sd = 1.35 * a.def.scale ** 1.6 + Math.max(0, 2.6 - d) * 0.75; p = V(a.pos.x - s * back - o * sd, 2.35 + big * 0.35 + a.y * 0.4, a.pos.z - o * back + s * sd); const m = Math.min(0.62, 0.45 + d * 0.02); t = V(a.pos.x + dx * m, 1.05 + (a.y + b.y) * 0.2 + (big - 1) * 0.4, a.pos.z + dz * m); k = 9; if (G.phase === 'intro') { const e = Math.max(0, 1 - G.pt / 1.1); p.x += o * 5 * e; p.y += 2.5 * e; } }
     if (G.camSnap) { cp.copy(p); ct.copy(t); G.camSnap = false; }
   } else if (G.scr === 'select') { const z = ROSTER[G.pick].scale; p = V(-0.5 * z, 1.45 * z, 4 * z); t = V(-0.95 * z, 0.93 * z, 0); k = 7; }
-  else { p = V(-1.8 + Math.sin(w * 0.18) * 0.7, 1.15, 6.2); t = V(0.3, 1.75, -1); k = 3; }
+  else { p = V(-0.75 + Math.sin(w * 0.22) * 0.4, 0.75, 5.1); t = V(0.05, 1.62, -1); k = 3; }
   const q = 1 - Math.exp(-dt * k); cp.lerp(p, q); ct.lerp(t, q); cam.position.copy(cp); if (cfg.shake && fx.shake > 0) { const s = fx.shake * fx.shake * 0.9; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.position.y = Math.max(0.35, cam.position.y); cam.lookAt(ct); if (Math.abs(cam.fov - fov) > 0.1) { cam.fov += (fov - cam.fov) * q; cam.updateProjectionMatrix(); }
 }
 
 // ------------------------------------------------------------ quadro
 function tick(dt) {
   G.t += dt; if (msgT > 0 && (msgT -= dt) <= 0 && $('#msg')) $('#msg').textContent = '';
-  if (G.scr === 'vs' && (G.pt += dt) > 2.4) startFight();
+  if (G.scr === 'vs' && (G.pt += dt) > 3.2) startFight();
   if (G.fight && G.scr === 'hud') {
     const F = G.fight, [a, b] = F.f; G.pt += dt;
     if (G.phase === 'intro' && G.pt > 1.3) { G.phase = 'fight'; F.active = true; msg('Lutem!', false, 0.7); sfx('bell'); }
@@ -192,5 +216,16 @@ function loop(t) {
 }
 function draw(dt) { camera(dt); arena.update(dt, G.t, G.fight ? G.fight.f[0].pos.clone().lerp(G.fight.f[1].pos, 0.5) : ct); if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
 
-portraits(); applyCfg(); addEventListener('resize', size); title(); requestAnimationFrame(loop);
-window.__CZ = { G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R };
+// carregamento em etapas, com progresso de verdade
+const TIPS = ['Segure Golpe para emendar o combo inteiro.', 'Um toque rápido em Defesa atravessa ataques e poderes.', 'Com a energia cheia, Poder vira o seu Especial.', 'Deslize o dedo para cima no Golpe para dar uma voadora.', 'O Laço de Raiz do Cipó fura a defesa. Esquive!'];
+async function boot() {
+  $('#tip').textContent = TIPS[Math.random() * TIPS.length | 0]; const [a, b] = document.querySelectorAll('#pct span'), n = ROSTER.length + 3; let i = 0;
+  const step = async (t, f) => { a.textContent = t; await new Promise(r => setTimeout(r, 30)); await f(); i++; $('#prog i').style.transform = `scaleX(${i / n})`; b.textContent = Math.round(i / n * 100) + '%'; };
+  await step('Carregando fontes', () => Promise.race([fonts, new Promise(r => setTimeout(r, 1500))]));
+  await step('Quebrando o planeta', () => { arena = buildArena(scene); });
+  for (const d of ROSTER) await step(`Chamando ${d.name}`, () => portrait(d));
+  await step('Acendendo a lava', async () => { applyCfg(); addEventListener('resize', size); title(); tick(0.016); draw(0.016); $('#load').classList.add('on'); });
+  await new Promise(r => setTimeout(r, 350)); $('#load').classList.add('on', 'out'); setTimeout(() => $('#load').remove(), 500); requestAnimationFrame(loop);
+  window.__CZ = { G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R };
+}
+boot();
