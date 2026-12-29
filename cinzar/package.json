@@ -1,24 +1,22 @@
 {
   "name": "furia-de-cinzar",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Furia de Cinzar - luta 3D em arena num planeta destruido.",
   "scripts": {
+    "sculpt": "node tools/sculpt.mjs",
     "build": "node tools/build.mjs",
     "test": "node tools/test.mjs",
     "apk": "bash android/build_apk.sh"
   },
   "dependencies": {
-    "@fontsource/bowlby-one": "^6.0.0",
     "@fontsource/knewave": "^6.0.0",
-    "@fontsource/protest-guerrilla": "^6.0.1",
-    "@fontsource/protest-strike": "^6.0.1",
-    "@fontsource/rubik-dirt": "^6.0.0",
     "@fontsource/saira-condensed": "5.1.0",
     "three": "0.170.0"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.24.0",
+    "meshoptimizer": "^0.22.0"
   }
 }

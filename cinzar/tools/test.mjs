@@ -1,9 +1,9 @@
-// Uso: node tools/test.mjs (tudo, em paralelo) | node tools/test.mjs ui|p0|p1|p2|sim|arcade
+// Uso: node tools/test.mjs (tudo, em paralelo) | node tools/test.mjs ui|p0|p1|p2|pad|sim|arcade
 // Teste de ponta a ponta: menus, simulação CPU x CPU e capturas em .shots/
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'); const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); process.chdir(root); fs.mkdirSync('.shots', { recursive: true });
 const part = process.argv[2];
-if (!part) { const { spawn } = await import('node:child_process'); const q = ['p0', 'p1', 'p2', 'ui', 'sim', 'arcade']; let bad = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const n = q.shift(); await new Promise(r => { let o = ''; const c = spawn(process.execPath, ['tools/test.mjs', n]); c.stdout.on('data', x => o += x); c.stderr.on('data', x => o += x); c.on('close', k => { bad |= k; console.log(`[${n}]\n${o}`); r(); }); }); } })); process.exit(bad); }
+if (!part) { const { spawn } = await import('node:child_process'); const q = ['ui', 'p0', 'p1', 'p2', 'sim', 'pad', 'arcade']; let bad = 0; await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const n = q.shift(); await new Promise(r => { let o = ''; const c = spawn(process.execPath, ['tools/test.mjs', n]); c.stdout.on('data', x => o += x); c.stderr.on('data', x => o += x); c.on('close', k => { bad |= k; console.log(`[${n}]\n${o}`); r(); }); }); } })); process.exit(bad); }
 const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true }), errs = [];
 p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 if (part === 'ui') { const q = await b.newPage({ viewport: { width: 844, height: 390 } }); await q.goto('file://' + root + '/dist/index.html', { waitUntil: 'commit' }); await q.waitForFunction(() => document.querySelector('#pct span')?.textContent.startsWith('Chamando')); await q.screenshot({ path: '.shots/0-load.png' }); await q.close(); }
@@ -12,8 +12,12 @@ await p.evaluate(() => { __CZ.G.manual = true; window.run = (s) => { for (let i 
 const snap = async n => { await p.evaluate(() => shot()); await p.screenshot({ path: `.shots/${n}.png` }); };
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FALHA', m); if (!c) process.exitCode = 1; };
 if (part === 'ui') {
-await p.evaluate(() => run(1)); await snap('1-titulo');
-await p.click('[data-go=arcade]');
+await p.evaluate(() => run(1)); await snap('1-abertura'); ok(await p.evaluate(() => __CZ.G.scr === 'splash'), 'abre na tela Toque para começar');
+await p.touchscreen.tap(400, 200); ok(await p.evaluate(() => __CZ.G.scr === 'title'), 'toque leva ao menu');
+const art = () => p.evaluate(() => document.querySelector('#art img').src.length + document.querySelector('#say2 p').textContent), arts = new Set(); for (const k of ['arcade', 'versus', 'pratica', 'galeria', 'como', 'opcoes']) { if (k !== 'arcade') await p.click(`[data-go=${k}]`); arts.add(await art()); } ok(arts.size === 6, 'imagem do menu muda em cada opção'); await snap('1-menu');
+await p.click('[data-go=opcoes]'); ok(await p.evaluate(() => __CZ.G.scr === 'opts'), 'segundo toque entra'); await snap('9-opcoes'); await p.click('[data-o=back]'); await p.click('[data-go=como]'); await p.click('[data-enter]'); ok(await p.evaluate(() => __CZ.G.scr === 'how'), 'Entrar abre Como jogar'); await snap('9-como'); await p.click('[data-h]');
+await p.click('[data-go=galeria]'); await p.click('[data-enter]'); ok(await p.locator('[data-a=ok]').count() === 0 && await p.evaluate(() => document.querySelector('#info').textContent.includes(__CZ.ROSTER[__CZ.G.pick].lore)), 'galeria mostra a história'); await snap('9-galeria'); await p.click('[data-a=back]');
+await p.click('[data-go=arcade]'); await p.click('[data-enter]');
 for (let i = 0; i < 6; i++) { await p.evaluate(i => { __CZ.cfg.boss = 1; document.querySelector(`.face[data-i="${i}"]`).click(); run(0.5); }, i); await snap('2-sel' + i); }
 await p.evaluate(() => { document.querySelector('.face[data-i="0"]').click(); }); await p.click('[data-a=ok]'); ok(await p.locator('.lv').count() === 4, 'tela de dificuldade'); await snap('3-dif'); await p.click('[data-d="2"]'); ok(await p.evaluate(() => __CZ.cfg.level === 2), 'escolhe Difícil'); await p.waitForTimeout(1200); await snap('3-vs');
 await p.evaluate(() => run(5)); ok(await p.evaluate(() => __CZ.G.phase === 'fight'), 'luta começa'); await snap('4-luta');
@@ -32,7 +36,7 @@ await p.evaluate(() => { run(1.2); const f = __CZ.G.fight.f; f[1].hp = 1000; f[0
 await p.evaluate(() => run(1.5)); await fire('attack', 'pointerdown'); await fire('attack', 'pointermove', -90); await fire('attack', 'pointerup'); ok(await p.evaluate(() => { let y = 0, a = 0; for (let i = 0; i < 40; i++) { run(1 / 60); const f = __CZ.G.fight.f[0]; y = Math.max(y, f.y); a ||= f.st === 'atk' && f.y > 0; } return y > 0.8 && a; }), 'deslizar Golpe dá voadora');
 await p.click('#pz'); ok(await p.evaluate(() => __CZ.G.scr === 'pause'), 'pausa'); await snap('6-pausa'); await p.evaluate(() => __CZ.back());
 }
-if (part[0] === 'p') {
+if (/^p\d/.test(part)) {
 // poderes e especiais de todos
 for (const i of [+part[1] * 2, +part[1] * 2 + 1]) for (const k of ['power', 'ult']) {
   const d = await p.evaluate(([i, k]) => { const C = __CZ; C.G.mode = 'versus'; C.G.fight?.dispose(); C.G.fight = null; C.fx.clear(); C.G.sel = [i, i === 5 ? 0 : 5]; C.G.wins = [0, 0]; C.startFight(); run(1.4); const f = C.G.fight; f.ai[1] = null; Object.assign(f.f[1].in, { x: 0, z: 0, block: false, dash: 0, jump: 0 }); f.f[1].set("idle"); f.f[0].pos.set(0, 0, -2.5); f.f[1].pos.set(0, 0, 2.5); f.f[0].energy = 100; C.press('magic') ; if (k === 'power') { f.f[0].in.ult = 0; f.f[0].in.power = 0.25; } run(k === 'ult' ? 2.1 : 0.62); window.h0 = f.f[1]; return 0; }, [i, k]); await snap(`7-${i}-${k}`);
@@ -44,9 +48,24 @@ if (part === 'sim') {
 const sim = await p.evaluate(() => { const C = __CZ, w = Array(6).fill(0), out = []; let tot = 0, n = 0, to = 0; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) if (a !== b) for (let r = 0; r < 2; r++) { C.G.fight?.dispose(); C.fx.clear(); C.G.fight = null; const x = new C.Fighter(C.ROSTER[a], 0), y = new C.Fighter(C.ROSTER[b], 1); const f = new C.Fight(C.scene, C.fx, x, y, { cpu: [1, 1] }); f.active = true; let t = 0; while (t < 120 && x.hp > 0 && y.hp > 0) { f.update(1 / 60); C.fx.update(1 / 60); t += 1 / 60; if (!isFinite(x.pos.x + y.pos.z)) throw new Error('NaN'); } if (t >= 120) to++; w[x.hp > y.hp ? a : b]++; tot += t; n++; f.dispose(); } return { w: w.map((v, i) => C.ROSTER[i].name + ' ' + v + '/20'), media: tot / n, to }; });
 console.log(sim); ok(sim.media > 20 && sim.media < 100, 'duração média ' + sim.media.toFixed(0) + 's');
 }
+if (part === 'pad') {
+// controle: a mesma ponte que o Android usa, sem encostar na tela
+const B = (b, t = 0.05) => p.evaluate(([b, t]) => { __PAD.btn(b, 1); run(t); __PAD.btn(b, 0); run(0.05); }, [b, t]), scr = () => p.evaluate(() => __CZ.G.scr);
+await p.evaluate(() => { __CZ.cfg.simple = 0; }); await B('A'); ok(await scr() === 'title', 'controle: qualquer botão começa');
+await B('D'); ok(await p.evaluate(() => document.querySelector('.it.on').dataset.go) === 'versus', 'controle: direcional desce o menu'); await p.evaluate(() => { __PAD.axis(0, 0.9, 0, 0, 0, 0); run(0.1); __PAD.axis(0, 0, 0, 0, 0, 0); run(0.05); }); ok(await p.evaluate(() => document.querySelector('.it.on').dataset.go) === 'pratica', 'controle: analógico desce o menu'); await B('U');
+await B('A'); ok(await scr() === 'select', 'controle: A entra'); await B('R'); await B('R'); ok(await p.evaluate(() => __CZ.G.pick) === 1, 'controle: escolhe lutador'); await snap('p-selecao'); await B('A'); await B('A'); ok(await scr() === 'diff', 'controle: confirma os dois'); await B('R'); await B('R'); await snap('p-dif'); await B('A'); ok(await scr() === 'vs', 'controle: dificuldade');
+await p.evaluate(() => run(5.2)); ok(await p.evaluate(() => document.body.classList.contains('nopad') && getComputedStyle(document.querySelector('#pad')).display === 'none'), 'controle: botões da tela somem'); await snap('p-luta');
+const rs = () => p.evaluate(() => { const F = __CZ.G.fight; F.ai[1] = null; F.clearObjs(); F.cine = null; F.stop = 0; for (const [i, f] of F.f.entries()) { f.reset(); f.pos.set(0, 0, i ? 1.4 : 0); f.yaw = i ? Math.PI : 0; } run(0.05); }), me = f => p.evaluate(f);
+for (const [b, st, m] of [['X', 'atk', 'X golpeia'], ['Y', 'atk', 'Y chuta'], ['B', 'cast', 'B solta poder'], ['RB', 'dash', 'RB esquiva']]) { await rs(); const g = await p.evaluate(b => { __PAD.btn(b, 1); run(0.05); const s = __CZ.G.fight.f[0].st; __PAD.btn(b, 0); return s; }, b); ok(g === st, 'controle: ' + m + ' (' + g + ')'); }
+await rs(); ok(await me(() => { __PAD.btn('A', 1); run(0.15); __PAD.btn('A', 0); return __CZ.G.fight.f[0].y > 0.3; }), 'controle: A pula'); await rs(); ok(await me(() => { __PAD.axis(0, 0, 0, 0, 1, 0); run(0.1); const a = __CZ.G.fight.f[0].st; __PAD.axis(0, 0, 0, 0, 0, 0); run(0.1); return a === 'block' && __CZ.G.fight.f[0].st === 'idle'; }), 'controle: LT defende e solta');
+await rs(); ok(await me(() => { __CZ.G.fight.f[0].energy = 100; __PAD.axis(0, 0, 0, 0, 0, 1); run(0.1); __PAD.axis(0, 0, 0, 0, 0, 0); return !!__CZ.G.fight.cine; }), 'controle: RT solta o especial');
+await rs(); ok(await me(() => { __CZ.G.fight.f[1].pos.set(0, 0, 6); run(0.1); const a = __CZ.G.fight.f[0].pos.clone(); __PAD.axis(-0.9, 0, 0, 0, 0, 0); run(0.5); __PAD.axis(0, 0, 0, 0, 0, 0); return __CZ.G.fight.f[0].pos.distanceTo(a) > 0.8; }), 'controle: analógico anda');
+await rs(); ok(await me(() => { __PAD.btn('X', 1); let m = 0; for (let i = 0; i < 100; i++) { run(1 / 60); m = Math.max(m, __CZ.G.fight.f[0].combo); } __PAD.btn('X', 0); return m; }) >= 4, 'controle: segurar X emenda combo');
+await B('START'); ok(await scr() === 'pause', 'controle: Start pausa'); await B('D'); await B('D'); await snap('p-pausa'); await B('START'); ok(await scr() === 'hud', 'controle: Start volta'); await p.touchscreen.tap(400, 300); ok(await p.evaluate(() => !document.body.classList.contains('nopad')), 'tocar na tela traz os botões de volta');
+}
 if (part === 'arcade') {
 // arcade completo com vitória forçada
 const arc = await p.evaluate(() => { const C = __CZ; C.G.fight = null; C.fx.clear(); C.cfg.boss = 0; C.select('arcade'); C.confirmPick(); document.querySelector('[data-d="1"]').click(); let g = 0, log = []; while (g++ < 4000) { run(0.25); if (C.G.scr === 'hud' && C.G.phase === 'fight') { const b = C.G.fight.f[1]; b.inv = 0; b.st = 'idle'; b.guard = 0; C.G.fight.hurt(b, C.G.fight.f[0], { dmg: 3000, dir: b.pos.clone().normalize() }); } if (C.G.scr === 'res') { const x = document.querySelector('#res [data-p=next]'); log.push(document.querySelector('#res h2').textContent); if (!x) break; x.click(); } } return [log, C.cfg.boss]; }); console.log(arc); ok(arc[0].length === 5 && arc[1] === 1, 'arcade: 5 lutas e chefe liberado'); await snap('8-final');
-await p.evaluate(() => { document.querySelector('#res [data-p=menu]').click(); document.querySelector('[data-go=opcoes]').click(); }); await snap('9-opcoes');
+await p.evaluate(() => { document.querySelector('#res [data-p=menu]').click(); }); ok(await p.evaluate(() => __CZ.G.scr === 'title'), 'volta ao menu');
 }
 ok(!errs.length, 'sem erros de página ' + errs.slice(0, 4).join('\n')); await b.close();

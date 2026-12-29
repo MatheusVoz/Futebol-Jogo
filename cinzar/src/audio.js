@@ -36,12 +36,12 @@ const FX = {
   ok: t => { tone(sfxG, t, 'triangle', 440, 440, 0.09, 0.3); tone(sfxG, t + 0.07, 'triangle', 660, 660, 0.16, 0.3); },
   charge: t => { tone(sfxG, t, 'sawtooth', 70, 460, 0.8, 0.2, 0.3); noise(sfxG, t, 'bandpass', 300, 4200, 0.8, 0.3, 2); },
   boom: t => { tone(sfxG, t, 'sine', 95, 24, 0.85, 1); noise(sfxG, t, 'lowpass', 1700, 70, 0.75, 0.9); },
-  lume: t => { for (let i = 0; i < 5; i++) tone(sfxG, t + i * 0.05, 'sine', 1100 + i * 130, 1900, 0.13, 0.16); },
-  bumbo: t => { tone(sfxG, t, 'sine', 125, 42, 0.5, 1); noise(sfxG, t, 'bandpass', 900, 300, 0.09, 0.5); },
-  cipo: t => { noise(sfxG, t, 'bandpass', 260, 1100, 0.32, 0.8, 4); tone(sfxG, t, 'sawtooth', 75, 140, 0.25, 0.2); },
-  mare: t => noise(sfxG, t, 'lowpass', 400, 2600, 0.75, 0.65),
-  orbita: t => { tone(sfxG, t, 'sine', 330, 52, 0.75, 0.5); tone(sfxG, t, 'sine', 337, 55, 0.75, 0.4); },
-  ferrugem: t => { noise(sfxG, t, 'lowpass', 900, 200, 0.4, 0.8); tone(sfxG, t, 'sawtooth', 115, 48, 0.35, 0.3); },
+  vidra: t => { for (let i = 0; i < 5; i++) tone(sfxG, t + i * 0.05, 'sine', 1100 + i * 130, 1900, 0.13, 0.16); },
+  badalo: t => { for (const [f, v, d] of [[98, 0.7, 1.3], [196, 0.35, 1.1], [235, 0.25, 0.9], [294, 0.2, 0.7], [523, 0.12, 0.5]]) tone(sfxG, t, 'sine', f, f * 0.985, d, v); noise(sfxG, t, 'bandpass', 900, 300, 0.09, 0.5); },
+  guara: t => { tone(sfxG, t, 'sawtooth', 190, 70, 0.4, 0.35); tone(sfxG, t, 'sawtooth', 143, 60, 0.4, 0.25); noise(sfxG, t, 'bandpass', 900, 300, 0.35, 0.5, 3); },
+  arraia: t => noise(sfxG, t, 'lowpass', 400, 2600, 0.75, 0.65),
+  veu: t => { tone(sfxG, t, 'sine', 330, 52, 0.75, 0.5); tone(sfxG, t, 'sine', 337, 55, 0.75, 0.4); },
+  zarkun: t => { noise(sfxG, t, 'lowpass', 900, 200, 0.4, 0.8); tone(sfxG, t, 'sawtooth', 115, 48, 0.35, 0.3); },
   bell: t => { for (const [f, g] of [[220, 0.4], [447, 0.25], [671, 0.15], [1190, 0.08]]) tone(sfxG, t, 'sine', f, f * 0.995, 1.5, g); },
 };
 export function sfx(n) { if (ac && ac.state === 'running' && FX[n]) FX[n](ac.currentTime + 0.001); }

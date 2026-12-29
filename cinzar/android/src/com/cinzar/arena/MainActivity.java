@@ -6,6 +6,9 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.DisplayCutout;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -124,6 +127,58 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
+    }
+
+    private String lastAxes = "";
+
+    private static String padName(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "A";
+            case KeyEvent.KEYCODE_BUTTON_B: return "B";
+            case KeyEvent.KEYCODE_BUTTON_X: return "X";
+            case KeyEvent.KEYCODE_BUTTON_Y: return "Y";
+            case KeyEvent.KEYCODE_BUTTON_L1: return "LB";
+            case KeyEvent.KEYCODE_BUTTON_R1: return "RB";
+            case KeyEvent.KEYCODE_BUTTON_L2: return "LT";
+            case KeyEvent.KEYCODE_BUTTON_R2: return "RT";
+            case KeyEvent.KEYCODE_BUTTON_START: return "START";
+            case KeyEvent.KEYCODE_DPAD_UP: return "U";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "D";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "L";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "R";
+            default: return null;
+        }
+    }
+
+    private static boolean fromPad(int source) {
+        return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+            || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    private void js(String code) { if (web != null) web.evaluateJavascript("window.__PAD&&__PAD." + code, null); }
+
+    /** Controle Bluetooth/USB: os botões vão direto para o jogo. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        String n = padName(e.getKeyCode());
+        if (n != null && (n.length() > 1 || "ABXY".contains(n) || fromPad(e.getSource()))) {
+            if (e.getRepeatCount() == 0) js("btn('" + n + "'," + (e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0) + ")");
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (fromPad(e.getSource()) && e.getAction() == MotionEvent.ACTION_MOVE) {
+            float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            String a = String.format(Locale.US, "axis(%.2f,%.2f,%.0f,%.0f,%.1f,%.1f)", e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+                e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y), lt, rt);
+            if (!a.equals(lastAxes)) { lastAxes = a; js(a); }
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(e);
     }
 
     /** Botão "voltar": o jogo decide (pausa/fecha menu); na tela de título, sai. */
