@@ -35,8 +35,10 @@ export class Fight {
   foe(f) { return this.f[f === this.f[0] ? 1 : 0]; }
   dist() { return Math.hypot(this.f[0].pos.x - this.f[1].pos.x, this.f[0].pos.z - this.f[1].pos.z); }
   resetRound() { this.clearObjs(); this.f.forEach(f => f.reset()); this.stop = 0; this.cine = null; this.slowT = 0; }
-  clearObjs() { for (const o of this.objs) if (o.m) this.scene.remove(o.m); this.objs = []; }
-  dispose() { this.clearObjs(); this.f.forEach(f => this.scene.remove(f.rig.root)); }
+  // tira da cena e libera a memória de vídeo do que foi criado só para este poder
+  drop(o) { if (!o.m) return; this.scene.remove(o.m); const keep = new Set([...Object.values(this.fx.geos), this.shGeo, this.rkGeo]); o.m.traverse(q => { if (!q.isMesh) return; q.material.dispose(); if (!keep.has(q.geometry) && !q.geometry.userData.fixa) q.geometry.dispose(); }); }
+  clearObjs() { for (const o of this.objs) this.drop(o); this.objs = []; }
+  dispose() { this.clearObjs(); this.f.forEach(f => { this.scene.remove(f.rig.root); f.rig.dispose(); }); }
 
   update(dt) {
     if (this.stop > 0) { this.stop -= dt; dt *= 0.04; }
@@ -52,7 +54,7 @@ export class Fight {
     const [a, b] = this.f, dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 0.01, m = a.r + b.r + 0.12;
     if (d < m && Math.abs(a.y - b.y) < 1.3 && a.st !== 'down' && b.st !== 'down') { const p = (m - d) / 2 / d; a.pos.x -= dx * p; a.pos.z -= dz * p; b.pos.x += dx * p; b.pos.z += dz * p; }
     for (const f of this.f) { const r = Math.hypot(f.pos.x, f.pos.z); if (r > ARENA_R) { f.pos.x *= ARENA_R / r; f.pos.z *= ARENA_R / r; const nx = f.pos.x / ARENA_R, nz = f.pos.z / ARENA_R, v = f.vel.x * nx + f.vel.z * nz; if (f.st === 'fly' && v > 3 && !f.bounced) { f.bounced = true; f.vel.x -= nx * v * 1.7; f.vel.z -= nz * v * 1.7; f.vy = Math.max(f.vy, 6); if (f.hp > 0) f.hp = Math.max(1, f.hp - 25); this.stop = 0.09; this.fx.shake = Math.max(this.fx.shake, 0.4); sfx('heavy'); this.fx.star(f.chest(), 0xffffff, 1); this.fx.burst(f.chest(), 0xffd23e, 18, 7); this.ev('wall', f); } } }
-    for (const o of [...this.objs]) { o.t += dt; if (o.up(o, dt) === false || o.t > o.life) { if (o.m) this.scene.remove(o.m); this.objs.splice(this.objs.indexOf(o), 1); } }
+    for (const o of [...this.objs]) { o.t += dt; if (o.up(o, dt) === false || o.t > o.life) { this.drop(o); this.objs.splice(this.objs.indexOf(o), 1); } }
   }
 
   step(f, dt) {
@@ -167,7 +169,7 @@ export class Fight {
 
   // ---------------------------------------------------------- objetos de poder
   add(o) { o.t = 0; if (o.m) this.scene.add(o.m); this.objs.push(o); return o; }
-  glow(geo, color, op = 0.85) { return new THREE.Mesh(typeof geo === 'string' ? this.fx.geos[geo] : geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); }
+  glow(geo, color, op = 0.85) { return new THREE.Mesh(typeof geo === 'string' ? this.fx.geos[geo] : geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false })); }
   near(t, p, r) { const c = Math.max(t.y, Math.min(t.y + t.h, p.y)); return (t.pos.x - p.x) ** 2 + (t.pos.z - p.z) ** 2 < (r + t.r) ** 2 && Math.abs(c - p.y) < r + 0.1; }
   shot(f, pos, vel, o) {
     const m = o.m || (o.shard ? new THREE.Mesh(this.shGeo ||= boltGeo(), new THREE.MeshBasicMaterial({ color: f.def.color, fog: false })) : this.glow('ball', o.color || f.def.color)), foe = this.foe(f); m.scale.setScalar(o.r); m.position.copy(pos);
@@ -206,7 +208,7 @@ export class Fight {
     if (id === 'tobias') { this.wave(f, { r: 9.5, speed: 11, h: 0.95, dmg: 95 }); this.fx.shake = 0.35; }
     if (id === 'maia') { let n = 0; const from = this.dist(); f.vy = Math.min(5.2, 2.6 + from * 0.35); f.y = 0.02; this.add({ life: 1, threat: f, up: (q, dt) => { const to = V(foe.pos.x - f.pos.x, 0, foe.pos.z - f.pos.z), l = to.length(); to.normalize(); if (['hit', 'fly', 'down'].includes(f.st)) return false; if (l > 1.35 && !n) { f.vel.copy(to.multiplyScalar(17)); this.fx.part(f.pos.x, f.y + rand(0.4, 1.4), f.pos.z, 0, 0, 0, 0.35, 0.55, f.def.color); if (q.t > 0.62) return false; return; } f.vel.set(0, 0, 0); f.vy = Math.min(f.vy, 0); if (q.t < (q.next || 0)) return; q.next = q.t + 0.11; n++; const ch = foe.chest(); this.fx.slash(ch, f.yaw, n % 2 ? 0xffb060 : 0xffffff, 1.7, n % 2 ? 0.7 : -0.7); sfx('whoosh'); this.hurt(foe, f, { dmg: n > 2 ? 46 : 28, stun: 0.5, heavy: n > 2, down: n > 2, knock: n > 2 ? 7 : 0.3, dir: to, stop: 0.03 }); if (n > 2) return false; } }); }
     if (id === 'marina') {
-      const w = this.glow(new THREE.CylinderGeometry(1.7, 2.1, 2.1, 24, 1, true, -0.8, 1.6).translate(0, 1.05, -1.5), 0x2fa8ff, 0.6), foam = this.glow(new THREE.TorusGeometry(1.72, 0.13, 8, 24, 1.6).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2 - 0.8 + Math.PI).translate(0, 2.1, -1.5), 0xeaffff, 0.9); foam.rotation.y = 0; w.add(foam); w.position.set(f.pos.x + d.x, 0, f.pos.z + d.z); w.rotation.y = f.yaw; let done = false;
+      const w = this.glow(new THREE.CylinderGeometry(1.7, 2.1, 2.1, 24, 1, true, -0.8, 1.6).translate(0, 1.05, -1.5), 0x2fa8ff, 0.6), foam = this.glow(new THREE.TorusGeometry(1.72, 0.13, 8, 24, 1.6).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2 - 0.8).translate(0, 2.1, -1.5), 0xeaffff, 0.9); foam.rotation.y = 0; w.add(foam); w.position.set(f.pos.x + d.x, 0, f.pos.z + d.z); w.rotation.y = f.yaw; let done = false;
       this.add({ m: w, life: 1.25, threat: f, up: (q, dt) => { w.position.addScaledVector(d, dt * 11.5); w.scale.y = Math.min(1, q.t * 5) * Math.min(1, (1.25 - q.t) * 4); for (let i = 0; i < 4; i++) { const s = rand(-1.6, 1.6); this.fx.part(w.position.x + side.x * s, rand(0.1, 2.1), w.position.z + side.z * s, d.x * 3, rand(0, 3), d.z * 3, 0.4, 0.34, i ? 0x3fc8ff : 0xffffff, -8); } const rx = foe.pos.x - w.position.x, rz = foe.pos.z - w.position.z; if (!done && Math.abs(rx * d.x + rz * d.z) < 0.8 && Math.abs(rx * side.x + rz * side.z) < 1.85 && foe.y < 1.7) done = this.hurt(foe, f, { dmg: 88, heavy: 1, down: 1, knock: 11, dir: d.clone() }); } });
     }
     if (id === 'dante') {

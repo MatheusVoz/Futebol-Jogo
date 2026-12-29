@@ -39,6 +39,10 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // telas de 90/120 Hz: pede 60 para o celular não gastar força à toa nem esquentar
+        WindowManager.LayoutParams hz = w.getAttributes();
+        hz.preferredRefreshRate = 60f;
+        w.setAttributes(hz);
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
         if (Build.VERSION.SDK_INT >= 28) {
             // ocupa também a faixa da câmera frontal: sem tarja preta na lateral
@@ -48,6 +52,7 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setBackgroundColor(Color.rgb(18, 21, 28));
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);

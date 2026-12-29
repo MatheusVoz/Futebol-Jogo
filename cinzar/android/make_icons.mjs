@@ -1,10 +1,10 @@
-// Ícone do app: Zeca gritando e dando um soco, com contorno de adesivo, sobre uma explosão de quadrinho. Gera o adaptável (Android 8+) e os comuns.
+// Ícone do app: Tobias gritando e dando um soco, com contorno de adesivo, sobre uma explosão de quadrinho. Gera o adaptável (Android 8+) e os comuns.
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright'); const out = process.argv[2];
 const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();
 await p.goto('file://' + path.resolve('dist/index.html') + '#arte'); await p.waitForFunction(() => window.__CZ, null, { timeout: 60000 });
 const r = await p.evaluate(async () => {
-  __CZ.G.manual = true; const i = new Image(); i.src = __CZ.poster(__CZ.ROSTER[0]); await i.decode(); const o = {}, N = 864, mk = (w, f) => { const k = document.createElement('canvas'); k.width = k.height = w; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; f(x); return k; };
+  __CZ.G.manual = true; const i = new Image(); i.src = __CZ.poster(__CZ.ROSTER[2]); await i.decode(); const o = {}, N = 864, mk = (w, f) => { const k = document.createElement('canvas'); k.width = k.height = w; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; f(x); return k; };
   // fundo: raios roxos e uma explosão atrás do lutador
   const bg = mk(N, x => { x.fillStyle = '#3a1466'; x.fillRect(0, 0, N, N); x.translate(N / 2, N / 2); x.fillStyle = '#5a1f8f'; for (let a = 0; a < 14; a++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, N, a * Math.PI / 7, a * Math.PI / 7 + Math.PI / 14); x.fill(); }
     // explosão de quadrinho em duas camadas

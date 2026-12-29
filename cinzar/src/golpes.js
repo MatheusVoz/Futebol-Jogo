@@ -60,13 +60,13 @@ export function stepEsp(F, f, dt) {
 }
 
 const G = {};
-const mat = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, fog: false, ...o });
+const fixa = g => { g.userData.fixa = 1; return g; }, mat = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, fog: false, ...o });
 function crescent() { const s = new THREE.Shape(); s.absarc(0, 0, 1, -1.25, 1.25, false); s.absarc(-0.75, 0, 1.12, 0.95, -0.95, true); return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }).translate(-0.4, 0, -0.06).rotateY(-Math.PI / 2); }
 function fistGeo() { const g = new THREE.Group(), b = new THREE.SphereGeometry(1, 16, 12), v = mat(0xb48cff), k = mat(0x3a1a78); const m = new THREE.Mesh(b, v), o = new THREE.Mesh(b, mat(0x1a0c38, { side: THREE.BackSide })), th = new THREE.Mesh(b, mat(0x8a5cf0)), cu = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.6, 16).rotateX(Math.PI / 2), k); m.scale.set(1, 0.95, 1.15); o.scale.set(1.1, 1.05, 1.27); th.scale.set(0.42, 0.42, 0.6); th.position.set(-0.75, 0.3, 0.2); cu.position.z = -1.15; g.add(m, o, th, cu); return g; }
 // projétil da meia-lua: cada lutador tem o seu
 function bolt(F, f) {
   const id = f.def.id, d = f.fwd(), c = f.chest().addScaledVector(d, 0.75), col = f.def.color; sfx(id === 'tobias' ? 'whoosh' : id);
   const O = { zeca: { v: 17, r: 0.3, shard: 1, h: { dmg: 58, stun: 0.55, knock: 4 } }, maia: { v: 14.5, r: 0.55, h: { dmg: 60, stun: 0.5, knock: 5 } }, tobias: { v: 11, r: 0.5, g: 9, up: 3.3, boom: 1.1, h: { dmg: 80, heavy: 1, down: 1, knock: 6 } }, marina: { v: 11.5, r: 0.46, h: { dmg: 66, heavy: 1, down: 1, knock: 8 } }, dante: { v: 13.5, r: 0.42, h: { dmg: 64, stun: 0.6, knock: 6, heavy: 1 } }, barao: { v: 12.5, r: 0.5, color: 0xff6a20, boom: 1.2, h: { dmg: 66, heavy: 1, down: 1, knock: 6 } } }[id];
-  let m; if (id === 'maia') m = new THREE.Mesh(G.cr ||= crescent(), mat(0xffa040)); if (id === 'dante') m = fistGeo(); if (id === 'tobias') { m = new THREE.Mesh(G.rk ||= new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x9a8f80, flatShading: true })); }
+  let m; if (id === 'maia') m = new THREE.Mesh(G.cr ||= fixa(crescent()), mat(0xffa040)); if (id === 'dante') m = fistGeo(); if (id === 'tobias') { m = new THREE.Mesh(G.rk ||= fixa(new THREE.IcosahedronGeometry(1, 0)), new THREE.MeshLambertMaterial({ color: 0x9a8f80, flatShading: true })); }
   F.shot(f, c, d.clone().multiplyScalar(O.v).setY(O.up || 0), { ...O, m, life: 1.7, clash: 1, spinZ: id === 'tobias' ? 9 : 0, trail: id === 'tobias' ? 0xc8a070 : id === 'maia' ? 0xff7a1a : undefined }); F.fx.flash(c, O.color || col, 0.6, 0.14);
 }

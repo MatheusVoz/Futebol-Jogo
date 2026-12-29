@@ -6,6 +6,7 @@ import kn from '../node_modules/@fontsource/knewave/files/knewave-latin-400-norm
 import { ROSTER, byId, Rig, POSES, MOODS, MOVES } from './fighters.js';
 import { buildArena } from './arena.js';
 import { FX } from './fx.js';
+import { Placar } from './placar.js';
 import { Fight, Fighter, AI, HP, POWER_COST } from './fight.js';
 import { ICON, HELP, CMDI } from './ui.js';
 import { ESP, CMD, zone, Comando } from './golpes.js';
@@ -15,19 +16,21 @@ for (const [u, w, n] of [[f5, 500, 'Saira'], [f8, 800, 'Saira'], [kn, 400, 'Knew
 const $ = s => document.querySelector(s), LEVELS = ['Fácil', 'Normal', 'Difícil', 'Brutal'], V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------ opções salvas
-const cfg = { simple: 1, level: 1, rounds: 2, time: 90, music: 3, sfx: 4, quality: 1, shake: 1, vibra: 1, view: 0, boss: 0, best: 0 };
+const cfg = { simple: 1, level: 1, rounds: 2, time: 90, music: 3, sfx: 4, quality: 1, shake: 1, vibra: 1, view: 0, boss: 0, best: 0, fps: 0, nit: 1 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('cinzar') || '{}')); } catch { /* sem armazenamento */ }
 const save = () => { try { localStorage.setItem('cinzar', JSON.stringify(cfg)); } catch { /* idem */ } };
 
 // #arte: modo da ferramenta que prerenderiza retratos e pôsteres (tools/arte.mjs)
 const ARTE = location.hash === '#arte';
-const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: cfg.quality > 0, alpha: ARTE, powerPreference: 'high-performance' });
-R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 2, 0.1, 400), fx = new FX(scene); fx.cam = cam;
-let auto = 1, arena;
+const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, stencil: true, alpha: ARTE, powerPreference: 'high-performance' });
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 2, 0.1, 400), fx = new FX(scene), placar = new Placar(scene); fx.cam = cam;
+if (!(cfg.v >= 17)) { cfg.quality = 1; cfg.nit = 1; cfg.v = 17; } // a 1.7 refez os gráficos: começa de novo no Médio
+cfg.nit = Math.min(1, cfg.nit / 0.84); // a cada abertura tenta um degrau mais nítido
+let arena;
 function size() {
-  const w = innerWidth, h = innerHeight, q = [0.75, 1.1, 1.6][cfg.quality]; R.setPixelRatio(Math.max(0.5, Math.min(devicePixelRatio || 1, q) * auto)); R.setSize(w, h, false);
-  cam.aspect = w / h; cam.updateProjectionMatrix(); fx.mat.uniforms.h.value = h * R.getPixelRatio() * 1.05; arena.sun.castShadow = cfg.quality > 1;
+  // nitidez pelo total de pontos na tela, para dar o mesmo peso em qualquer celular
+  const w = innerWidth, h = innerHeight, q = Math.sqrt([0.52e6, 1.0e6, 1.9e6][cfg.quality] / (w * h)); R.setPixelRatio(Math.min(devicePixelRatio || 1, q) * cfg.nit); R.setSize(w, h, false);
+  cam.aspect = w / h; cam.updateProjectionMatrix(); fx.mat.uniforms.h.value = h * R.getPixelRatio() * 1.05; if (U && G.fight) placeBars();
   const s = window.__SAFE || { l: 0, r: 0 }; document.documentElement.style.setProperty('--sl', s.l + 'px'); document.documentElement.style.setProperty('--sr', s.r + 'px');
 }
 function applyCfg() { vol.music = cfg.music / 5; vol.sfx = cfg.sfx / 5; setVol(); size(); save(); }
@@ -67,7 +70,7 @@ function probe(d, yaw, mode, mood) {
 function poster(d) {
   const { s, c } = studio(), r = new Rig(d), z = d.scale; R.setPixelRatio(1); R.setSize(900, 900, false); R.setClearColor(0, 0); s.add(r.root); r.t = 1;
   r.update(1, { ...POSES.stance, sp: [0.12, 0.25, 0], hd: [0.02, -0.3, 0.12], aR: [-0.62, 0, 0.1], eR: -1.75, aL: [-0.5, 0, -0.1], eL: -1.8 }, 99, null, 'roar'); r.root.updateMatrixWorld(true);
-  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); c.fov = 46; c.updateProjectionMatrix(); c.position.set(h.x - 0.08 * z, h.y + 0.12 * z, h.z + 1.42 * z); c.lookAt(h.x - 0.05 * z, h.y + 0.07 * z, h.z); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
+  const h = r.j.hd.getWorldPosition(V(0, 0, 0)); c.fov = 46; c.updateProjectionMatrix(); c.position.set(h.x - 0.08 * z, h.y + 0.1 * z, h.z + 1.2 * z); c.lookAt(h.x - 0.05 * z, h.y + 0.02 * z, h.z); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
 }
 function drawFace(d) {
     const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
@@ -77,7 +80,7 @@ function drawFace(d) {
 // ------------------------------------------------------------ estado
 const G = { scr: '', mode: 'arcade', fight: null, show: [], pick: 0, sel: [0, 1], step: 0, stage: 0, order: [], wins: [0, 0], round: 1, clock: 90, phase: '', pt: 0, slow: 1, t: 0, side: 0, punch: 0, dummy: 'idle' };
 function show(id) { G.scr = id; document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (id === 'pause' && e.id === 'hud'))); }
-function clearShow() { for (const r of G.show) scene.remove(r.root); G.show = []; }
+function clearShow() { for (const r of G.show) { scene.remove(r.root); r.dispose(); } G.show = []; }
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
 function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.hold = pose; scene.add(r.root); G.show.push(r); return r; }
 
@@ -124,7 +127,9 @@ function versus() {
   setTimeout(() => warm(a, b), 160); sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
 }
 // monta os dois lutadores escondidos atrás da tela de confronto, para a luta começar sem engasgo
-function warm(a, b) { if (G.scr !== 'vs' || G.manual) return; const q = [new Rig(a), new Rig(b)]; q.forEach((r, i) => { r.root.position.x = i ? 1 : -1; r.update(1, POSES.stance, 99); scene.add(r.root); }); cp.set(0, 1.5, 6); cam.position.copy(cp); cam.lookAt(0, 1, 0); R.render(scene, cam); q.forEach(r => scene.remove(r.root)); }
+function warm(a, b) { if (G.scr !== 'vs' || G.manual) return; const q = [new Rig(a), new Rig(b)]; q.forEach((r, i) => { r.root.position.x = i ? 1 : -1; r.update(1, POSES.stance, 99); scene.add(r.root); }); cp.set(0, 1.5, 6); cam.position.copy(cp); cam.lookAt(0, 1, 0); q.forEach(r => { r.sh.visible = true; }); const t = ensaio(); scene.add(t); fx.part(0, 1, 0, 0, 0, 0, 0.01, 0.1, 0); fx.update(0.001); placar.m.visible = true; R.render(scene, cam); placar.m.visible = false; scene.remove(t); q.forEach(r => { scene.remove(r.root); r.dispose(); }); }
+// uma amostra de cada tipo de material dos poderes, para nada ser preparado no meio da luta
+let ENS; function ensaio() { if (ENS) return ENS; const g = new THREE.IcosahedronGeometry(0.01, 0), B = o => new THREE.MeshBasicMaterial({ fog: false, ...o }), t = { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }; ENS = new THREE.Group(); for (const m of [B({}), B({ side: THREE.BackSide }), B(t), B({ ...t, blending: THREE.AdditiveBlending }), new THREE.MeshLambertMaterial({ flatShading: true })]) { const q = new THREE.Mesh(g, m); q.position.y = 1; ENS.add(q); } return ENS; }
 function startFight() {
   clearShow();
   const [a, b] = G.sel.map(i => new Fighter(ROSTER[i], 0)); b.side = 1; b.reset(); const boss = G.mode === 'arcade' && b.def.boss, lv = G.mode === 'arcade' ? Math.min(3, cfg.level + (G.stage > 2 ? 1 : 0)) : cfg.level;
@@ -149,24 +154,24 @@ const BTN3 = [['attack', 'Golpe', 18, 4, 3.5, '#e23b2a', '#b3261f'], ['magic', '
 const cmds = d => ESP[d.id].map(([n], i) => `<div>${CMDI[i]}<b>${n}</b></div>`).join('');
 let U = null;
 function buildHud() {
-  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${sheet(f[i].def)};background-size:${MK.length * 100}% 100%"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
+  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${sheet(f[i].def)};background-size:${MK.length * 100}% 100%"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"></div><div class="en"></div><div class="gd"></div></div></div>`;
   $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1" style="right:calc(var(--u)*${cfg.simple ? 30 : 41} + var(--sr))"></div><div id="msg"></div>${G.mode === 'pratica' ? `<div id="cmds">${cmds(f[0].def)}</div>` : ''}<div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, c2, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y};--kc:${c};--kd:${c2}" aria-label="${n}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<i>${n}</i></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
-  U = ['.l', '.r'].map(s => ({ pic: $(s + ' .pic'), lag: $(s + ' .lag'), now: $(s + ' .now'), hp: $(s + ' .hp'), en: $(s + ' .en'), e: $(s + ' .en i'), g: $(s + ' .gd i'), w: [...document.querySelectorAll(s + ' .wins s')] }));
-  U.b1 = $(cfg.simple ? '[data-k=magic]' : '[data-k=power]'); U.b2 = $('[data-k=ult]'); U.b2?.classList.add('off'); bindPad(); $('#pz').onclick = pause;
+  U = ['.l', '.r'].map(s => ({ pic: $(s + ' .pic'), hits: 0, b: ['.hp', '.en', '.gd'].map(q => $(s + ' ' + q)), w: [...document.querySelectorAll(s + ' .wins s')] }));
+  U.b1 = $(cfg.simple ? '[data-k=magic]' : '[data-k=power]'); U.b2 = $('[data-k=ult]'); U.b2?.classList.add('off'); bindPad(); $('#pz').onclick = pause; placeBars();
 }
+function placeBars() { placar.place(U.map(u => u.b)); }
 // só mexe na página quando o valor muda
-const put = (o, k, v, f) => { if (o[k] !== v) { o[k] = v; f(v); } }, sx = (u, k, e, v) => put(u, '_' + k, Math.round(v * 250) / 250, q => { e.style.transform = `scaleX(${q})`; });
+const put = (o, k, v, f) => { if (o[k] !== v) { o[k] = v; f(v); } };
 function drawHud() {
-  const f = G.fight.f;
+  const f = G.fight.f; placar.set(f.map(p => [p.shownHp / HP, p.hp / HP, p.energy / 100, Math.max(0, p.guard) / 100]));
   f.forEach((p, i) => {
     const u = U[i]; put(u, 'm', p.rig.mood, m => { u.pic.style.backgroundPosition = `${Math.max(0, MK.indexOf(m)) / (MK.length - 1) * 100}% 0`; u.pic.classList.toggle('ouch', m === 'hurt' || m === 'fear'); });
-    sx(u, 'lag', u.lag, p.shownHp / HP); sx(u, 'now', u.now, p.hp / HP); sx(u, 'en', u.e, p.energy / 100); sx(u, 'g', u.g, Math.max(0, p.guard) / 100);
-    put(u, 'low', p.hp < HP * 0.25, v => u.hp.classList.toggle('low', v)); put(u, 'full', p.energy >= 100, v => u.en.classList.toggle('full', v)); put(u, 'win', G.wins[i], v => u.w.forEach((s, k) => s.classList.toggle('on', k < v))); if (p.comboT <= 0) put(u, 'hits', 0, () => $('#h' + i).classList.remove('on')); else u.hits = 1;
+    put(u, 'win', G.wins[i], v => u.w.forEach((s, k) => s.classList.toggle('on', k < v))); if (p.comboT <= 0) put(u, 'hits', 0, () => $('#h' + i).classList.remove('on')); else u.hits = 1;
   });
   put(U, 'clk', G.mode === 'pratica' || !cfg.time ? '∞' : Math.ceil(Math.max(0, G.clock)), v => { $('#clock').textContent = v; });
   const e = f[0].energy, rdy = e >= 100, off = e < POWER_COST; if (document.body.classList.contains('nopad')) return;
-  if (cfg.simple) { const m = U.b1; put(U, 'e', Math.round(e / 2) * 2, v => m.style.setProperty('--e', v + '%')); put(U, 'off', off, v => m.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { m.classList.toggle('rdy', v); m.setAttribute('aria-label', v ? 'Especial' : 'Poder'); m.querySelector('i').textContent = v ? 'Especial' : 'Poder'; }); return; }
-  put(U, 'e', Math.round(e / 2) * 2, v => U.b1.style.setProperty('--e', v + '%')); put(U, 'off', off, v => U.b1.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { U.b2.classList.toggle('off', !v); U.b2.classList.toggle('rdy', v); });
+  if (cfg.simple) { const m = U.b1; put(U, 'e', Math.round(e / 5) * 5, v => m.style.setProperty('--e', v + '%')); put(U, 'off', off, v => m.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { m.classList.toggle('rdy', v); m.setAttribute('aria-label', v ? 'Especial' : 'Poder'); m.querySelector('i').textContent = v ? 'Especial' : 'Poder'; }); return; }
+  put(U, 'e', Math.round(e / 5) * 5, v => U.b1.style.setProperty('--e', v + '%')); put(U, 'off', off, v => U.b1.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { U.b2.classList.toggle('off', !v); U.b2.classList.toggle('rdy', v); });
 }
 
 // ------------------------------------------------------------ controles
@@ -263,9 +268,9 @@ function result(won) {
   $('#res').innerHTML = `<div class="menu"><h2>${h}</h2><p>${t}</p><button class="btn hot" data-p="${main[0]}">${main[1]}</button>${!won && G.mode !== 'pratica' ? '<button class="btn" data-p="dif">Mudar dificuldade</button>' : ''}<button class="btn" data-p="sel">Trocar lutador</button>${last ? '' : '<button class="btn dim" data-p="menu">Menu inicial</button>'}</div>`; show('res');
 }
 $('#res').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 're') versus(); if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
-const OPT = [['simple', 'Botões', ['Completo: 7', 'Simples: 3']], ['rounds', 'Vitórias para ganhar', { 1: '1 round', 2: '2 rounds', 3: '3 rounds' }], ['time', 'Tempo do round', { 60: '60 segundos', 90: '90 segundos', 0: 'Sem limite' }], ['music', 'Música', [0, 1, 2, 3, 4, 5]], ['sfx', 'Efeitos', [0, 1, 2, 3, 4, 5]], ['quality', 'Gráficos', ['Leve', 'Médio', 'Alto']], ['view', 'Câmera', ['De lado', 'Atrás']], ['shake', 'Tremor da câmera', ['Não', 'Sim']], ['vibra', 'Vibração', ['Não', 'Sim']]];
+const OPT = [['simple', 'Botões', ['Completo: 7', 'Simples: 3']], ['rounds', 'Vitórias para ganhar', { 1: '1 round', 2: '2 rounds', 3: '3 rounds' }], ['time', 'Tempo do round', { 60: '60 segundos', 90: '90 segundos', 0: 'Sem limite' }], ['music', 'Música', [0, 1, 2, 3, 4, 5]], ['sfx', 'Efeitos', [0, 1, 2, 3, 4, 5]], ['quality', 'Gráficos', ['Leve', 'Médio', 'Alto']], ['view', 'Câmera', ['De lado', 'Atrás']], ['shake', 'Tremor da câmera', ['Não', 'Sim']], ['vibra', 'Vibração', ['Não', 'Sim']], ['fps', 'Medidor de velocidade', ['Não', 'Sim']]];
 function options() { show('opts'); $('#opts').innerHTML = `<div class="menu"><h2>Opções</h2><button class="btn hot" data-o="back">Voltar</button></div><div class="opt">${OPT.map(([k, n, v]) => `<span>${n}</span><button data-o="${k}">${v[cfg[k]]}</button>`).join('')}</div>`; refocus(); }
-$('#opts').addEventListener('click', e => { const o = e.target.dataset.o; if (!o) return; if (o === 'back') { sfx('ok'); return title(); } const v = OPT.find(x => x[0] === o)[2], ks = Object.keys(v).map(Number); cfg[o] = ks[(ks.indexOf(cfg[o]) + 1) % ks.length]; auto = 1; applyCfg(); sfx('ui'); options(); });
+$('#opts').addEventListener('click', e => { const o = e.target.dataset.o; if (!o) return; if (o === 'back') { sfx('ok'); return title(); } const v = OPT.find(x => x[0] === o)[2], ks = Object.keys(v).map(Number); cfg[o] = ks[(ks.indexOf(cfg[o]) + 1) % ks.length]; if (o === 'quality') { cfg.nit = 1; medidor.reset(); } applyCfg(); sfx('ui'); options(); });
 $('#vs').addEventListener('click', () => { if (G.pt > 0.4) G.pt = 9; });
 $('#title').addEventListener('click', e => { const i = e.target.dataset.i; if (e.target.dataset.enter || (i && +i === mi)) return enterMenu(); if (i) { sfx('ui'); pickMenu(+i); } });
 function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'splash') return 'exit'; else if (G.scr === 'title') splash(); else if (G.scr === 'diff') { if (G.fight) title(); else { show('select'); drawSelect(); } } else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
@@ -311,18 +316,30 @@ function tick(dt) {
   for (const r of G.show) r.update(dt, r.hold, 6);
   if (G.scr !== 'pause') fx.update(dt * (G.fight?.stop > 0 ? 0.35 : G.slow));
 }
-let last = 0, slowN = 0;
-// telas de 120 Hz rodam a 60
+// Mede a velocidade de verdade e ajusta. Só tira nitidez se isso realmente acelerar; se não acelerar, devolve.
+// Se nem assim chegar perto de 60, trava em 30 certinhos: melhor que ficar oscilando.
+const medidor = {
+  n: 0, s: 0, prev: 0, half: false, hold: 0, fps: 0,
+  reset() { this.n = this.s = this.prev = 0; this.half = false; this.hold = 0; this.stop = false; },
+  frame(ms) {
+    if (ms > 200) return; this.n++; this.s += ms; if (this.n < 60) return; const a = this.s / this.n; this.n = this.s = 0; this.fps = Math.round(1000 / a); if (cfg.fps) this.show(a); if (this.hold-- > 0 || this.stop) return;
+    if (this.half) return;
+    if (this.prev) { if (a > this.prev * 0.93) { cfg.nit = Math.min(1, cfg.nit / 0.84); this.stop = true; if (this.prev > 23) this.half = true; size(); save(); this.prev = 0; this.hold = 1; return; } this.prev = 0; }
+    if (a > 19.5) { if (cfg.nit > 0.72) { this.prev = a; cfg.nit *= 0.84; size(); save(); this.hold = 1; } else if (a > 23) this.half = true; }
+  },
+  show(a) { let e = $('#fps'); if (!e) { e = document.createElement('div'); e.id = 'fps'; document.body.append(e); } const c = R.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); e.textContent = `${this.fps} quadros/s${this.half ? ' (trava 30)' : ''} | ${c.drawingBufferWidth}x${c.drawingBufferHeight} | conta ${this.cpu.toFixed(1)} ms | ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL).slice(0, 40) : ''}`; void a; }, cpu: 0,
+};
+let last = 0;
+// telas de 90 e 120 Hz rodam a no máximo 60
 function loop(t) {
-  requestAnimationFrame(loop); if (G.manual || t - last < 9.5) return; const raw = (t - last) / 1000; last = t; const dt = Math.min(0.05, Math.max(0.001, raw));
-  if (raw < 0.2 && G.scr === 'hud') { slowN = Math.max(0, slowN + (raw > 0.024 ? 1 : -1)); if (slowN > 40 && auto > 0.5) { auto *= 0.84; slowN = 0; size(); } }
-  tick(dt); draw(dt);
+  requestAnimationFrame(loop); if (G.manual || t - last < (medidor.half ? 29 : 14)) return; const raw = t - last; last = t;
+  if (G.scr === 'hud') medidor.frame(raw); const dt = Math.min(0.05, Math.max(0.001, raw / 1000)), c = performance.now(); tick(dt); draw(dt); medidor.cpu += (performance.now() - c - medidor.cpu) * 0.05;
 }
 const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how'];
-function draw(dt) { if (OPAQUE.includes(G.scr)) return; camera(dt); arena.shade(G.fight ? G.fight.f.map(f => f.rig) : G.show); arena.update(dt, G.t, G.fight ? G.fight.f[0].pos.clone().lerp(G.fight.f[1].pos, 0.5) : ct); if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
+function draw(dt) { if (OPAQUE.includes(G.scr)) return; camera(dt); arena.shade(G.fight ? G.fight.f.map(f => f.rig) : G.show); arena.update(dt, G.t); placar.m.visible = !!G.fight && (G.scr === 'hud' || G.scr === 'pause'); if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
 
 // sem tela de carregamento: a abertura já está no HTML e a arena se monta por trás dela
 arena = buildArena(scene); applyCfg(); addEventListener('resize', size); show('splash');
 if (ARTE) window.__ARTE = { drawFace, drawBust, drawSheet, drawCrew };
-window.__CZ = { poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R, st, cmd, camera, event };
+window.__CZ = { medidor, poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R, st, cmd, camera, event };
 requestAnimationFrame(loop);
