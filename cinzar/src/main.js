@@ -36,7 +36,7 @@ function studio() {
   return { s, c };
 }
 // corpo recortado para a tela de confronto
-const TOP = { vidra: 2.14, guara: 2.3, badalo: 2.42, arraia: 2.12, veu: 2.36, zarkun: 2.62 };
+const TOP = { faisca: 2.02, guara: 2.16, monolito: 1.8, barbatana: 2.12, eclipse: 2.14, zarkun: 2.36 };
 function bust(d, side) {
   const k = d.id + side; if (busts[k]) return busts[k]; const { s, c } = studio(), r = new Rig(d), z = d.scale, H = (d.boss ? 2.3 : 2.05) * z, y = TOP[d.id] * z - H / 2; R.setPixelRatio(1); R.setSize(720, 720, false); R.setClearColor(0, 0);
   s.add(r.root); r.update(1, d.boss ? POSES.slamT : side ? POSES.stance : POSES.block2, 99); r.root.rotation.y = side ? -0.62 : 0.62; c.fov = 28; c.updateProjectionMatrix(); c.position.set(0, y, H / 2 / Math.tan(0.2443)); c.lookAt(0, y, 0); R.render(s, c); busts[k] = R.domElement.toDataURL('image/png'); size(); return busts[k];
@@ -44,7 +44,7 @@ function bust(d, side) {
 // o elenco reunido para a tela de abertura
 function crew() {
   const { s, c } = studio(); R.setPixelRatio(1); R.setSize(1280, 1000, false); R.setClearColor(0, 0);
-  for (const [id, x, z, w, p] of [['zarkun', 0.1, -1.9, 0, 'slamT'], ['badalo', 1.75, -0.7, -0.45, 'slamT'], ['veu', -1.35, -0.9, 0.4, 'castB'], ['arraia', 1.25, 0.75, -0.5, 'stance'], ['guara', -0.95, 0.8, 0.5, 'stance'], ['vidra', 0.1, 1.5, 0.15, 'block2']]) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.update(1, POSES[p], 99); r.root.rotation.y = w; s.add(r.root); }
+  for (const [id, x, z, w, p] of [['zarkun', 0.1, -1.7, 0, 'slamT'], ['monolito', 1.85, -0.6, -0.45, 'slamT'], ['eclipse', -1.5, -0.7, 0.35, 'castB'], ['barbatana', 1.2, 0.8, -0.5, 'stance'], ['guara', -0.95, 0.85, 0.5, 'stance'], ['faisca', 0.12, 1.5, 0.15, 'block2']]) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.update(1, POSES[p], 99); r.root.rotation.y = w; s.add(r.root); }
   c.aspect = 1.28; c.fov = 26; c.updateProjectionMatrix(); c.position.set(0.1, 1.5, 9.1); c.lookAt(0.1, 1.62, 0); R.render(s, c); $('#crew').src = R.domElement.toDataURL('image/png'); size();
 }
 // render de conferência usado pelas ferramentas de teste
@@ -54,7 +54,7 @@ function probe(d, yaw, mode) {
 }
 function portrait(d) {
     const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
-    const h = r.j.hd.getWorldPosition(V(0, 0, 0)); const q = { badalo: 0.3, zarkun: 0.3 }[d.id] ?? 0.17; c.position.set(h.x, h.y + q, h.z + (d.boss ? 3.4 : 1.9)); c.lookAt(h.x, h.y + q, h.z); R.render(s, c); faces[d.id] = `url(${R.domElement.toDataURL('image/jpeg', 0.86)})`; s.remove(r.root);
+    const h = r.j.hd.getWorldPosition(V(0, 0, 0)); const q = { monolito: 0.12, zarkun: 0.32, guara: 0.24 }[d.id] ?? 0.19; c.position.set(h.x, h.y + q, h.z + (d.boss ? 3.4 : 1.9)); c.lookAt(h.x, h.y + q, h.z); R.render(s, c); faces[d.id] = `url(${R.domElement.toDataURL('image/jpeg', 0.86)})`; s.remove(r.root);
 }
 
 // ------------------------------------------------------------ estado
@@ -64,7 +64,7 @@ function clearShow() { for (const r of G.show) scene.remove(r.root); G.show = []
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
 function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.pose = pose; scene.add(r.root); G.show.push(r); return r; }
 
-const MENU = [['arcade', 'Arcade', 'vidra', 'Vença quatro rivais e derrube Zarkun, o devorador de planetas.'], ['versus', 'Versus CPU', 'guara', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'badalo', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'arraia', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'veu', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'zarkun', 'Botões, som, gráficos e tempo de luta.']];
+const MENU = [['arcade', 'Arcade', 'faisca', 'Vença quatro rivais e derrube Zarkun, o devorador de planetas.'], ['versus', 'Versus CPU', 'guara', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'monolito', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'barbatana', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'eclipse', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'zarkun', 'Botões, som, gráficos e tempo de luta.']];
 let mi = 0;
 function splash() { endFight(); clearShow(); show('splash'); }
 function start() { if (G.scr !== 'splash') return; sfx('ok'); title(); }
@@ -122,14 +122,13 @@ function event(k, f, heavy) {
 }
 
 // ------------------------------------------------------------ placar e botões
-const BTN = [['punch', 'Soco', 11, 3, 12.5, '#c93f2c'], ['kick', 'Chute', 10.5, 15.5, 7, '#c06a14'], ['jump', 'Pulo', 9.5, 14.5, 18.5], ['power', 'Poder', 10.5, 2.5, 15.2, '#2374a8'], ['ult', 'Especial', 10.5, 3, 27, '#8a6a00'], ['dash', 'Esquiva', 9, 26.5, 5], ['block', 'Defesa', 9.5, 25.5, 15.5]];
-BTN[0][4] = 3; BTN[0][3] = 3.5;
+const BTN = [['punch', 'Soco', 13, 4, 3.5, '#e23b2a', '#b3261f', 'atk'], ['kick', 'Chute', 12, 18.5, 3.5, '#f07a1c', '#c4570f', 'atk'], ['jump', 'Pulo', 10.5, 3.5, 19, '#3a86d8', '#2766ad'], ['power', 'Poder', 11.5, 16, 17.5, '#8a45e0', '#6730b3', 'en3'], ['ult', 'Especial', 10, 30, 28, '#8a45e0', '#6730b3'], ['dash', 'Esquiva', 10, 32.5, 3.5, '#2f9e6c', '#1f7a51'], ['block', 'Defesa', 10, 30, 15.6, '#3a86d8', '#2766ad']];
 // controle simples: três botões que fazem tudo
-const BTN3 = [['attack', 'Golpe', 18, 3, 3, '#c93f2c', 'huge'], ['magic', 'Poder', 14, 4.5, 23, '#7a3fc0', 'en3'], ['guard', 'Defesa', 13, 23, 3.5, '#2f6fb5']];
+const BTN3 = [['attack', 'Golpe', 19, 4, 4, '#e23b2a', '#b3261f', 'atk'], ['magic', 'Poder', 14, 13, 23.2, '#8a45e0', '#6730b3', 'en3'], ['guard', 'Defesa', 13, 26.5, 3.5, '#3a86d8', '#2766ad']];
 let U = null;
 function buildHud() {
   const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${faces[f[i].def.id]}"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
-  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1"></div><div id="msg"></div><div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y}${c ? ';--kc:' + c : ''}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<em>${n}</em></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
+  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1" style="right:calc(var(--u)*${cfg.simple ? 30 : 41} + var(--sr))"></div><div id="msg"></div><div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, c2, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y};--kc:${c};--kd:${c2}" aria-label="${n}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<i>${n}</i></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
   U = ['.l', '.r'].map(s => ({ lag: $(s + ' .lag'), now: $(s + ' .now'), hp: $(s + ' .hp'), en: $(s + ' .en'), e: $(s + ' .en i'), g: $(s + ' .gd i'), w: [...document.querySelectorAll(s + ' .wins s')] }));
   bindPad(); $('#pz').onclick = pause;
 }
@@ -137,8 +136,8 @@ function drawHud() {
   const f = G.fight.f;
   f.forEach((p, i) => { const u = U[i]; u.lag.style.transform = `scaleX(${p.shownHp / HP})`; u.now.style.transform = `scaleX(${p.hp / HP})`; u.hp.classList.toggle('low', p.hp < HP * 0.25); u.e.style.transform = `scaleX(${p.energy / 100})`; u.en.classList.toggle('full', p.energy >= 100); u.g.style.transform = `scaleX(${Math.max(0, p.guard) / 100})`; u.w.forEach((s, k) => s.classList.toggle('on', k < G.wins[i])); if (p.comboT <= 0) $('#h' + i).classList.remove('on'); });
   $('#clock').textContent = G.mode === 'pratica' || !cfg.time ? '∞' : Math.ceil(Math.max(0, G.clock));
-  if (cfg.simple) { const m = $('[data-k=magic]'), e = f[0].energy, r = e >= 100; m.style.setProperty('--e', e + '%'); m.classList.toggle('off', e < POWER_COST); if (m.classList.contains('rdy') !== r) { m.classList.toggle('rdy', r); m.querySelector('em').textContent = r ? 'Especial' : 'Poder'; } return; }
-  $('[data-k=power]').classList.toggle('off', f[0].energy < POWER_COST); const u = $('[data-k=ult]'); u.classList.toggle('off', f[0].energy < 100); u.classList.toggle('rdy', f[0].energy >= 100);
+  if (cfg.simple) { const m = $('[data-k=magic]'), e = f[0].energy, r = e >= 100; m.style.setProperty('--e', e + '%'); m.classList.toggle('off', e < POWER_COST); if (m.classList.contains('rdy') !== r) { m.classList.toggle('rdy', r); m.setAttribute('aria-label', r ? 'Especial' : 'Poder'); m.querySelector('i').textContent = r ? 'Especial' : 'Poder'; } return; }
+  $('[data-k=power]').style.setProperty('--e', f[0].energy + '%'); $('[data-k=power]').classList.toggle('off', f[0].energy < POWER_COST); const u = $('[data-k=ult]'); u.classList.toggle('off', f[0].energy < 100); u.classList.toggle('rdy', f[0].energy >= 100);
 }
 
 // ------------------------------------------------------------ controles
@@ -274,7 +273,7 @@ const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how'];
 function draw(dt) { camera(dt); arena.update(dt, G.t, G.fight ? G.fight.f[0].pos.clone().lerp(G.fight.f[1].pos, 0.5) : ct); if (G.fight && G.scr === 'hud') drawHud(); if (!OPAQUE.includes(G.scr)) R.render(scene, cam); }
 
 // carregamento em etapas, com progresso de verdade
-const TIPS = ['Segure Golpe para emendar o combo inteiro.', 'Um toque rápido em Defesa atravessa ataques e poderes.', 'Com a energia cheia, Poder vira o seu Especial.', 'Deslize o dedo para cima no Golpe para dar uma voadora.', 'O Bote do Guará cruza a arena num salto. Esquive para o lado!', 'Conecte um controle no celular: os botões da tela somem sozinhos.'];
+const TIPS = ['Segure o botão do punho para emendar o combo inteiro.', 'Um toque rápido no escudo atravessa ataques e poderes.', 'Quando o anel do poder se completa, ele vira o seu Especial.', 'Deslize o punho para cima para dar uma voadora.', 'O Bote do Guará cruza a arena num salto. Esquive para o lado!', 'Conecte um controle no celular: os botões da tela somem sozinhos.'];
 async function boot() {
   $('#tip').textContent = TIPS[Math.random() * TIPS.length | 0]; const [a, b] = document.querySelectorAll('#pct span'), n = ROSTER.length + 4; let i = 0;
   const step = async (t, f) => { a.textContent = t; await new Promise(r => setTimeout(r, 30)); await f(); i++; $('#prog i').style.transform = `scaleX(${i / n})`; b.textContent = Math.round(i / n * 100) + '%'; };

@@ -4,6 +4,9 @@ import { Rig, POSES, MOVES } from './fighters.js';
 import { ARENA_R } from './arena.js';
 import { sfx } from './audio.js';
 
+// raio em zigue-zague apontado para +Z
+function boltGeo() { const s = new THREE.Shape(); [[3, 0.1], [0.5, 1], [0.7, 0.3], [-3, 0.5], [-0.6, -0.8], [-0.7, -0.15]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15).rotateY(-Math.PI / 2); }
+
 export const HP = 1000, POWER_COST = 30;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -79,7 +82,7 @@ export class Fight {
       if (f.t > m.hit + 0.08 && I.dash > 0) this.dash(f, I);
       else if (f.t >= m.dur) { f.rig.spin = 0; f.set('idle'); }
     } else if (f.st === 'cast') {
-      f.vel.multiplyScalar(Math.max(0, 1 - dt * 10)); const slam = f.def.id === 'badalo' || f.def.id === 'zarkun';
+      f.vel.multiplyScalar(Math.max(0, 1 - dt * 10)); const slam = f.def.id === 'monolito' || f.def.id === 'zarkun';
       pose = f.castKind === 'after' ? POSES.slamB : f.t < 0.2 ? (slam ? POSES.slamA : POSES.castA) : (slam ? POSES.slamB : POSES.castB); rate = 22;
       if (f.castKind === 'power' && !f.didHit && f.t > 0.24) { f.didHit = true; this.power(f); }
       if (f.t > (f.castKind === 'after' ? 0.75 : 0.55)) f.set('idle');
@@ -146,8 +149,8 @@ export class Fight {
   glow(geo, color, op = 0.85) { return new THREE.Mesh(typeof geo === 'string' ? this.fx.geos[geo] : geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); }
   near(t, p, r) { const c = Math.max(t.y, Math.min(t.y + t.h, p.y)); return (t.pos.x - p.x) ** 2 + (t.pos.z - p.z) ** 2 < (r + t.r) ** 2 && Math.abs(c - p.y) < r + 0.1; }
   shot(f, pos, vel, o) {
-    const m = o.shard ? new THREE.Mesh(this.shGeo ||= new THREE.OctahedronGeometry(1, 0).scale(0.55, 0.3, 2.6), new THREE.MeshBasicMaterial({ color: f.def.color, transparent: true, opacity: 0.85, fog: false })) : this.glow('ball', o.color || f.def.color), foe = this.foe(f); m.scale.setScalar(o.r); m.position.copy(pos);
-    const core = new THREE.Mesh(this.fx.geos.ball, new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false })); core.scale.setScalar(0.55); if (o.shard) { core.geometry = this.shGeo; core.scale.setScalar(0.5); } m.add(core);
+    const m = o.shard ? new THREE.Mesh(this.shGeo ||= boltGeo(), new THREE.MeshBasicMaterial({ color: f.def.color, fog: false })) : this.glow('ball', o.color || f.def.color), foe = this.foe(f); m.scale.setScalar(o.r); m.position.copy(pos);
+    const core = new THREE.Mesh(this.fx.geos.ball, new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false })); core.scale.setScalar(0.55); if (o.shard) { core.geometry = this.shGeo; core.scale.set(2, 0.5, 0.92); } m.add(core);
     this.add({ m, life: o.life || 2.5, threat: f, up: (q, dt) => {
       if (o.delay && q.t < o.delay) return; if (o.g) vel.y -= o.g * dt;
       if (o.home && q.t < (o.homeT || 1.2)) { const s = vel.length(), w = foe.chest().sub(m.position).normalize().multiplyScalar(s); vel.lerp(w, Math.min(1, dt * o.home)).setLength(s); }
@@ -176,14 +179,14 @@ export class Fight {
   }
   power(f) {
     const foe = this.foe(f), d = f.fwd(), c = f.chest().addScaledVector(d, 0.6), side = V(d.z, 0, -d.x), id = f.def.id; sfx(id);
-    if (id === 'vidra') for (let i = -2; i <= 2; i++) this.shot(f, c.clone().addScaledVector(side, i * 0.2), d.clone().multiplyScalar(17).addScaledVector(side, i * 1.9), { r: 0.17, shard: 1, life: 1.1, home: 1.1, h: { dmg: 32, stun: 0.42, knock: 1.5 } });
-    if (id === 'badalo') { this.wave(f, { r: 9.5, speed: 11, h: 0.95, dmg: 95 }); this.fx.shake = 0.35; }
+    if (id === 'faisca') for (let i = -2; i <= 2; i++) this.shot(f, c.clone().addScaledVector(side, i * 0.2), d.clone().multiplyScalar(17).addScaledVector(side, i * 1.9), { r: 0.17, shard: 1, life: 1.1, home: 1.1, h: { dmg: 32, stun: 0.42, knock: 1.5 } });
+    if (id === 'monolito') { this.wave(f, { r: 9.5, speed: 11, h: 0.95, dmg: 95 }); this.fx.shake = 0.35; }
     if (id === 'guara') { let n = 0; const from = this.dist(); f.vy = Math.min(5.2, 2.6 + from * 0.35); f.y = 0.02; this.add({ life: 1, threat: f, up: (q, dt) => { const to = V(foe.pos.x - f.pos.x, 0, foe.pos.z - f.pos.z), l = to.length(); to.normalize(); if (['hit', 'fly', 'down'].includes(f.st)) return false; if (l > 1.35 && !n) { f.vel.copy(to.multiplyScalar(17)); this.fx.part(f.pos.x, f.y + rand(0.4, 1.4), f.pos.z, 0, 0, 0, 0.35, 0.55, f.def.color); if (q.t > 0.62) return false; return; } f.vel.set(0, 0, 0); f.vy = Math.min(f.vy, 0); if (q.t < (q.next || 0)) return; q.next = q.t + 0.11; n++; const ch = foe.chest(); this.fx.slash(ch, f.yaw, n % 2 ? 0xffb060 : 0xffffff, 1.7, n % 2 ? 0.7 : -0.7); sfx('whoosh'); this.hurt(foe, f, { dmg: n > 2 ? 46 : 28, stun: 0.5, heavy: n > 2, down: n > 2, knock: n > 2 ? 7 : 0.3, dir: to, stop: 0.03 }); if (n > 2) return false; } }); }
-    if (id === 'arraia') {
+    if (id === 'barbatana') {
       const w = this.glow(new THREE.CylinderGeometry(1.7, 2.1, 2.1, 24, 1, true, -0.8, 1.6).translate(0, 1.05, -1.5), 0x2fa8ff, 0.6), foam = this.glow(new THREE.TorusGeometry(1.72, 0.13, 8, 24, 1.6).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2 - 0.8 + Math.PI).translate(0, 2.1, -1.5), 0xeaffff, 0.9); foam.rotation.y = 0; w.add(foam); w.position.set(f.pos.x + d.x, 0, f.pos.z + d.z); w.rotation.y = f.yaw; let done = false;
       this.add({ m: w, life: 1.25, threat: f, up: (q, dt) => { w.position.addScaledVector(d, dt * 11.5); w.scale.y = Math.min(1, q.t * 5) * Math.min(1, (1.25 - q.t) * 4); for (let i = 0; i < 4; i++) { const s = rand(-1.6, 1.6); this.fx.part(w.position.x + side.x * s, rand(0.1, 2.1), w.position.z + side.z * s, d.x * 3, rand(0, 3), d.z * 3, 0.4, 0.34, i ? 0x3fc8ff : 0xffffff, -8); } const rx = foe.pos.x - w.position.x, rz = foe.pos.z - w.position.z; if (!done && Math.abs(rx * d.x + rz * d.z) < 0.8 && Math.abs(rx * side.x + rz * side.z) < 1.85 && foe.y < 1.7) done = this.hurt(foe, f, { dmg: 88, heavy: 1, down: 1, knock: 11, dir: d.clone() }); } });
     }
-    if (id === 'veu') {
+    if (id === 'eclipse') {
       const m = new THREE.Group(), core = new THREE.Mesh(this.fx.geos.ball, new THREE.MeshBasicMaterial({ color: 0x0a0612, fog: false })), h = this.glow('ball', 0xa45cff, 0.35), ri = this.glow('ring', 0xe0b8ff, 0.9); core.scale.setScalar(0.42); h.scale.setScalar(0.62); ri.scale.setScalar(1); ri.rotation.x = 0.4; m.add(core, h, ri); m.position.copy(c); let tick = 0;
       this.add({ m, life: 2.6, threat: f, up: (q, dt) => { m.position.addScaledVector(d, dt * 5); ri.rotation.y += dt * 6; h.scale.setScalar(0.6 + Math.sin(q.t * 18) * 0.06); const to = V(m.position.x - foe.pos.x, 0, m.position.z - foe.pos.z), l = to.length(); const a = rand(0, 6.28); this.fx.part(m.position.x + Math.cos(a) * 1.8, m.position.y + rand(-0.7, 0.7), m.position.z + Math.sin(a) * 1.8, -Math.cos(a) * 5, 0, -Math.sin(a) * 5, 0.33, 0.24, 0xc58bff); if (l < 4.2 && foe.inv <= 0) foe.pos.addScaledVector(to.normalize(), dt * 3.4 * (foe.st === 'block' ? 0.4 : 1)); tick -= dt; if (l < 1.25 && tick <= 0) { tick = 0.24; q.n = (q.n || 0) + 1; const last = q.n >= 5; this.hurt(foe, f, { dmg: last ? 40 : 17, stun: 0.4, heavy: last, down: last, knock: last ? 6 : 0.4, dir: d.clone() }); if (last) return false; } } });
     }
@@ -191,12 +194,12 @@ export class Fight {
   }
   ult(f) {
     const foe = this.foe(f), id = f.def.id, col = f.def.color; sfx('boom'); this.fx.shake = 0.5; this.fx.ring(V(f.pos.x, 0.08, f.pos.z), col, 0.5, 6, 0.6);
-    if (id === 'vidra') for (let i = 0; i < 20; i++) { const a = i / 20 * 12.56, l = i === 19, p = V(f.pos.x + Math.cos(a) * 2.2, 1.2 + i * 0.13, f.pos.z + Math.sin(a) * 2.2); this.shot(f, p, V(Math.cos(a) * 6, 9, Math.sin(a) * 6), { r: l ? 0.4 : 0.2, shard: 1, delay: 0.25 + i * 0.07, home: 7, homeT: 2.6, life: 4.2, h: l ? { dmg: 90, heavy: 1, down: 1, knock: 8 } : { dmg: 22, stun: 0.45, knock: 0.6, stop: 0.015 } }); }
+    if (id === 'faisca') for (let i = 0; i < 20; i++) { const a = i / 20 * 12.56, l = i === 19, p = V(f.pos.x + Math.cos(a) * 2.2, 1.2 + i * 0.13, f.pos.z + Math.sin(a) * 2.2); this.shot(f, p, V(Math.cos(a) * 6, 9, Math.sin(a) * 6), { r: l ? 0.4 : 0.2, shard: 1, delay: 0.25 + i * 0.07, home: 7, homeT: 2.6, life: 4.2, h: l ? { dmg: 90, heavy: 1, down: 1, knock: 8 } : { dmg: 22, stun: 0.45, knock: 0.6, stop: 0.015 } }); }
     if (id === 'guara') { let n = 0; f.inv = 2.6; this.add({ life: 3, threat: f, up: q => { f.set('cast'); f.castKind = 'after'; f.inv = 0.3; f.vel.set(0, 0, 0); if (q.t < 0.2 + n * 0.2) return; const a = n * 2.4 + f.yaw, last = n === 9, ox = f.pos.x, oz = f.pos.z; n++; f.pos.set(foe.pos.x + Math.sin(a) * 1.45, 0, foe.pos.z + Math.cos(a) * 1.45); f.y = 0; f.yaw = a + Math.PI; for (let i = 0; i < 14; i++) { const k = i / 14; this.fx.part(ox + (f.pos.x - ox) * k, rand(0.3, 1.6), oz + (f.pos.z - oz) * k, 0, 0.5, 0, 0.4, 0.6, i % 3 ? 0x2a1206 : col); } this.fx.slash(foe.chest(), a, n % 2 ? col : 0xffffff, 2.1, n % 2 ? 0.8 : -0.8); sfx('whoosh'); this.hurt(foe, f, { dmg: last ? 120 : 38, stun: 0.6, heavy: last, down: last, knock: last ? 10 : 0, dir: V(-Math.sin(a), 0, -Math.cos(a)), stop: 0.03 }); if (last) return false; } }); }
-    if (id === 'badalo') { let n = 0; this.add({ life: 2.4, threat: f, up: q => { if (n < 4 && q.t > n * 0.5) { n++; sfx('badalo'); this.fx.shake = 0.5; this.wave(f, { r: 15, speed: 14, h: n === 4 ? 2.1 : 1.25, dmg: n === 4 ? 130 : 92 }); f.vel.set(0, 0, 0); } } }); }
-    if (id === 'arraia') { const m = new THREE.Group(), d = f.fwd(); for (let i = 0; i < 6; i++) { const w = this.glow('col', i % 2 ? 0x2f9cff : 0xc8fbff, 0.32); w.position.y = i * 0.72; w.scale.set(0.7 + i * 0.32, 0.95, 0.7 + i * 0.32); m.add(w); } m.position.set(f.pos.x + d.x * 2, 0, f.pos.z + d.z * 2); let tk = 0, n = 0;
+    if (id === 'monolito') { let n = 0; this.add({ life: 2.4, threat: f, up: q => { if (n < 4 && q.t > n * 0.5) { n++; sfx('monolito'); this.fx.shake = 0.5; this.wave(f, { r: 15, speed: 14, h: n === 4 ? 2.1 : 1.25, dmg: n === 4 ? 130 : 92 }); f.vel.set(0, 0, 0); } } }); }
+    if (id === 'barbatana') { const m = new THREE.Group(), d = f.fwd(); for (let i = 0; i < 6; i++) { const w = this.glow('col', i % 2 ? 0x2f9cff : 0xc8fbff, 0.32); w.position.y = i * 0.72; w.scale.set(0.7 + i * 0.32, 0.95, 0.7 + i * 0.32); m.add(w); } m.position.set(f.pos.x + d.x * 2, 0, f.pos.z + d.z * 2); let tk = 0, n = 0;
       this.add({ m, life: 3.6, threat: f, up: (q, dt) => { const to = V(foe.pos.x - m.position.x, 0, foe.pos.z - m.position.z), l = to.length(); m.position.addScaledVector(to.normalize(), Math.min(l, dt * 5.4)); m.children.forEach((w, i) => { w.rotation.y += dt * (6 + i); w.position.x = Math.sin(q.t * 7 + i) * 0.14 * i; }); for (let i = 0; i < 4; i++) { const a = q.t * 9 + i * 1.57, y = rand(0, 4), r = 0.8 + y * 0.42; this.fx.part(m.position.x + Math.cos(a) * r, y, m.position.z + Math.sin(a) * r, -Math.sin(a) * 6, 1.5, Math.cos(a) * 6, 0.35, 0.33, i ? 0x5fd4ff : 0xffffff); } tk -= dt; if (l < 1.7 && tk <= 0) { tk = 0.2; n++; const last = n >= 10; this.hurt(foe, f, { dmg: last ? 95 : 34, stun: 0.4, heavy: last, launch: last ? 8.5 : 0, knock: last ? 7 : 0, dir: V(d.x, 0, d.z), stop: 0.02 }); if (last) return false; } } }); }
-    if (id === 'veu') for (let i = 0; i < 9; i++) this.add({ life: 5, n: i, up: q => { if (q.t < 0.25 + i * 0.26) return; const s = i === 8 ? 0 : 1.7, x = foe.pos.x + rand(-s, s), z = foe.pos.z + rand(-s, s), big = i === 8, T = 0.55, m = this.glow('disc', col, 0.35); m.position.set(x, 0.05, z); m.scale.setScalar(big ? 2.8 : 1.5); this.add({ m, life: T, threat: f, up: () => {} });
+    if (id === 'eclipse') for (let i = 0; i < 9; i++) this.add({ life: 5, n: i, up: q => { if (q.t < 0.25 + i * 0.26) return; const s = i === 8 ? 0 : 1.7, x = foe.pos.x + rand(-s, s), z = foe.pos.z + rand(-s, s), big = i === 8, T = 0.55, m = this.glow('disc', col, 0.35); m.position.set(x, 0.05, z); m.scale.setScalar(big ? 2.8 : 1.5); this.add({ m, life: T, threat: f, up: () => {} });
       const r = new THREE.Mesh(this.rkGeo ||= new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xb9a8c9, emissive: 0x4a1e70, flatShading: true })); r.scale.setScalar(big ? 1.35 : 0.6); this.add({ m: r, life: T + 0.1, up: (w, dt) => { const k = Math.min(1, w.t / T); r.position.set(x - (1 - k) * 5, (1 - k) * 15 + 0.3, z - (1 - k) * 3); r.rotation.x += dt * 5; this.fx.part(r.position.x, r.position.y, r.position.z, 0, 1, 0, 0.4, big ? 1.4 : 0.8, col); if (k >= 1) { this.blast(f, V(x, 0, z), big ? 2.9 : 1.6, big ? { dmg: 125, heavy: 1, down: 1, knock: 7 } : { dmg: 52, stun: 0.5, knock: 1 }); return false; } } }); return false; } });
     if (id === 'zarkun') { for (let k = 1; k <= 4; k++) for (let i = 0; i < 3 + k * 2; i++) { const a = f.yaw + (i / (3 + k * 2)) * 6.28, r = k * 2.9; this.pillar(f, f.pos.x + Math.sin(a) * r, f.pos.z + Math.cos(a) * r, 0.35 + k * 0.28, 1.15, { dmg: 118, heavy: 1, down: 1, knock: 6 }, 0xff5a18); } for (let i = 0; i < 3; i++) this.add({ life: 4, up: q => { if (q.t < 1.5 + i * 0.45) return; this.pillar(f, foe.pos.x, foe.pos.z, 0.5, 1.5, { dmg: 105, heavy: 1, down: 1, knock: 6 }, 0xff8a28); return false; } }); }
   }
@@ -215,7 +218,7 @@ export class AI {
     // reação a golpes e poderes
     if (foe.st === 'atk' && foe.t < 0.09 && foe !== this.seen && d < 2.9) { this.seen = foe; if (Math.random() < L.blk) this.blockT = rand(0.3, 0.6); } else if (foe.st !== 'atk') this.seen = null;
     const th = this.g.objs.find(o => o.threat === foe && o.m && !o['seen' + f.side] && Math.hypot(o.m.position.x - f.pos.x, o.m.position.z - f.pos.z) < 4.5);
-    if (th) { th['seen' + f.side] = true; if (Math.random() < L.ev) { if (foe.def.id === 'badalo') I.jump = 0.2; else { I.dash = 0.2; I.x = -uz * this.dir; I.z = ux * this.dir; return; } } }
+    if (th) { th['seen' + f.side] = true; if (Math.random() < L.ev) { if (foe.def.id === 'monolito') I.jump = 0.2; else { I.dash = 0.2; I.x = -uz * this.dir; I.z = ux * this.dir; return; } } }
     if (this.t <= 0) {
       this.t = L.re * rand(0.7, 1.5); const r = Math.random(); if (Math.random() < 0.25) this.dir *= -1;
       this.mode = d > 6.5 ? (r < 0.8 ? 'in' : 'side') : d > reach ? (r < 0.35 + L.agg * 0.6 ? 'in' : 'side') : r < L.agg ? 'hit' : r < L.agg + 0.12 ? 'out' : 'side';

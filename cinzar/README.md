@@ -22,6 +22,6 @@ npm test        # testes em paralelo e capturas em .shots/
 npm run apk     # requer Android SDK 35 e JDK 17+
 ```
 
-Os lutadores são esculpidos por código em `tools/cast.mjs`; depois de mexer neles, rode `npm run sculpt`.
+Os lutadores são montados com formas simples em `src/fighters.js`; os símbolos dos botões ficam em `src/ui.js`.
 Personagens, história, trilha e efeitos sonoros são originais e gerados por código.
 Texturas de rocha: Poly Haven (CC0): dry_riverbed_rock, dark_rock, broken_wall. Fontes: Saira Condensed e Knewave (OFL). Motor: three.js (MIT).
