@@ -4,7 +4,7 @@ Luta 3D em arena num planeta destruído, para Android. APK pronto: [`release/Fur
 
 Seis lutadores em desenho, câmera de lado e golpes de comando.
 
-Modos: Arcade (4 rivais e o chefão), Versus CPU e Prática. Vencer o Arcade libera o Barão.
+Modos: Arcade (4 rivais e o chefão), Versus (rival escolhido ou surpresa), Desafio (12 provas) e Prática. Vencer o Arcade libera o Barão.
 
 | Ação | Celular | Controle | Teclado |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 // Efeitos de luta sintetizados na hora e trilha original.
 let ac, master, sfxG, musG, noiseB, mode = null;
-export const vol = { music: 0.6, sfx: 0.9 };
+export const vol = { music: 0.6, sfx: 0.9, geral: 1 };
 
 export function unlock() {
   if (!ac) {
@@ -12,7 +12,7 @@ export function unlock() {
   }
   if (ac.state === 'suspended' && !document.hidden) ac.resume();
 }
-export function setVol() { if (ac) { sfxG.gain.value = vol.sfx; musG.gain.value = vol.music * 0.8; } }
+export function setVol() { if (ac) { master.gain.value = 0.8 * vol.geral; sfxG.gain.value = vol.sfx; musG.gain.value = vol.music * 0.8; } }
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 function tone(out, t, type, f0, f1, dur, g, atk = 0.003) {

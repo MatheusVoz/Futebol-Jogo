@@ -12,7 +12,7 @@ const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r = seed /
 
 function load(src, rep) {
   const t = new THREE.TextureLoader().load(src);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; void rep;
   return t;
 }
 
@@ -34,7 +34,7 @@ function crackTexture() {
     for (const p of paths) for (let i = 1; i < p.length; i++) { x.lineWidth = Math.max(0.6, p[i][2] * mul); x.beginPath(); x.moveTo(p[i - 1][0], p[i - 1][1]); x.lineTo(p[i][0], p[i][1]); x.stroke(); }
   }
   x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#fff'; x.beginPath(); x.arc(512, 512, 508, 0, 7); x.fill(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 1024);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return new THREE.CanvasTexture(c);
 }
 
 const height = (x, z) => {
@@ -53,7 +53,7 @@ function skyTexture() {
   for (let i = 0; i < 26; i++) { const y = rnd(0.12, 0.62) * H, k = y / H; cloud(rnd(W), y, rnd(60, 190), k > 0.42 ? '#ffc37a' : '#b1587f', k > 0.42 ? '#d9584c' : '#6a2f6d'); }
   const ridge = (y, amp, k, step, sharp) => { x.fillStyle = k; x.beginPath(); x.moveTo(0, H); const n = W / step, v = Array.from({ length: n }, () => rnd()); for (let i = 0; i <= n; i++) { x.lineTo(i * step, y - v[i % n] * amp); if (sharp) x.lineTo((i + 0.55) * step, y - v[i % n] * amp * 0.45); } x.lineTo(W, H); x.fill(); };
   ridge(H * 0.76, 95, '#b34b52', 64, 1); ridge(H * 0.785, 62, '#7a3550', 32, 1); ridge(H * 0.81, 30, '#4f2742', 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+  const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; return t;
 }
 
 function rockGeo(d = 1) {
@@ -64,28 +64,29 @@ function rockGeo(d = 1) {
 
 // Cenário parado: a luz é calculada uma vez na montagem e gravada na cor de cada ponto. Na luta só sobra ler a textura.
 const SOL = new THREE.Vector3(-9, 16, 7).normalize(), SC = new THREE.Color(0xffdcb0).multiplyScalar(2.6 / Math.PI), CE = new THREE.Color(0xb8c4e8).multiplyScalar(1.7 / Math.PI), PI_ = new THREE.Color(0x9a4a30).multiplyScalar(1.7 / Math.PI);
-const FOG = new THREE.Color(0xb8604f);
+// as cores já ficam no espaço da tela: nenhuma conversão por ponto
+const FOG = new THREE.Color().setHex(0xb8604f, THREE.LinearSRGBColorSpace), gam = v => Math.pow(v, 1 / 2.2);
+const ceuMat = map => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying highp vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'precision mediump float; uniform sampler2D map; varying highp vec2 u; void main(){ gl_FragColor=vec4(texture2D(map,u).rgb,1.); }' });
 function pronto(map, lava) {
   return new THREE.ShaderMaterial({ uniforms: { map: { value: map }, lv: { value: lava || null }, k: { value: 0.5 }, f: { value: FOG }, rep: { value: lava ? 26 : 1 } }, defines: lava ? { LAVA: 1 } : {},
-    vertexShader: `attribute vec3 c; uniform float rep; varying vec2 u; varying vec3 v; varying float n;
+    vertexShader: `attribute vec3 c; uniform float rep; varying highp vec2 u; varying mediump vec3 v; varying mediump float n;
 #ifdef LAVA
-varying vec2 l;
+varying highp vec2 l;
 #endif
 void main(){ u=uv*rep; v=c*2.; vec4 m=modelViewMatrix*vec4(position,1.); float d=length(m.xyz)*.0115; n=1.-exp(-d*d);
 #ifdef LAVA
 l=vec2(position.x,-position.z)/${(ARENA_R * 2.24).toFixed(2)}+.5;
 #endif
 gl_Position=projectionMatrix*m; }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 f; varying vec2 u; varying vec3 v; varying float n;
+    fragmentShader: `precision mediump float; uniform sampler2D map; uniform vec3 f; varying highp vec2 u; varying mediump vec3 v; varying mediump float n;
 #ifdef LAVA
-uniform sampler2D lv; uniform float k; varying vec2 l;
+uniform sampler2D lv; uniform float k; varying highp vec2 l;
 #endif
 void main(){ vec3 o=texture2D(map,u).rgb*v;
 #ifdef LAVA
-o+=texture2D(lv,l).rgb*k;
+vec3 q=texture2D(lv,l).rgb; o=sqrt(o*o+q*q*k);
 #endif
 gl_FragColor=vec4(mix(o,f,n),1.);
-#include <colorspace_fragment>
 }` });
 }
 const nMat = new THREE.Matrix3(), tv = new THREE.Vector3();
@@ -94,7 +95,7 @@ function junta(g, mat, list, tint, fatias = 8) {
   const B = Array.from({ length: fatias }, () => ({ p: [], u: [], c: [] })), T = new THREE.Color(tint);
   for (const [geo, m] of list) {
     const q = geo.index ? geo.toNonIndexed() : geo, a = q.attributes.position, nr = q.attributes.normal, uv = q.attributes.uv; nMat.getNormalMatrix(m); const e = m.elements, s = B[fatias === 1 ? 0 : Math.min(fatias - 1, Math.floor((Math.atan2(e[14], e[12]) / 6.2832 + 0.5) * fatias))];
-    for (let i = 0; i < a.count; i++) { tv.fromBufferAttribute(a, i).applyMatrix4(m); s.p.push(tv.x, tv.y, tv.z); s.u.push(uv.getX(i), uv.getY(i)); tv.fromBufferAttribute(nr, i).applyMatrix3(nMat).normalize(); const d = Math.max(0, tv.dot(SOL)), h = tv.y * 0.5 + 0.5; for (const k of ['r', 'g', 'b']) s.c.push(Math.min(255, T[k] * (SC[k] * d + PI_[k] + (CE[k] - PI_[k]) * h) * 127.5)); }
+    for (let i = 0; i < a.count; i++) { tv.fromBufferAttribute(a, i).applyMatrix4(m); s.p.push(tv.x, tv.y, tv.z); s.u.push(uv.getX(i), uv.getY(i)); tv.fromBufferAttribute(nr, i).applyMatrix3(nMat).normalize(); const d = Math.max(0, tv.dot(SOL)), h = tv.y * 0.5 + 0.5; for (const k of ['r', 'g', 'b']) s.c.push(Math.min(255, gam(T[k] * (SC[k] * d + PI_[k] + (CE[k] - PI_[k]) * h)) * 127.5)); }
   }
   for (const s of B) if (s.p.length) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); o.setAttribute('c', new THREE.BufferAttribute(new Uint8Array(s.c), 3, true)); const k = mergeVertices(o, 1e-3), M = new THREE.Mesh(k, mat); M.matrixAutoUpdate = false; g.add(M); }
 }
@@ -104,7 +105,7 @@ export function buildArena(scene) {
   const mt = (x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sc.set(sx, sy, sz));
 
   // céu pintado, desenhado por último: só preenche o que ficou vazio
-  const sky = new THREE.Mesh(new THREE.CylinderGeometry(180, 180, 190, 32, 1, true), new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false, fog: false })); sky.position.y = 72; sky.renderOrder = 5; g.add(sky);
+  const sky = new THREE.Mesh(new THREE.CylinderGeometry(180, 180, 190, 32, 1, true), ceuMat(skyTexture())); sky.position.y = 72; sky.renderOrder = 5; g.add(sky);
   const cap = new THREE.Mesh(new THREE.CircleGeometry(182, 24), new THREE.MeshBasicMaterial({ color: 0x33204f, fog: false, side: THREE.DoubleSide, depthWrite: false })); cap.rotation.x = Math.PI / 2; cap.position.y = 166; cap.renderOrder = 5; g.add(cap);
 
   // chão com a lava na mesma pintura
@@ -150,9 +151,10 @@ export function buildArena(scene) {
   const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
   const em = new THREE.Points(eg, new THREE.PointsMaterial({ fog: false, color: 0xffa050, size: 0.11, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); em.frustumCulled = false; g.add(em);
 
-  W.shade = rigs => { for (const r of rigs) r.sh.visible = true; };
+  W.som = true; W.leve = false; W.shade = rigs => { for (const r of rigs) r.sh.visible = W.som; };
   W.update = (dt, t) => {
     gm.uniforms.k.value = 0.5 + Math.sin(t * 1.7) * 0.12;
+    em.visible = !W.leve; if (W.leve) return;
     for (let i = 0; i < N; i++) { ep[i * 3 + 1] += dt * (0.5 + (i % 7) * 0.16); ep[i * 3] += Math.sin(t + i) * dt * 0.35; if (ep[i * 3 + 1] > 13) ep[i * 3 + 1] = 0; } eg.attributes.position.needsUpdate = true;
   };
   return W;

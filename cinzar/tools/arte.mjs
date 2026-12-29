@@ -6,5 +6,5 @@ const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--us
 await p.goto('file://' + path.resolve('dist/index.html') + '#arte'); await p.waitForFunction(() => window.__ARTE, null, { timeout: 60000 }); await p.evaluate(() => { __CZ.G.manual = true; });
 fs.mkdirSync('assets/arte', { recursive: true }); let kb = 0; const put = (n, u) => { const d = Buffer.from(u.split(',')[1], 'base64'); kb += d.length / 1024; fs.writeFileSync(`assets/arte/${n}.webp`, d); };
 put('elenco', await p.evaluate(() => __ARTE.drawCrew()));
-for (let i = 0; i < 6; i++) { const r = await p.evaluate(i => { const d = __CZ.ROSTER[i], A = __ARTE; return { [`rosto-${d.id}`]: A.drawFace(d), [`caras-${d.id}`]: A.drawSheet(d), [`corpo-${d.id}-0`]: A.drawBust(d, 0), [`corpo-${d.id}-1`]: A.drawBust(d, 1) }; }, i); for (const n in r) put(n, r[n]); }
+for (let i = 0; i < 12; i++) { const r = await p.evaluate(i => { const o = __CZ.ROSTER[i % 6], d = i > 5 ? __CZ.variante(o) : o, A = __ARTE, n = d.art || d.id; return { [`rosto-${n}`]: A.drawFace(d), [`caras-${n}`]: A.drawSheet(d), [`corpo-${n}-0`]: A.drawBust(d, 0), [`corpo-${n}-1`]: A.drawBust(d, 1) }; }, i); for (const n in r) put(n, r[n]); }
 await b.close(); console.log('assets/arte', kb | 0, 'KB');

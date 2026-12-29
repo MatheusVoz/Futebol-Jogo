@@ -17,7 +17,7 @@ export class FX {
     this.geos = { ring: new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2), disc: new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), arc: new THREE.RingGeometry(0.62, 1, 24, 1, 0, Math.PI * 1.15), ball: new THREE.SphereGeometry(1, 14, 10), col: new THREE.CylinderGeometry(0.75, 1, 1, 20, 1, true).translate(0, 0.5, 0) };
   }
   part(x, y, z, vx, vy, vz, life, size, color, g = 0, drag = 0) {
-    if (this.p.length >= MAX) this.p.shift();
+    if (this.leve && Math.random() < 0.55) return; if (this.p.length >= (this.leve ? 90 : MAX)) this.p.shift();
     const c = this.cc ||= new THREE.Color(); c.set(color); this.p.push({ x, y, z, vx, vy, vz, life, max: life, size, r: c.r, g: c.g, b: c.b, gr: g, drag });
   }
   burst(p, color, n = 14, sp = 5, size = 0.28, life = 0.4, g = -7) {

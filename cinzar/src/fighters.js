@@ -315,31 +315,42 @@ export const MOVES = {
 
 // ---------------------------------------------------------------- malha única
 const NJ = 48, vv = new THREE.Vector3(), nm = new THREE.Matrix3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
-const VS = `attribute vec4 nb; attribute vec4 c; uniform vec4 J[${NJ * 3}]; uniform vec3 sol, luz, ceu, piso, pisca; varying vec3 vs, vh; varying float vl;
+const VS = `attribute vec4 nb; attribute vec4 c; uniform vec4 J[${NJ * 3}]; uniform vec3 sol, luz, ceu, piso, pisca; varying mediump vec3 a, m, l; varying mediump float vl;
 void main(){ int i=int(nb.w*127.+.5)*3; vec4 p=vec4(position,1.); vec3 w=vec3(dot(J[i],p),dot(J[i+1],p),dot(J[i+2],p)), n=normalize(vec3(dot(J[i].xyz,nb.xyz),dot(J[i+1].xyz,nb.xyz),dot(J[i+2].xyz,nb.xyz))+1e-5);
-vec3 k=pow(c.rgb,vec3(2.2)); vl=dot(n,sol); vs=k*luz*c.a; vh=mix(k,k*mix(piso,ceu,n.y*.5+.5)+pisca,c.a); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
-const FS = `varying vec3 vs, vh; varying float vl; void main(){ float g=mix(.373,.667,smoothstep(-.345,-.32,vl)); g=mix(g,1.,smoothstep(.32,.345,vl)); gl_FragColor=vec4(vh+vs*g,1.); #include <colorspace_fragment>
-}`.replace(' #include', '\n#include');
+vec3 k=pow(c.rgb,vec3(2.2)); vl=dot(n,sol); vec3 vs=k*luz*c.a, vh=mix(k,k*mix(piso,ceu,n.y*.5+.5)+pisca,c.a), e=vec3(.4545); a=pow(vh+vs*.373,e); m=pow(vh+vs*.667,e); l=pow(vh+vs,e); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+// as três faixas de luz já chegam prontas de cada ponto do corpo: aqui só se escolhe qual usar
+const FS = 'precision mediump float; varying mediump vec3 a, m, l; varying mediump float vl; void main(){ gl_FragColor=vec4(mix(mix(a,m,smoothstep(-.35,-.31,vl)),l,smoothstep(.31,.35,vl)),1.); }';
 // sombra: a própria silhueta achatada no chão
 const VSS = `attribute vec4 nb; uniform vec4 J[${NJ * 3}]; uniform vec3 sol; void main(){ int i=int(nb.w*127.+.5)*3; vec4 p=vec4(position,1.); vec3 w=vec3(dot(J[i],p),dot(J[i+1],p),dot(J[i+2],p)); w.xz-=sol.xz/sol.y*max(w.y,0.); w.y=.035; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 // luz do estúdio (retratos) e da arena, já divididas por pi
 const lz = (c, k) => new THREE.Color(c).multiplyScalar(k / Math.PI), LUZ = { estudio: { sol: new THREE.Vector3(3, 4, 4).normalize(), luz: lz(0xffffff, 2.6), ceu: lz(0xffffff, 2), piso: lz(0x8a6a70, 2) }, arena: { sol: new THREE.Vector3(-9, 16, 7).normalize(), luz: lz(0xffe6c8, 2.7), ceu: lz(0xd4d6ec, 1.9), piso: lz(0xa8604a, 1.9) } };
 
+// segunda roupa de cada lutador, para quando os dois lados escolhem o mesmo: cor original -> cor nova
+const TROCA = {
+  zeca: { color: 0x35e0d0, css: '#2fd6c4', t: { 0xf7f4ea: 0x2c3a5e, 0xffc71f: 0x2fd6c4, 0x2f9e5a: 0x2fd6c4 } },
+  maia: { color: 0xff5fa8, css: '#ff5fa8', t: { 0xf2711c: 0xd9388a, 0xffc62e: 0xf2ecff, 0x2b2733: 0x3a2050 } },
+  tobias: { color: 0x5fa8ff, css: '#5fa8ff', t: { 0x2f8f55: 0x2f62b8, 0x6b5138: 0x454b58, 0xc4511f: 0xe0a93c } },
+  marina: { color: 0xff7f6a, css: '#ff7f6a', t: { 0x1fb4d8: 0xf0523f, 0x1f3f86: 0x5a1c44, 0x23264a: 0x54221f, 0x3fd0ee: 0xffa07a } },
+  dante: { color: 0x6fe08a, css: '#58d67c', t: { 0x7d5ae0: 0x27a758, 0x5a5f78: 0x8a8f96, 0x3d4157: 0x5e636a } },
+  barao: { color: 0x4a9dff, css: '#4a8dff', hot: 0x35c8ff, t: { 0x9c1b2a: 0x24409c, 0x6e1220: 0x172a6b, 0xf5b62e: 0xd5d9e6, 0xff7a24: 0x35d8ff } },
+};
+export const variante = d => { const v = TROCA[d.id]; return v._ ||= { ...d, alt: v.t, art: d.id + '-b', color: v.color, css: v.css, hot: v.hot }; };
+
 const made = {};
 function build(def) {
-  if (made[def.id]) return made[def.id]; const { root, j } = def.make(), nodes = [], meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); else nodes.push(o); }); if (nodes.length > NJ) throw new Error('juntas demais: ' + nodes.length);
+  const ch = def.art || def.id; if (made[ch]) return made[ch]; const { root, j } = def.make(), nodes = [], meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); else nodes.push(o); }); if (nodes.length > NJ) throw new Error('juntas demais: ' + nodes.length);
   const P = [], N = [], C = [], I = [], col = new THREE.Color(), put = (g, m, bone, hex, lit, out) => {
     const a = g.attributes.position, q = g.attributes.normal, base = P.length / 3; nm.getNormalMatrix(m); col.set(hex).convertLinearToSRGB(); const flip = (m.determinant() < 0) !== !!out;
     for (let i = 0; i < a.count; i++) { vv.fromBufferAttribute(a, i); if (out) { const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1; vv.x += q.getX(i) / l * out; vv.y += q.getY(i) / l * out; vv.z += q.getZ(i) / l * out; } vv.applyMatrix4(m); P.push(vv.x, vv.y, vv.z); vv.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); N.push(Math.round(vv.x * 127), Math.round(vv.y * 127), Math.round(vv.z * 127), bone); C.push(Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255), lit ? 255 : 0); }
     const ix = g.index ? g.index.array : Array.from({ length: a.count }, (_, i) => i); for (let i = 0; i < ix.length; i += 3) { const x = ix[i], y = ix[i + 1], z = ix[i + 2]; if (x === y || y === z || x === z) continue; flip ? I.push(base + y, base + x, base + z) : I.push(base + x, base + y, base + z); }
   };
   const slim = g => { const k = g.clone(); k.deleteAttribute('uv'); return mergeVertices(k, 1e-4); }, info = meshes.map(m => { m.updateMatrix(); return { m, g: slim(m.geometry), bone: nodes.indexOf(m.parent), face: !m.userData.line, fino: !m.userData.line ? 2 : /Torus|Box|Capsule|Cone/.test(m.geometry.type) ? 1 : 0 }; }).sort((a, b) => a.fino - b.fino);
-  let body = 0; for (const e of info) { put(e.g, e.m.matrix, e.bone, e.m.userData.mat.color, e.m.userData.mat.lit); if (!e.fino) body = I.length; } // a sombra usa só as peças grandes
+  let body = 0; for (const e of info) { put(e.g, e.m.matrix, e.bone, def.alt?.[e.m.userData.mat.color] ?? e.m.userData.mat.color, e.m.userData.mat.lit); if (!e.fino) body = I.length; } // a sombra usa só as peças grandes
   for (const e of info) if (!e.face) put(slim(shell(e.m.geometry)), e.m.matrix, e.bone, 0x0d0f14, 0, 0.0135);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nb', new THREE.BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('c', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setIndex(new THREE.BufferAttribute(P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
   const sh = new THREE.BufferGeometry(); for (const k of ['position', 'nb']) sh.setAttribute(k, g.attributes[k]); sh.setIndex(g.index); sh.setDrawRange(0, body);
   const f = j.hd.userData.face, ix = o => nodes.indexOf(o), jm = Object.fromEntries(Object.entries(j).map(([k, o]) => [k, ix(o)])), fm = { ...f, eyes: f.eyes.map(E => Object.fromEntries(Object.entries(E).map(([k, o]) => [k, ix(o)]))), brows: f.brows.map(ix), mouths: Object.fromEntries(Object.entries(f.mouths).map(([k, o]) => [k, ix(o)])), drop: ix(f.drop) };
-  for (const m of meshes) m.removeFromParent(); j.hd.userData = {}; return made[def.id] = { root, g, sh, jm, fm, tris: I.length / 3, n: nodes.length };
+  for (const m of meshes) m.removeFromParent(); j.hd.userData = {}; return made[ch] = { root, g, sh, jm, fm, tris: I.length / 3, n: nodes.length };
 }
 
 export class Rig {

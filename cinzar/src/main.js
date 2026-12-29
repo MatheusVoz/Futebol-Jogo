@@ -3,41 +3,44 @@ import * as THREE from 'three';
 import f5 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-500-normal.woff2';
 import f8 from '../node_modules/@fontsource/saira-condensed/files/saira-condensed-latin-800-normal.woff2';
 import kn from '../node_modules/@fontsource/knewave/files/knewave-latin-400-normal.woff2';
-import { ROSTER, byId, Rig, POSES, MOODS, MOVES } from './fighters.js';
+import { ROSTER, byId, variante, Rig, POSES, MOODS, MOVES } from './fighters.js';
 import { buildArena } from './arena.js';
 import { FX } from './fx.js';
 import { Placar } from './placar.js';
 import { Fight, Fighter, AI, HP, POWER_COST } from './fight.js';
 import { ICON, HELP, CMDI } from './ui.js';
 import { ESP, CMD, zone, Comando } from './golpes.js';
+import { ABAS, PADRAO, criaOpcoes } from './opcoes.js';
+import { DESAFIOS } from './desafios.js';
 import { sfx, music, unlock, vol, setVol } from './audio.js';
 
 for (const [u, w, n] of [[f5, 500, 'Saira'], [f8, 800, 'Saira'], [kn, 400, 'Knewave']]) new FontFace(n, `url(${u})`, { weight: w }).load().then(x => document.fonts.add(x));
 const $ = s => document.querySelector(s), LEVELS = ['Fácil', 'Normal', 'Difícil', 'Brutal'], V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------ opções salvas
-const cfg = { simple: 1, level: 1, rounds: 2, time: 90, music: 3, sfx: 4, quality: 1, shake: 1, vibra: 1, view: 0, boss: 0, best: 0, fps: 0, nit: 1 };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('cinzar') || '{}')); } catch { /* sem armazenamento */ }
+const cfg = { ...PADRAO, pad: { ...PADRAO.pad }, boss: 0, ch: 0, lvl: 0, v: 18 };
+try { const s = JSON.parse(localStorage.getItem('cinzar') || '{}'), velho = !(s.v >= 18); for (const k of Object.keys(cfg)) if (k !== 'v' && s[k] !== undefined && (!velho || ['simple', 'level', 'rounds', 'time', 'music', 'sfx', 'vibra', 'view', 'boss'].includes(k))) cfg[k] = s[k]; cfg.pad = { ...PADRAO.pad, ...cfg.pad }; } catch { /* sem armazenamento */ }
 const save = () => { try { localStorage.setItem('cinzar', JSON.stringify(cfg)); } catch { /* idem */ } };
 
 // #arte: modo da ferramenta que prerenderiza retratos e pôsteres (tools/arte.mjs)
 const ARTE = location.hash === '#arte';
-const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, stencil: true, alpha: ARTE, powerPreference: 'high-performance' });
+const R = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: !!cfg.aa || ARTE, stencil: true, alpha: ARTE, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 2, 0.1, 400), fx = new FX(scene), placar = new Placar(scene); fx.cam = cam;
-if (!(cfg.v >= 17)) { cfg.quality = 1; cfg.nit = 1; cfg.v = 17; } // a 1.7 refez os gráficos: começa de novo no Médio
-cfg.nit = Math.min(1, cfg.nit / 0.84); // a cada abertura tenta um degrau mais nítido
 let arena;
+// degraus do ajuste automático: [nitidez, sombra, efeitos completos]
+const NIVEL = [[1, true, true], [0.85, true, true], [0.72, true, true], [0.72, false, false], [0.6, false, false]];
 function size() {
   // nitidez pelo total de pontos na tela, para dar o mesmo peso em qualquer celular
-  const w = innerWidth, h = innerHeight, q = Math.sqrt([0.52e6, 1.0e6, 1.9e6][cfg.quality] / (w * h)); R.setPixelRatio(Math.min(devicePixelRatio || 1, q) * cfg.nit); R.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight, q = Math.sqrt([0.42e6, 0.8e6, 1.7e6][cfg.quality] / (w * h)), n = cfg.auto ? NIVEL[cfg.lvl] : NIVEL[0]; R.setPixelRatio(Math.min(devicePixelRatio || 1, q) * cfg.esc / 100 * n[0]); arena.som = !!cfg.som && n[1]; arena.leve = fx.leve = !cfg.efx || !n[2];
+  document.documentElement.style.setProperty('--bs', [0.8, 0.9, 1, 1.12, 1.25][cfg.bt - 1]); document.documentElement.style.setProperty('--bo', [0.35, 0.5, 0.65, 0.82, 1][cfg.op - 1]); R.setSize(w, h, false);
   cam.aspect = w / h; cam.updateProjectionMatrix(); fx.mat.uniforms.h.value = h * R.getPixelRatio() * 1.05; if (U && G.fight) placeBars();
   const s = window.__SAFE || { l: 0, r: 0 }; document.documentElement.style.setProperty('--sl', s.l + 'px'); document.documentElement.style.setProperty('--sr', s.r + 'px');
 }
-function applyCfg() { vol.music = cfg.music / 5; vol.sfx = cfg.sfx / 5; setVol(); size(); save(); }
+function applyCfg() { vol.music = cfg.music / 5; vol.sfx = cfg.sfx / 5; vol.geral = cfg.geral / 5; setVol(); size(); save(); }
 
 // ------------------------------------------------------------ retratos dos lutadores
 // já vêm prontos em arte/*.webp; aqui ficam as funções que os desenham
-const webp = (n, q = 0.9) => R.domElement.toDataURL('image/webp', q), art = n => `arte/${n}.webp`, bust = (d, side) => art(`corpo-${d.id}-${side}`), sheet = d => `url(${art('caras-' + d.id)})`, face = d => `url(${art('rosto-' + d.id)})`;
+const webp = (n, q = 0.9) => R.domElement.toDataURL('image/webp', q), art = n => `arte/${n}.webp`, bust = (d, side) => art(`corpo-${d.art || d.id}-${side}`), sheet = d => `url(${art('caras-' + (d.art || d.id))})`, face = d => `url(${art('rosto-' + (d.art || d.id))})`;
 // tira com todas as expressões de um lutador, usada no retrato da barra de vida
 const MK = Object.keys(MOODS);
 function drawSheet(d) {
@@ -82,9 +85,9 @@ const G = { scr: '', mode: 'arcade', fight: null, show: [], pick: 0, sel: [0, 1]
 function show(id) { G.scr = id; document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (id === 'pause' && e.id === 'hud'))); }
 function clearShow() { for (const r of G.show) { scene.remove(r.root); r.dispose(); } G.show = []; }
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
-function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.hold = pose; scene.add(r.root); G.show.push(r); return r; }
+function stand(d, x, z, yaw, pose) { const r = new Rig(d); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.hold = pose; scene.add(r.root); G.show.push(r); return r; }
 
-const MENU = [['arcade', 'Arcade', 'zeca', 'Vença quatro rivais e derrube o Barão, o dono do que sobrou.'], ['versus', 'Versus CPU', 'maia', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'tobias', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'marina', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'dante', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'barao', 'Botões, som, gráficos e tempo de luta.']];
+const MENU = [['arcade', 'Arcade', 'zeca', 'Vença quatro rivais e derrube o Barão, o dono do que sobrou.'], ['versus', 'Versus', 'maia', 'Escolha seu lutador e enfrente um rival escolhido ou surpresa.'], ['desafio', 'Desafio', 'dante', 'Doze provas, cada uma com uma regra diferente.'], ['pratica', 'Prática', 'tobias', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'marina', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'zeca', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'barao', 'Jogo, toque, controle, câmera, vídeo e áudio.']];
 let mi = 0;
 function splash() { endFight(); clearShow(); show('splash'); }
 function start() { if (G.scr !== 'splash') return; sfx('ok'); title(); }
@@ -93,37 +96,46 @@ function pickMenu(i, force) {
   if (i === mi && !force) return; mi = i; const [, , id, t] = MENU[i], d = byId(id), a = $('#art'); document.querySelectorAll('.it').forEach((e, k) => e.classList.toggle('on', k === i));
   a.style.setProperty('--c', d.css); a.querySelector('img').src = bust(d, 1); a.classList.remove('sw'); void a.offsetWidth; a.classList.add('sw'); $('#say2 p').textContent = t;
 }
-function enterMenu() { sfx('ok'); const g = MENU[mi][0]; g === 'opcoes' ? options() : g === 'como' ? how() : select(g); }
+function enterMenu() { sfx('ok'); const g = MENU[mi][0]; g === 'opcoes' ? options() : g === 'desafio' ? desafios() : g === 'como' ? how() : select(g); }
 function how() { show('how'); $('#how').innerHTML = `<div class="menu"><h2>Como jogar</h2><button class="btn hot" data-h="1">Voltar</button></div><table><tr><th></th><th>Na tela</th><th>No controle</th></tr>${HELP.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`; }
 $('#how').addEventListener('click', e => { if (e.target.dataset.h) { sfx('ok'); title(); } });
 $('#splash').addEventListener('click', start);
+// lista de desafios
+const feitos = () => DESAFIOS.filter((_, i) => cfg.ch >> i & 1).length;
+function desafios() { endFight(); clearShow(); G.mode = 'desafio'; show('chal'); music('menu'); $('#chal').innerHTML = `<header><h2>Desafio</h2><b>${feitos()} de ${DESAFIOS.length} cumpridos</b></header><div class="cg">${DESAFIOS.map((c, i) => `<button class="cd${cfg.ch >> i & 1 ? ' ok' : ''}" data-i="${i}" style="--c:${c.foe === 'eu' ? '#ffd23e' : ROSTER[c.foe].css}"><em>${i + 1}</em><span><b>${c.n}</b>${c.d}</span></button>`).join('')}</div><button class="btn dim" data-a="back">Voltar</button>`; const n = DESAFIOS.findIndex((_, i) => !(cfg.ch >> i & 1)); fk = `[data-i="${n < 0 ? 0 : n}"]`; refocus(); }
+$('#chal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) { sfx('ui'); return title(); } G.ci = +b.dataset.i; sfx('ok'); fk = null; select('desafio'); });
+const need = () => G.mode === 'desafio' ? 1 : cfg.rounds, regra = () => G.mode === 'desafio' ? DESAFIOS[G.ci] : null;
+// rival surpresa: evita repetir o da última luta; pode cair o mesmo lutador, que aí vem com a outra roupa
+function sorteia() { const l = ROSTER.map((_, i) => i).filter(i => (!ROSTER[i].boss || cfg.boss) && i !== G.lastFoe); return G.lastFoe = l[Math.random() * l.length | 0]; }
+// quem luta de cada lado; se forem iguais, o rival usa a variante
+const dupla = () => { const [a, b] = G.sel.map(i => ROSTER[i]); return [a, a === b ? variante(b) : b]; };
 const lockd = i => ROSTER[i].boss && !cfg.boss && G.mode !== 'pratica' && G.mode !== 'galeria' && G.step === 0;
 function select(mode) { G.mode = mode; G.step = 0; G.pick = G.sel[0]; endFight(); show('select'); music('menu'); if (lockd(G.pick)) G.pick = 0; drawSelect(); }
 function drawSelect() {
-  const d = ROSTER[G.pick]; clearShow(); const r = stand(d.id, 0, 0, 0.35, POSES.proud); r.update(1, POSES.proud, 99);
+  const rnd = G.pick < 0, mir = G.step && G.pick === G.sel[0], d = rnd ? { ...ROSTER[0], name: 'Surpresa', title: 'O rival é sorteado a cada luta', css: '#ffd23e' } : mir ? variante(ROSTER[G.pick]) : ROSTER[G.pick]; clearShow(); if (!rnd) { const r = stand(d, 0, 0, 0.35, POSES.proud); r.update(1, POSES.proud, 99); }
   const gal = G.mode === 'galeria'; $('#who').textContent = gal ? 'Lutadores' : G.step ? 'Escolha o rival' : 'Escolha seu lutador'; $('#info').style.setProperty('--c', d.css);
-  $('#info').innerHTML = `<h2>${d.name}</h2><div>${d.title}</div>${gal ? `<p class="lore">${d.lore}</p>` : ''}<dl${gal ? ' hidden' : ''}>${['Força', 'Velocidade', 'Poder'].map((n, i) => `<dt>${n}</dt><dd><i style="width:${d.stats[i] * 20}%"></i></dd>`).join('')}</dl><div class="pw">${ICON[d.id]}<p><b>${d.pName}</b><br>${d.pDesc}</p></div><div class="pw u">${ICON[d.id]}<p><b>${d.uName}</b><br>${d.uDesc}</p></div><div class="cmdl">${cmds(d)}</div>`;
-  $('#row').innerHTML = ROSTER.map((e, i) => `<button class="face${i === G.pick ? ' on' : ''}${lockd(i) ? ' lock' : ''}" aria-label="${e.name}" data-i="${i}" style="--c:${e.css}"><span style="background-image:${face(e)}"></span><em>${lockd(i) ? '???' : (e.name.length > 9 ? e.name.split(' ').pop() : e.name)}</em></button>`).join('') + `<button class="btn dim" data-a="back">Voltar</button>${gal ? '' : '<button class="btn hot" data-a="ok">Confirmar</button>'}`; refocus();
+  $('#info').innerHTML = rnd ? `<h2>Surpresa</h2><div>O rival é sorteado a cada luta.</div><p class="lore">Pode cair qualquer lutador. Se cair o mesmo que o seu, ele vem com a outra roupa.</p>` : `<h2>${d.name}</h2><div>${d.title}</div>${gal ? `<p class="lore">${d.lore}</p>` : ''}<dl${gal ? ' hidden' : ''}>${['Força', 'Velocidade', 'Poder'].map((n, i) => `<dt>${n}</dt><dd><i style="width:${d.stats[i] * 20}%"></i></dd>`).join('')}</dl><div class="pw">${ICON[d.id]}<p><b>${d.pName}</b><br>${d.pDesc}</p></div><div class="pw u">${ICON[d.id]}<p><b>${d.uName}</b><br>${d.uDesc}</p></div><div class="cmdl">${cmds(d)}</div>`;
+  $('#row').innerHTML = (G.step && G.mode === 'versus' ? `<button class="face rnd${rnd ? ' on' : ''}" aria-label="Surpresa" data-i="-1" style="--c:#ffd23e"><span>?</span><em>Surpresa</em></button>` : '') + ROSTER.map((e, i) => `<button class="face${i === G.pick ? ' on' : ''}${lockd(i) ? ' lock' : ''}" aria-label="${e.name}" data-i="${i}" style="--c:${e.css}"><span style="background-image:${face(G.step && i === G.sel[0] ? variante(e) : e)}"></span><em>${lockd(i) ? '???' : (e.name.length > 9 ? e.name.split(' ').pop() : e.name)}</em></button>`).join('') + `<button class="btn dim" data-a="back">Voltar</button>${gal ? '' : '<button class="btn hot" data-a="ok">Confirmar</button>'}`; refocus();
 }
 $('#row').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.i) { const i = +b.dataset.i; if (lockd(i)) { $('#who').textContent = 'Vença o Arcade para liberar o Barão'; return sfx('block'); } G.pick = i; sfx('ui'); return drawSelect(); }
-  if (b.dataset.a === 'back') { sfx('ui'); if (G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else title(); } else confirmPick();
+  if (b.dataset.i) { const i = +b.dataset.i; if (i >= 0 && lockd(i)) { $('#who').textContent = 'Vença o Arcade para liberar o Barão'; return sfx('block'); } G.pick = i; sfx('ui'); return drawSelect(); }
+  if (b.dataset.a === 'back') { sfx('ui'); if (G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else G.mode === 'desafio' ? desafios() : title(); } else confirmPick();
 });
 function confirmPick() {
   if (G.mode === 'galeria') return;
-  sfx('ok'); G.sel[G.step] = G.pick;
+  sfx('ok'); if (G.step) { G.rnd = G.pick < 0; if (!G.rnd) G.sel[1] = G.pick; } else G.sel[0] = G.pick; if (G.mode === 'desafio') return versus();
   if (G.mode === 'arcade') { G.stage = 0; G.order = ROSTER.map((_, i) => i).filter(i => i !== G.pick && !ROSTER[i].boss).sort(() => Math.random() - 0.5); G.order.push(ROSTER.findIndex(r => r.boss)); return difficulty(); }
-  if (G.step === 0) { G.step = 1; G.pick = G.sel[1]; return drawSelect(); } G.mode === 'pratica' ? versus() : difficulty();
+  if (G.step === 0) { G.step = 1; G.pick = G.mode === 'versus' ? -1 : G.sel[1]; return drawSelect(); } G.mode === 'pratica' ? versus() : difficulty();
 }
 const DIF = [['Rivais calmos. Bom para aprender.', '#5fe07a'], ['Uma luta equilibrada.', '#3fd0ff'], ['Defendem, esquivam e punem erros.', '#ffb02e'], ['Quase não perdoam. Boa sorte.', '#ff5a45']];
 function difficulty() { show('diff'); $('#lv').innerHTML = LEVELS.map((n, i) => `<button class="lv${i === cfg.level ? ' on' : ''}" data-d="${i}" style="--c:${DIF[i][1]}"><b>${n}</b><span>${DIF[i][0]}</span><i>${[0, 1, 2, 3].map(k => `<s class="${k <= i ? 'f' : ''}"></s>`).join('')}</i></button>`).join(''); }
 $('#lv').addEventListener('click', e => { const b = e.target.closest('.lv'); if (!b) return; cfg.level = +b.dataset.d; save(); sfx('ok'); versus(); });
 $('#dback').addEventListener('click', () => { sfx('ui'); back(); });
 function versus() {
-  clearShow(); endFight(); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; const [a, b] = G.sel.map(i => ROSTER[i]); show('vs');
+  clearShow(); endFight(); const C = regra(); if (G.mode === 'arcade') G.sel[1] = G.order[G.stage]; if (G.mode === 'versus' && G.rnd) G.sel[1] = sorteia(); if (C) G.sel[1] = C.foe === 'eu' ? G.sel[0] : C.foe; const [a, b] = dupla(); show('vs');
   for (const [q, d, s] of [['.a', a, 0], ['.b', b, 1]]) { const h = $('#vs ' + q); h.style.setProperty('--c', d.css); h.querySelector('img').src = bust(d, s); h.querySelector('div').innerHTML = `<b>${d.name}</b>${s && G.mode === 'arcade' ? `“${d.line}”` : d.title}`; }
-  $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${face(ROSTER[o])}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : G.mode === 'pratica' ? 'Prática' : `Versus CPU, ${LEVELS[cfg.level]}`;
+  $('#say').innerHTML = G.mode === 'arcade' ? `Luta ${G.stage + 1} de ${G.order.length}<span>${G.order.map((o, i) => `<s class="${i === G.stage ? 'on' : i < G.stage ? 'ok' : ''}" style="background-image:${face(ROSTER[o])}"></s>`).join('')}</span>${LEVELS[cfg.level]}` : C ? `Desafio ${G.ci + 1}: ${C.d}` : G.mode === 'pratica' ? 'Prática' : `Versus, ${LEVELS[cfg.level]}`;
   setTimeout(() => warm(a, b), 160); sfx('boom'); G.pt = 0; G.wins = [0, 0]; G.round = 1;
 }
 // monta os dois lutadores escondidos atrás da tela de confronto, para a luta começar sem engasgo
@@ -132,14 +144,15 @@ function warm(a, b) { if (G.scr !== 'vs' || G.manual) return; const q = [new Rig
 let ENS; function ensaio() { if (ENS) return ENS; const g = new THREE.IcosahedronGeometry(0.01, 0), B = o => new THREE.MeshBasicMaterial({ fog: false, ...o }), t = { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }; ENS = new THREE.Group(); for (const m of [B({}), B({ side: THREE.BackSide }), B(t), B({ ...t, blending: THREE.AdditiveBlending }), new THREE.MeshLambertMaterial({ flatShading: true })]) { const q = new THREE.Mesh(g, m); q.position.y = 1; ENS.add(q); } return ENS; }
 function startFight() {
   clearShow();
-  const [a, b] = G.sel.map(i => new Fighter(ROSTER[i], 0)); b.side = 1; b.reset(); const boss = G.mode === 'arcade' && b.def.boss, lv = G.mode === 'arcade' ? Math.min(3, cfg.level + (G.stage > 2 ? 1 : 0)) : cfg.level;
-  G.fight = new Fight(scene, fx, a, b, { cpu: [null, G.mode === 'pratica' ? G.dummy : lv], dmg: [1, G.mode === 'arcade' ? [0.6, 0.85, 1, 1.15][cfg.level] : 1], on: event }); G.rage = false; G.isBoss = boss; music(boss ? 'chefe' : 'luta'); buildHud(); show('hud'); newRound();
+  const C = regra(), [a, b] = dupla().map(d => new Fighter(d, 0)); b.side = 1; b.reset(); const boss = G.mode === 'arcade' && b.def.boss, lv = G.mode === 'arcade' ? Math.min(3, cfg.level + (G.stage > 2 ? 1 : 0)) : C ? C.lv : cfg.level;
+  G.fight = new Fight(scene, fx, a, b, { cpu: [null, G.mode === 'pratica' ? G.dummy : lv], only: C?.only, dmg: [C?.tough || 1, G.mode === 'arcade' ? [0.6, 0.85, 1, 1.15][cfg.level] : 1], on: event }); G.rage = false; G.isBoss = boss; music(boss ? 'chefe' : 'luta'); buildHud(); show('hud'); newRound();
 }
-function newRound() { G.fight.resetRound(); G.clock = cfg.time; G.phase = 'intro'; G.pt = 0; G.slow = 1; G.fight.active = false; fx.clear(); G.camSnap = true; stickReset(); msg(G.mode === 'pratica' ? 'Prática' : G.wins[0] + 1 === cfg.rounds && G.wins[1] + 1 === cfg.rounds ? 'Round final' : `Round ${G.round}`); }
+function newRound() { const C = regra(); G.fight.resetRound(); if (C?.hp) G.fight.f[0].hp = G.fight.f[0].shownHp = C.hp; G.goal = 0; G.force = null; G.clock = C ? C.time || 0 : cfg.time; G.phase = 'intro'; G.pt = 0; G.slow = 1; G.fight.active = false; fx.clear(); G.camSnap = true; stickReset(); msg(C ? C.n : G.mode === 'pratica' ? 'Prática' : cfg.rounds > 1 && G.wins[0] + 1 === cfg.rounds && G.wins[1] + 1 === cfg.rounds ? 'Round final' : `Round ${G.round}`); }
 let msgT = 0;
 function msg(t, sm, dur = 1.1) { const m = $('#msg'); m.className = sm ? 'sm' : ''; void m.offsetWidth; m.classList.add('pop'); m.textContent = t; msgT = dur; }
 const buzz = n => { if (cfg.vibra && navigator.vibrate) try { navigator.vibrate(n); } catch { /* sem vibração */ } };
 function event(k, f, heavy) {
+  const C = regra(); if (C?.goal && !f.side && G.phase === 'fight') { if (C.goal === 'combo' && k === 'hit') G.goal = Math.max(G.goal, f.combo); if (C.goal === k) G.goal++; }
   if (k === 'hit') { const e = $('#h' + f.side); if (f.combo > 1) { e.innerHTML = `<em>${f.combo}</em> golpes`; e.classList.add('on'); } if (heavy) buzz(f.side ? 60 : 25); }
   if (k === 'hit' && heavy) G.punch = 1; if (!f.side) { if (k === 'esp') msg(heavy, true, 0.9); if (k === 'parry') msg('Defesa perfeita!', true, 0.8); if (k === 'dodge') msg('Esquiva perfeita!', true, 0.8); if (k === 'counter') msg('Contra-ataque!', true, 0.8); }
   if (k === 'wall') { G.punch = 1; buzz(40); }
@@ -154,8 +167,8 @@ const BTN3 = [['attack', 'Golpe', 18, 4, 3.5, '#e23b2a', '#b3261f'], ['magic', '
 const cmds = d => ESP[d.id].map(([n], i) => `<div>${CMDI[i]}<b>${n}</b></div>`).join('');
 let U = null;
 function buildHud() {
-  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${sheet(f[i].def)};background-size:${MK.length * 100}% 100%"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"></div><div class="en"></div><div class="gd"></div></div></div>`;
-  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1" style="right:calc(var(--u)*${cfg.simple ? 30 : 41} + var(--sr))"></div><div id="msg"></div>${G.mode === 'pratica' ? `<div id="cmds">${cmds(f[0].def)}</div>` : ''}<div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, c2, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y};--kc:${c};--kd:${c2}" aria-label="${n}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<i>${n}</i></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
+  const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${sheet(f[i].def)};background-size:${MK.length * 100}% 100%"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : need())}</span><div class="hp"></div><div class="en"></div><div class="gd"></div></div></div>`;
+  $('#hud').innerHTML = bar(0, 'l') + bar(1, 'r') + `<div id="clock"></div><div class="hits" id="h0"></div><div class="hits" id="h1" style="right:calc(var(--u)*${cfg.simple ? 30 : 41} + var(--sr))"></div><div id="msg"></div>${regra() ? `<div id="goal"></div>` : ''}${G.mode === 'pratica' ? `<div id="cmds">${cmds(f[0].def)}</div>` : ''}<div id="pad"><div id="zone"><div id="stick"><div id="knob"></div></div></div>${(cfg.simple ? BTN3 : BTN).map(([k, n, s, x, y, c, c2, cl]) => `<button class="k ${cl || ''}" data-k="${k}" style="--s:${s};--x:${x};--y:${y};--kc:${c};--kd:${c2}" aria-label="${n}">${ICON[k === 'attack' ? 'punch' : k === 'block' ? 'guard' : k === 'magic' || k === 'power' || k === 'ult' ? f[0].def.id : k]}<i>${n}</i></button>`).join('')}</div><button id="pz" aria-label="Pausa"></button>`;
   U = ['.l', '.r'].map(s => ({ pic: $(s + ' .pic'), hits: 0, b: ['.hp', '.en', '.gd'].map(q => $(s + ' ' + q)), w: [...document.querySelectorAll(s + ' .wins s')] }));
   U.b1 = $(cfg.simple ? '[data-k=magic]' : '[data-k=power]'); U.b2 = $('[data-k=ult]'); U.b2?.classList.add('off'); bindPad(); $('#pz').onclick = pause; placeBars();
 }
@@ -168,7 +181,8 @@ function drawHud() {
     const u = U[i]; put(u, 'm', p.rig.mood, m => { u.pic.style.backgroundPosition = `${Math.max(0, MK.indexOf(m)) / (MK.length - 1) * 100}% 0`; u.pic.classList.toggle('ouch', m === 'hurt' || m === 'fear'); });
     put(u, 'win', G.wins[i], v => u.w.forEach((s, k) => s.classList.toggle('on', k < v))); if (p.comboT <= 0) put(u, 'hits', 0, () => $('#h' + i).classList.remove('on')); else u.hits = 1;
   });
-  put(U, 'clk', G.mode === 'pratica' || !cfg.time ? '∞' : Math.ceil(Math.max(0, G.clock)), v => { $('#clock').textContent = v; });
+  const C = regra(); if (C) put(U, 'gl', C.q ? `${C.d.split(':')[0].replace(/\.$/, '')}: ${Math.min(G.goal, C.q)} de ${C.q}` : C.d, v => { $('#goal').textContent = v; });
+  put(U, 'clk', G.mode === 'pratica' || !(C ? C.time : cfg.time) ? '∞' : Math.ceil(Math.max(0, G.clock)), v => { $('#clock').textContent = v; });
   const e = f[0].energy, rdy = e >= 100, off = e < POWER_COST; if (document.body.classList.contains('nopad')) return;
   if (cfg.simple) { const m = U.b1; put(U, 'e', Math.round(e / 5) * 5, v => m.style.setProperty('--e', v + '%')); put(U, 'off', off, v => m.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { m.classList.toggle('rdy', v); m.setAttribute('aria-label', v ? 'Especial' : 'Poder'); m.querySelector('i').textContent = v ? 'Especial' : 'Poder'; }); return; }
   put(U, 'e', Math.round(e / 5) * 5, v => U.b1.style.setProperty('--e', v + '%')); put(U, 'off', off, v => U.b1.classList.toggle('off', v)); put(U, 'rdy', rdy, v => { U.b2.classList.toggle('off', !v); U.b2.classList.toggle('rdy', v); });
@@ -193,7 +207,7 @@ function bindPad() {
   let bx = 0, by = 0, r = 1, top = 0; const DZ = 0.14;
   const mv = e => {
     let dx = e.clientX - bx, dy = e.clientY - by, l = Math.hypot(dx, dy); if (l > r * 1.25) { const q = (l - r * 1.25) / l; bx += dx * q; by += dy * q; dx = e.clientX - bx; dy = e.clientY - by; l = Math.hypot(dx, dy); s.style.transform = `translate(${bx - r}px,${by - r - top}px)`; }
-    const m = Math.min(1, l / r), v = m < DZ ? 0 : Math.min(1, (m - DZ) / (0.8 - DZ)); st.x = l ? dx / l * v : 0; st.y = l ? dy / l * v : 0; k.style.transform = `translate(${l ? dx / l * m * r * 0.72 : 0}px,${l ? dy / l * m * r * 0.72 : 0}px)`; feed(st.x, -st.y);
+    const m = Math.min(1, l / (r * [1.35, 1.17, 1, 0.84, 0.7][cfg.sens - 1])), v = m < DZ ? 0 : Math.min(1, (m - DZ) / (0.8 - DZ)); st.x = l ? dx / l * v : 0; st.y = l ? dy / l * v : 0; k.style.transform = `translate(${l ? dx / l * m * r * 0.72 : 0}px,${l ? dy / l * m * r * 0.72 : 0}px)`; feed(st.x, -st.y);
   };
   z.onpointerdown = e => { if (st.id !== null) return; st.id = e.pointerId; try { z.setPointerCapture(e.pointerId); } catch { /* evento sintético */ } r = s.offsetWidth / 2; top = z.getBoundingClientRect().top; bx = Math.max(r * 0.9, e.clientX); by = Math.min(innerHeight - r * 0.9, e.clientY); s.classList.add('on'); s.style.transform = `translate(${bx - r}px,${by - r - top}px)`; mv(e); };
   z.onpointermove = e => { if (e.pointerId === st.id) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) mv(q); };
@@ -213,25 +227,26 @@ let fk = null; const scrEl = () => $('#' + G.scr), focused = () => (fk && scrEl(
 function refocus() { document.querySelectorAll('.foc').forEach(e => e.classList.remove('foc')); if (document.body.classList.contains('nopad')) focused()?.classList.add('foc'); }
 function setFocus(e) { const k = ['p', 'o', 'd', 'a', 'h', 'enter', 'i'].find(n => e.dataset[n] !== undefined); fk = k ? `[data-${k}="${e.dataset[k]}"]` : '#' + e.id; refocus(); }
 function nav(dir) {
-  document.body.classList.add('nopad'); if (G.scr === 'title') { if (dir === 'up' || dir === 'down') { sfx('ui'); pickMenu((mi + (dir === 'up' ? MENU.length - 1 : 1)) % MENU.length); } return; }
-  const all = [...(scrEl()?.querySelectorAll('button') || [])].filter(b => b.offsetParent !== null); if (!all.length) return; let cur = focused(); if (!cur) return setFocus(scrEl().querySelector('.face.on,.lv.on,.btn.hot') || all[0]);
+  document.body.classList.add('nopad'); if (G.scr === 'opts') return opc.nav(dir); if (G.scr === 'title') { if (dir === 'up' || dir === 'down') { sfx('ui'); pickMenu((mi + (dir === 'up' ? MENU.length - 1 : 1)) % MENU.length); } return; }
+  const all = [...(scrEl()?.querySelectorAll('button') || [])].filter(b => b.offsetParent !== null); if (!all.length) return; let cur = focused(); if (!cur) return setFocus(scrEl().querySelector('.face.on,.cd,.lv.on,.btn.hot') || all[0]);
   const c = cur.getBoundingClientRect(), cx = c.x + c.width / 2, cy = c.y + c.height / 2, h = dir === 'left' || dir === 'right', s = dir === 'left' || dir === 'up' ? -1 : 1; let best = null, bd = 1e9;
   for (const b of all) if (b !== cur) { const r = b.getBoundingClientRect(), dx = r.x + r.width / 2 - cx, dy = r.y + r.height / 2 - cy, a = (h ? dx : dy) * s, o = Math.abs(h ? dy : dx); if (a > 4 && a + o * 2.2 < bd) { bd = a + o * 2.2; best = b; } }
   if (best) { sfx('ui'); setFocus(best); if (best.classList.contains('face')) best.click(); }
 }
-function activate() { if (G.scr === 'splash') return start(); if (G.scr === 'title') return enterMenu(); if (G.scr === 'vs') return $('#vs').click(); const f = focused() || scrEl()?.querySelector('.lv.on,.btn.hot'); if (!f) return; const s = G.scr; if (f.classList.contains('face')) confirmPick(); else f.click(); if (G.scr !== s) fk = null; refocus(); }
+function activate() { if (G.scr === 'splash') return start(); if (G.scr === 'opts') return opc.next(); if (G.scr === 'title') return enterMenu(); if (G.scr === 'vs') return $('#vs').click(); const f = focused() || scrEl()?.querySelector('.lv.on,.btn.hot'); if (!f) return; const s = G.scr; if (f.classList.contains('face')) confirmPick(); else f.click(); if (G.scr !== s) fk = null; refocus(); }
 // controle: botões chegam pelo Android (MainActivity) ou pela API do navegador
 const pad = { on: false, last: -99, x: 0, y: 0, hx: 0, hy: 0, was: {}, dir: null, rep: 0 };
-const PADK = { X: 'attack', Y: 'kick', B: 'magic', A: 'jump', RT: 'ult', RB: 'dash' }, PADD = { U: 'up', D: 'down', L: 'left', R: 'right' };
+const PADK = b => Object.keys(cfg.pad).find(k => cfg.pad[k] === b) || (b === 'LT' || b === 'LB' ? 'block' : null), PADD = { U: 'up', D: 'down', L: 'left', R: 'right' };
 // com controle em uso os botões da tela somem e só voltam se ele for desligado (ou se a pessoa largar o controle e tocar na luta)
 function usePad() { pad.on = true; pad.last = clock(); if (!document.body.classList.contains('nopad')) { document.body.classList.add('nopad'); refocus(); } }
 function padConn(on) { if (on) pad.on = true; else if (pad.on) { pad.on = false; padAxis(0, 0, 0, 0, 0, 0); for (const k in pad.was) if (pad.was[k]) { pad.was[k] = false; } pad.on = false; held.block = held.attack = false; document.body.classList.remove('nopad'); refocus(); if (G.scr === 'hud') pause(); } }
 function padBtn(b, on) {
   on = !!on; if (!!pad.was[b] === on) return; pad.was[b] = on; usePad(); if (PADD[b]) { pad.hx = (pad.was.R ? 1 : 0) - (pad.was.L ? 1 : 0); pad.hy = (pad.was.D ? 1 : 0) - (pad.was.U ? 1 : 0); return; }
-  if (b === 'LB' || b === 'LT') { held.block = !!(pad.was.LB || pad.was.LT) && G.scr === 'hud'; }
-  if (b === 'X' && !on) held.attack = false; if (!on) return; unlock(); document.body.classList.add('nopad');
+  const act = PADK(b); if (act === 'block') held.block = on && G.scr === 'hud';
+  if (act === 'attack' && !on) held.attack = false; if (!on) return; unlock(); document.body.classList.add('nopad');
   if (G.scr === 'splash') return start(); if (b === 'START') return G.scr === 'hud' || G.scr === 'pause' ? back() : activate();
-  if (G.scr === 'hud') { if (PADK[b]) press(PADK[b]); if (b === 'X') { held.attack = true; held.at = 0.28; } return; }
+  if (G.scr === 'hud') { if (act && act !== 'block') press(act); if (act === 'attack') { held.attack = true; held.at = 0.28; } return; }
+  if (G.scr === 'opts' && (b === 'LB' || b === 'RB')) return opc.tabs(b === 'LB' ? -1 : 1);
   if (b === 'A' || b === 'X') activate(); if (b === 'B') { sfx('ui'); if (G.scr !== 'title') { fk = null; back(); } }
 }
 function padAxis(x, y, hx, hy, lt, rt) { pad.x = x; pad.y = y; if (Math.hypot(x, y) > 0.35) usePad(); if (hx !== undefined) { padBtn('L', hx < -0.5); padBtn('R', hx > 0.5); padBtn('U', hy < -0.5); padBtn('D', hy > 0.5); padBtn('LT', lt > 0.4); padBtn('RT', rt > 0.4); } }
@@ -243,6 +258,7 @@ function pollPad(dt) {
 }
 window.__PAD = { btn: padBtn, axis: padAxis, conn: padConn };
 function readInput(dt) {
+  if (regra()?.ban) { const q = G.fight.f[0].in; q.power = q.ult = 0; }
   const f = G.fight.f[0], I = f.in; if (G.fight.ai[0]) return; for (const k of ['punch', 'kick', 'power', 'ult', 'jump', 'dash', 'esp']) I[k] = Math.max(0, I[k] - dt);
   let x = st.x, y = -st.y; const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), ky = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (kx || ky) { const l = Math.hypot(kx, ky); x = kx / l; y = ky / l; }
   if (pad.hx || pad.hy) { const l = Math.hypot(pad.hx, pad.hy); x = pad.hx / l; y = -pad.hy / l; } else if (Math.hypot(pad.x, pad.y) > 0.2) { x = pad.x; y = -pad.y; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } }
@@ -258,22 +274,26 @@ const moves = d => cfg.simple ? `<div class="mv">${spec(d)}<b>Golpe</b><span>Toq
 const DUM = { idle: 'Parado', block: 'Defendendo', 1: 'Lutando' };
 function pause() {
   if (G.scr !== 'hud' || !G.fight) return; sfx('ui'); stickReset(); show('pause');
-  $('#pause').innerHTML = `<div class="menu"><h2>Pausa</h2><button class="btn hot" data-p="go">Continuar</button>${G.mode === 'pratica' ? `<button class="btn" data-p="dummy">Rival: ${DUM[G.dummy]}</button>` : ''}<button class="btn" data-p="re">Recomeçar</button><button class="btn dim" data-p="sel">Trocar lutador</button><button class="btn dim" data-p="menu">Menu inicial</button></div>${moves(G.fight.f[0].def)}`;
+  $('#pause').innerHTML = `<div class="menu"><h2>Pausa</h2><button class="btn hot" data-p="go">Continuar</button>${G.mode === 'pratica' ? `<button class="btn" data-p="dummy">Rival: ${DUM[G.dummy]}</button>` : ''}<button class="btn" data-p="re">Recomeçar</button><button class="btn" data-p="opt">Opções</button><button class="btn dim" data-p="sel">Trocar lutador</button><button class="btn dim" data-p="menu">Menu inicial</button></div>${moves(G.fight.f[0].def)}`;
 }
-$('#pause').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'go') show('hud'); if (p === 'dummy') { G.dummy = G.dummy === 'idle' ? 'block' : G.dummy === 'block' ? 1 : 'idle'; const f = G.fight.f[1]; Object.assign(f.in, { x: 0, z: 0, block: false }); G.fight.ai[1] = new AI(G.fight, f, G.dummy); e.target.textContent = 'Rival: ' + DUM[G.dummy]; } if (p === 're') { G.wins = [0, 0]; G.round = 1; G.rage = false; show('hud'); newRound(); } if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
+$('#pause').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'go') show('hud'); if (p === 'opt') options(); if (p === 'dummy') { G.dummy = G.dummy === 'idle' ? 'block' : G.dummy === 'block' ? 1 : 'idle'; const f = G.fight.f[1]; Object.assign(f.in, { x: 0, z: 0, block: false }); G.fight.ai[1] = new AI(G.fight, f, G.dummy); e.target.textContent = 'Rival: ' + DUM[G.dummy]; } if (p === 're') { G.wins = [0, 0]; G.round = 1; G.rage = false; show('hud'); newRound(); } if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
 function result(won) {
+  const C = regra(); if (C) {
+    if (won) { cfg.ch |= 1 << G.ci; save(); } const all = feitos() === DESAFIOS.length, nx = won && G.ci < DESAFIOS.length - 1;
+    $('#res').innerHTML = `<div class="menu"><h2>${won ? 'Desafio cumprido' : 'Não foi dessa vez'}</h2><p>${won ? (all ? 'Você cumpriu todos os desafios.' : `${C.n} concluído. ${feitos()} de ${DESAFIOS.length} cumpridos.`) : C.d}</p>${nx ? '<button class="btn hot" data-p="cnext">Próximo desafio</button>' : ''}<button class="btn${nx ? '' : ' hot'}" data-p="re">${won ? 'Jogar de novo' : 'Tentar de novo'}</button><button class="btn" data-p="sel">Trocar lutador</button><button class="btn dim" data-p="clist">Lista de desafios</button></div>`; return show('res');
+  }
   const last = G.mode === 'arcade' && won && G.stage === G.order.length - 1, me = G.fight.f[0].def, foe = G.fight.f[1].def; let h = won ? 'Vitória' : 'Derrota', t = won ? `${me.name} venceu ${foe.name}.` : `${foe.name} venceu desta vez.`;
   if (last) { h = 'Cinzar respira'; t = `O Barão caiu. Entre as rachaduras, ${me.name} viu a primeira brasa esfriar e virar chão de novo.${cfg.boss ? '' : ' Barão liberado para jogar!'}`; cfg.boss = 1; save(); }
-  const main = G.mode === 'arcade' ? (last ? ['menu', 'Menu inicial'] : won ? ['next', 'Próxima luta'] : ['re', 'Tentar de novo']) : ['re', 'Revanche'];
+  const main = G.mode === 'arcade' ? (last ? ['menu', 'Menu inicial'] : won ? ['next', 'Próxima luta'] : ['re', 'Tentar de novo']) : ['re', G.rnd && G.mode === 'versus' ? 'Próximo rival' : 'Revanche'];
   $('#res').innerHTML = `<div class="menu"><h2>${h}</h2><p>${t}</p><button class="btn hot" data-p="${main[0]}">${main[1]}</button>${!won && G.mode !== 'pratica' ? '<button class="btn" data-p="dif">Mudar dificuldade</button>' : ''}<button class="btn" data-p="sel">Trocar lutador</button>${last ? '' : '<button class="btn dim" data-p="menu">Menu inicial</button>'}</div>`; show('res');
 }
-$('#res').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 're') versus(); if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
-const OPT = [['simple', 'Botões', ['Completo: 7', 'Simples: 3']], ['rounds', 'Vitórias para ganhar', { 1: '1 round', 2: '2 rounds', 3: '3 rounds' }], ['time', 'Tempo do round', { 60: '60 segundos', 90: '90 segundos', 0: 'Sem limite' }], ['music', 'Música', [0, 1, 2, 3, 4, 5]], ['sfx', 'Efeitos', [0, 1, 2, 3, 4, 5]], ['quality', 'Gráficos', ['Leve', 'Médio', 'Alto']], ['view', 'Câmera', ['De lado', 'Atrás']], ['shake', 'Tremor da câmera', ['Não', 'Sim']], ['vibra', 'Vibração', ['Não', 'Sim']], ['fps', 'Medidor de velocidade', ['Não', 'Sim']]];
-function options() { show('opts'); $('#opts').innerHTML = `<div class="menu"><h2>Opções</h2><button class="btn hot" data-o="back">Voltar</button></div><div class="opt">${OPT.map(([k, n, v]) => `<span>${n}</span><button data-o="${k}">${v[cfg[k]]}</button>`).join('')}</div>`; refocus(); }
-$('#opts').addEventListener('click', e => { const o = e.target.dataset.o; if (!o) return; if (o === 'back') { sfx('ok'); return title(); } const v = OPT.find(x => x[0] === o)[2], ks = Object.keys(v).map(Number); cfg[o] = ks[(ks.indexOf(cfg[o]) + 1) % ks.length]; if (o === 'quality') { cfg.nit = 1; medidor.reset(); } applyCfg(); sfx('ui'); options(); });
+$('#res').addEventListener('click', e => { const p = e.target.dataset.p; if (!p) return; sfx('ok'); if (p === 'next') { G.stage++; versus(); } if (p === 'cnext') { G.ci++; versus(); } if (p === 'clist') desafios(); if (p === 're') versus(); if (p === 'dif') difficulty(); if (p === 'sel') select(G.mode); if (p === 'menu') title(); });
+const opc = criaOpcoes({ el: $('#opts'), cfg, sfx, sair: () => { if (cfg.aa !== opcAA && !G.fight) { save(); return location.reload(); } if (G.fight) show('pause'); else title(); }, mudou: k => {
+  if (k === 'quality') { const q = cfg.quality; cfg.som = q > 0 ? 1 : 0; cfg.efx = q > 0 ? 1 : 0; cfg.aa = q > 1 ? 1 : 0; cfg.esc = 100; } if (ABAS[4][1].some(e => e[0] === k) || k === 'tudo') { cfg.lvl = 0; medidor.reset(); } if (k === 'simple' && G.fight) buildHud(); if (!cfg.fps) $('#fps')?.remove(); applyCfg(); } }), opcAA = cfg.aa;
+function options() { show('opts'); opc.open(); }
 $('#vs').addEventListener('click', () => { if (G.pt > 0.4) G.pt = 9; });
 $('#title').addEventListener('click', e => { const i = e.target.dataset.i; if (e.target.dataset.enter || (i && +i === mi)) return enterMenu(); if (i) { sfx('ui'); pickMenu(+i); } });
-function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'splash') return 'exit'; else if (G.scr === 'title') splash(); else if (G.scr === 'diff') { if (G.fight) title(); else { show('select'); drawSelect(); } } else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
+function back() { if (G.scr === 'hud') pause(); else if (G.scr === 'pause') show('hud'); else if (G.scr === 'opts') $('#opts [data-o=back]').click(); else if (G.scr === 'splash') return 'exit'; else if (G.scr === 'title') splash(); else if (G.scr === 'diff') { if (G.fight) title(); else { show('select'); drawSelect(); } } else if (G.scr === 'select' && G.mode === 'desafio') desafios(); else if (G.scr === 'res' && G.mode === 'desafio') desafios(); else if (G.scr === 'select' && G.step) { G.step = 0; G.pick = G.sel[0]; drawSelect(); } else if (G.scr !== 'vs') title(); return 'ok'; }
 
 // ------------------------------------------------------------ câmera
 const cp = V(0, 3, 9), ct = V(0, 1, 0); let camYaw = 0;
@@ -287,14 +307,14 @@ function camera(dt) {
     else if (!cfg.view) {
       // de lado, como nos jogos de luta clássicos; escolhe o lado mais perto de onde já está para não girar quando os dois se cruzam
       const base = Math.atan2(dx, dz) - Math.PI / 2, df = q => Math.atan2(Math.sin(q - G.side), Math.cos(q - G.side)); if (G.camSnap) G.side = base; else if (d > 0.7) { const g = Math.abs(df(base)) <= Math.PI / 2 ? df(base) : df(base + Math.PI); G.side += g * Math.min(1, dt * 3.2); }
-      const y = G.side + 0.13 * Math.sign(-(dx * Math.cos(G.side) - dz * Math.sin(G.side)) || -1), D = Math.min(13, Math.max(4.3 + (big - 1) * 2, (d + (document.body.classList.contains('nopad') ? 2.9 : 4.6)) / Math.min(1.95, cam.aspect * 0.93))), up = Math.max(a.y, b.y), mx = (a.pos.x + b.pos.x) / 2, mz = (a.pos.z + b.pos.z) / 2;
+      const y = G.side + 0.13 * Math.sign(-(dx * Math.cos(G.side) - dz * Math.sin(G.side)) || -1), D = Math.min(13, Math.max(4.3 + (big - 1) * 2, (d + (document.body.classList.contains('nopad') ? 2.9 : 4.6)) / Math.min(1.95, cam.aspect * 0.93))) * [0.88, 0.94, 1, 1.12, 1.25][cfg.dist - 1], up = Math.max(a.y, b.y), mx = (a.pos.x + b.pos.x) / 2, mz = (a.pos.z + b.pos.z) / 2;
       p = V(mx + Math.sin(y) * D, 1.45 + D * 0.09 + up * 0.3, mz + Math.cos(y) * D); t = V(mx, 1.02 + (big - 1) * 0.4 + up * 0.32, mz); k = 8; if (G.phase === 'intro') { const e = Math.max(0, 1 - G.pt / 0.75); p.x += Math.sin(y) * 4 * e; p.z += Math.cos(y) * 4 * e; p.y += 1.6 * e; }
     } else { const back = 3.6 + big * 0.7 + Math.min(3, d * 0.16), sd = 1.35 * a.def.scale ** 1.6 + Math.max(0, 2.6 - d) * 0.75; p = V(a.pos.x - s * back - o * sd, 2.35 + big * 0.35 + a.y * 0.4, a.pos.z - o * back + s * sd); const m = Math.min(0.62, 0.45 + d * 0.02); t = V(a.pos.x + dx * m, 1.05 + (a.y + b.y) * 0.2 + (big - 1) * 0.4, a.pos.z + dz * m); k = 9; if (G.phase === 'intro') { const e = Math.max(0, 1 - G.pt / 0.75); p.x += o * 5 * e; p.y += 2.5 * e; } }
     if (G.camSnap) { cp.copy(p); ct.copy(t); G.camSnap = false; }
-  } else if (G.scr === 'select') { const z = ROSTER[G.pick].scale; p = V(-0.45 * z, 1.4 * z, 3.55 * z); t = V(-0.85 * z, 0.92 * z, 0); k = 7; }
+  } else if (G.scr === 'select') { const z = ROSTER[Math.max(0, G.pick)].scale; p = V(-0.45 * z, 1.4 * z, 3.55 * z); t = V(-0.85 * z, 0.92 * z, 0); k = 7; }
   else { p = V(-0.75 + Math.sin(w * 0.22) * 0.4, 0.75, 5.1); t = V(0.05, 1.62, -1); k = 3; }
-  if (G.punch > 0) { G.punch = Math.max(0, G.punch - dt * 5); fov -= 5 * G.punch; }
-  const q = 1 - Math.exp(-dt * k); cp.lerp(p, q); ct.lerp(t, q); cam.position.copy(cp); if (cfg.shake && fx.shake > 0) { const s = fx.shake * fx.shake * 0.9; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.position.y = Math.max(0.35, cam.position.y); cam.lookAt(ct); if (Math.abs(cam.fov - fov) > 0.1) { cam.fov += (fov - cam.fov) * q; cam.updateProjectionMatrix(); }
+  if (G.punch > 0) { G.punch = Math.max(0, G.punch - dt * 5); if (cfg.zoom) fov -= 5 * G.punch; }
+  const q = 1 - Math.exp(-dt * k); cp.lerp(p, q); ct.lerp(t, q); cam.position.copy(cp); if (cfg.shake && fx.shake > 0) { const s = fx.shake * fx.shake * 0.3 * cfg.shake; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; } cam.position.y = Math.max(0.35, cam.position.y); cam.lookAt(ct); if (Math.abs(cam.fov - fov) > 0.1) { cam.fov += (fov - cam.fov) * q; cam.updateProjectionMatrix(); }
 }
 
 // ------------------------------------------------------------ quadro
@@ -306,40 +326,43 @@ function tick(dt) {
     if (G.phase === 'intro' && G.pt > 0.85) { G.phase = 'fight'; F.active = true; msg('Lutem!', false, 0.7); sfx('bell'); }
     if (G.phase === 'fight') {
       if (G.mode === 'pratica') { a.energy = Math.max(a.energy, 100); for (const p of [a, b]) if (F.foe(p).comboT <= 0 || p.hp < 260) p.hp = Math.min(HP, p.hp + dt * 900 + (p.hp < 260 ? 400 : 0)); }
-      else if (cfg.time && !F.cine) { G.clock -= dt; if (G.clock <= 0) { G.phase = 'ko'; G.pt = 0; F.active = false; F.clearObjs(); msg('Tempo!', false, 1.4); sfx('bell'); } }
+      else if (regra()) {
+        const C = regra(); if (C.full) b.energy = 100; if (C.goal) { if (b.hp < 300) b.hp = Math.min(HP, b.hp + 700); if (C.q && G.goal >= C.q) G.force = a; }
+        if (C.time && !F.cine) { G.clock -= dt; if (G.clock <= 0) G.force = C.goal === 'time' ? a : b; }
+        if (G.force) { G.phase = 'ko'; G.pt = 0; F.active = false; F.clearObjs(); msg(G.force === a ? 'Conseguiu!' : 'Tempo!', false, 1.4); sfx('bell'); }
+      } else if (cfg.time && !F.cine) { G.clock -= dt; if (G.clock <= 0) { G.phase = 'ko'; G.pt = 0; F.active = false; F.clearObjs(); msg('Tempo!', false, 1.4); sfx('bell'); } }
       if (G.isBoss && !G.rage && b.hp < HP * 0.5) { G.rage = true; b.energy = 100; F.o.dmg[1] *= 1.15; msg('O Barão entrou em fúria!', true, 1.6); fx.shake = 0.6; fx.ring(b.pos.clone().setY(0.1), 0xff5a2e, 0.5, 9, 0.7); sfx('boom'); }
     }
-    if (G.phase === 'ko') { if (G.pt > 0.6) G.slow = 1; if (G.pt > 1.5) { const tie = Math.abs(a.hp - b.hp) < 0.5; G.phase = 'win'; G.pt = 0; if (tie) { G.wins[0]++; G.wins[1]++; if (G.wins[0] >= cfg.rounds) G.wins = [cfg.rounds - 1, cfg.rounds - 1]; G.winner = null; msg('Empate'); } else { G.winner = a.hp > b.hp ? a : b; G.wins[G.winner.side]++; G.winner.y = 0; G.winner.vy = 0; G.winner.rig.spin = 0; G.winner.set('win'); msg(G.winner.def.name + ' vence!', true, 2.2); } } }
-    else if (G.phase === 'win' && G.pt > 1.9) { if (G.winner && G.wins[G.winner.side] >= cfg.rounds) { result(G.winner === a); } else { G.round++; newRound(); } }
+    if (G.phase === 'ko') { if (G.pt > 0.6) G.slow = 1; if (G.pt > 1.5) { const tie = !G.force && Math.abs(a.hp - b.hp) < 0.5; G.phase = 'win'; G.pt = 0; if (tie) { G.wins[0]++; G.wins[1]++; if (G.wins[0] >= need()) G.wins = [need() - 1, need() - 1]; G.winner = null; msg('Empate'); } else { G.winner = G.force || (a.hp > b.hp ? a : b); G.wins[G.winner.side]++; G.winner.y = 0; G.winner.vy = 0; G.winner.rig.spin = 0; G.winner.set('win'); msg(G.winner.def.name + ' vence!', true, 2.2); } } }
+    else if (G.phase === 'win' && G.pt > 1.9) { if (G.winner && G.wins[G.winner.side] >= need()) { result(G.winner === a); } else { G.round++; newRound(); } }
     readInput(dt); if (F === G.fight) F.update(dt * G.slow);
   }
   for (const r of G.show) r.update(dt, r.hold, 6);
   if (G.scr !== 'pause') fx.update(dt * (G.fight?.stop > 0 ? 0.35 : G.slow));
 }
-// Mede a velocidade de verdade e ajusta. Só tira nitidez se isso realmente acelerar; se não acelerar, devolve.
-// Se nem assim chegar perto de 60, trava em 30 certinhos: melhor que ficar oscilando.
+// Mede a velocidade de verdade e desce um degrau por vez até ficar fluido. No fim, se nada disso ajudou,
+// o peso não está na imagem: devolve a nitidez.
 const medidor = {
-  n: 0, s: 0, prev: 0, half: false, hold: 0, fps: 0,
-  reset() { this.n = this.s = this.prev = 0; this.half = false; this.hold = 0; this.stop = false; },
+  n: 0, s: 0, ini: 0, hold: 1, fps: 0, cpu: 0, fim: false,
+  reset() { this.n = this.s = this.ini = 0; this.hold = 1; this.fim = false; },
   frame(ms) {
-    if (ms > 200) return; this.n++; this.s += ms; if (this.n < 60) return; const a = this.s / this.n; this.n = this.s = 0; this.fps = Math.round(1000 / a); if (cfg.fps) this.show(a); if (this.hold-- > 0 || this.stop) return;
-    if (this.half) return;
-    if (this.prev) { if (a > this.prev * 0.93) { cfg.nit = Math.min(1, cfg.nit / 0.84); this.stop = true; if (this.prev > 23) this.half = true; size(); save(); this.prev = 0; this.hold = 1; return; } this.prev = 0; }
-    if (a > 19.5) { if (cfg.nit > 0.72) { this.prev = a; cfg.nit *= 0.84; size(); save(); this.hold = 1; } else if (a > 23) this.half = true; }
+    if (ms > 250) return; this.n++; this.s += ms; if (this.n < 45) return; const a = this.s / this.n; this.n = this.s = 0; this.fps = Math.round(1000 / a); if (cfg.fps) this.show(); if (this.hold-- > 0 || this.fim || !cfg.auto || cfg.lim < 60) return; this.ini ||= a;
+    if (a < 18.6) return; if (cfg.lvl < NIVEL.length - 1) { cfg.lvl++; this.hold = 1; } else { this.fim = true; if (a > this.ini * 0.9) cfg.lvl = 1; } size(); save();
   },
-  show(a) { let e = $('#fps'); if (!e) { e = document.createElement('div'); e.id = 'fps'; document.body.append(e); } const c = R.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); e.textContent = `${this.fps} quadros/s${this.half ? ' (trava 30)' : ''} | ${c.drawingBufferWidth}x${c.drawingBufferHeight} | conta ${this.cpu.toFixed(1)} ms | ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL).slice(0, 40) : ''}`; void a; }, cpu: 0,
+  show() { let e = $('#fps'); if (!e) { e = document.createElement('div'); e.id = 'fps'; document.body.append(e); } const c = R.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); e.textContent = `${this.fps} quadros/s | ${c.drawingBufferWidth}x${c.drawingBufferHeight} | conta ${this.cpu.toFixed(1)} ms | degrau ${cfg.auto ? cfg.lvl : '-'} | ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL).slice(0, 40) : ''}`; },
 };
 let last = 0;
-// telas de 90 e 120 Hz rodam a no máximo 60
+// telas de 120 Hz ou mais rodam a 60; nas de 60 e 90 nenhum quadro é pulado, a não ser que a pessoa escolha 30
 function loop(t) {
-  requestAnimationFrame(loop); if (G.manual || t - last < (medidor.half ? 29 : 14)) return; const raw = t - last; last = t;
+  requestAnimationFrame(loop); if (G.manual || t - last < (cfg.lim < 60 ? 26 : 9.5)) return; const raw = t - last; last = t;
   if (G.scr === 'hud') medidor.frame(raw); const dt = Math.min(0.05, Math.max(0.001, raw / 1000)), c = performance.now(); tick(dt); draw(dt); medidor.cpu += (performance.now() - c - medidor.cpu) * 0.05;
 }
-const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how'];
-function draw(dt) { if (OPAQUE.includes(G.scr)) return; camera(dt); arena.shade(G.fight ? G.fight.f.map(f => f.rig) : G.show); arena.update(dt, G.t); placar.m.visible = !!G.fight && (G.scr === 'hud' || G.scr === 'pause'); if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
+const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how', 'chal']; let parado = 0;
+function draw(dt) { if (OPAQUE.includes(G.scr)) return; parado = G.scr === 'pause' ? parado + 1 : 0; if (parado > 3 && !G.manual) return; // pausado: a imagem já está na tela
+  camera(dt); arena.shade(G.fight ? G.fight.f.map(f => f.rig) : G.show); arena.update(dt, G.t); placar.m.visible = !!G.fight && (G.scr === 'hud' || G.scr === 'pause'); if (G.fight && G.scr === 'hud') drawHud(); R.render(scene, cam); }
 
 // sem tela de carregamento: a abertura já está no HTML e a arena se monta por trás dela
-arena = buildArena(scene); applyCfg(); addEventListener('resize', size); show('splash');
+cfg.lvl = Math.max(0, Math.min(NIVEL.length - 1, cfg.lvl) - 1); arena = buildArena(scene); applyCfg(); addEventListener('resize', size); show('splash');
 if (ARTE) window.__ARTE = { drawFace, drawBust, drawSheet, drawCrew };
-window.__CZ = { medidor, poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R, st, cmd, camera, event };
+window.__CZ = { medidor, variante, dupla, opc, desafios, DESAFIOS, poster, probe, start, title, nav, activate, padBtn, padAxis, pickMenu, bust, G, cfg, back, androidBack: back, select, versus, startFight, press, tick, draw, ROSTER, confirmPick, AI, Fight, Fighter, fx, scene, R, st, cmd, camera, event };
 requestAnimationFrame(loop);
