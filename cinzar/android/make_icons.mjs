@@ -1,0 +1,7 @@
+// Ícone: retrato do Ferrugem renderizado pelo próprio jogo.
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright'); const out = process.argv[2];
+const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();
+await p.goto('file://' + path.resolve('dist/index.html')); await p.waitForFunction(() => window.__CZ, null, { timeout: 60000 });
+const r = await p.evaluate(async () => { __CZ.G.manual = true; __CZ.cfg.boss = 1; __CZ.select('versus'); const u = document.querySelectorAll('.face')[5].style.backgroundImage.slice(5, -2), i = new Image(); i.src = u; await i.decode(); const o = {}; for (const [n, s] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) for (const c of ['', '_round']) { const k = document.createElement('canvas'); k.width = k.height = s; const x = k.getContext('2d'); x.beginPath(); c ? x.arc(s / 2, s / 2, s / 2, 0, 7) : x.roundRect(0, 0, s, s, s * 0.2); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, s, s); o[`mipmap-${n}/ic_launcher${c}.png`] = k.toDataURL().split(',')[1]; } return o; });
+for (const [f, d] of Object.entries(r)) { fs.mkdirSync(path.join(out, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(out, f), Buffer.from(d, 'base64')); } await b.close();
