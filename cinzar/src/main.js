@@ -56,7 +56,7 @@ function crew() {
 }
 // render de conferência usado pelas ferramentas de teste
 function probe(d, yaw, mode, mood) {
-  const { s, c } = studio(), r = new Rig(d), z = d.scale, ic = mode === 'icone', H = mode === 'rosto' || ic; R.setPixelRatio(1); R.setSize(640, 640, false); R.setClearColor(0, 0); s.add(r.root); r.t = 1; r.update(1, mode === 'guarda' || mode === 'maos' ? POSES.stance : POSES.proud, 99, null, mood); r.root.rotation.y = yaw; r.root.updateMatrixWorld(true);
+  const { s, c } = studio(), r = new Rig(d), z = d.scale, ic = mode === 'icone', H = mode === 'rosto' || ic; R.setPixelRatio(1); R.setSize(640, 640, false); R.setClearColor(0, 0); s.add(r.root); r.t = 1; r.update(1, mode === 'guarda' || mode === 'maos' ? POSES.stance : POSES.proud, 99, null, mood || (mode === 'guarda' ? 'focus' : null)); r.root.rotation.y = yaw; r.root.updateMatrixWorld(true);
   const h = r.j.hd.getWorldPosition(V(0, 0, 0)); if (H) { c.fov = 22; c.position.set(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.12) * z, h.z + (ic ? 2.15 : 1.75) * z * (d.boss ? 1.5 : 1)); c.lookAt(h.x + (ic ? 0.02 : 0), h.y + (ic ? 0.13 : 0.1) * z, h.z); } else { c.fov = 28; c.position.set(0, 1.2 * z, 4.6 * z); c.lookAt(0, 0.98 * z, 0); } if (mode === 'maos') { const a = r.j.hL.getWorldPosition(V(0, 0, 0)).add(r.j.hR.getWorldPosition(V(0, 0, 0))).multiplyScalar(0.5); c.fov = 22; c.position.set(a.x, a.y + 0.25, a.z + 2.1 * z); c.lookAt(a.x, a.y - 0.03, a.z); } c.updateProjectionMatrix(); R.render(s, c); const u = R.domElement.toDataURL('image/png'); size(); return u;
 }
 // lutador da logo do app: rosto gritando e punho vindo para a câmera
@@ -75,7 +75,7 @@ const G = { scr: '', mode: 'arcade', fight: null, show: [], pick: 0, sel: [0, 1]
 function show(id) { G.scr = id; document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (id === 'pause' && e.id === 'hud'))); }
 function clearShow() { for (const r of G.show) scene.remove(r.root); G.show = []; }
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
-function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.pose = pose; scene.add(r.root); G.show.push(r); return r; }
+function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.hold = pose; scene.add(r.root); G.show.push(r); return r; }
 
 const MENU = [['arcade', 'Arcade', 'zeca', 'Vença quatro rivais e derrube o Barão, o dono do que sobrou.'], ['versus', 'Versus CPU', 'maia', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'tobias', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'marina', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'dante', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'barao', 'Botões, som, gráficos e tempo de luta.']];
 let mi = 0;
@@ -273,7 +273,7 @@ function tick(dt) {
     else if (G.phase === 'win' && G.pt > 2.6) { if (G.winner && G.wins[G.winner.side] >= cfg.rounds) { result(G.winner === a); } else { G.round++; newRound(); } }
     readInput(dt); if (F === G.fight) F.update(dt * G.slow);
   }
-  for (const r of G.show) r.update(dt, r.pose, 6);
+  for (const r of G.show) r.update(dt, r.hold, 6);
   if (G.scr !== 'pause') fx.update(dt * (G.fight?.stop > 0 ? 0.35 : G.slow));
 }
 let last = 0, slowN = 0;

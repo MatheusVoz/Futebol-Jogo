@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Rig, POSES, MOVES } from './fighters.js';
 import { ARENA_R } from './arena.js';
 import { sfx } from './audio.js';
+import { startEsp, stepEsp } from './golpes.js';
 
 // raio em zigue-zague apontado para +Z
 function boltGeo() { const s = new THREE.Shape(); [[3, 0.1], [0.5, 1], [0.7, 0.3], [-3, 0.5], [-0.6, -0.8], [-0.7, -0.15]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15).rotateY(-Math.PI / 2); }
@@ -10,13 +11,13 @@ function boltGeo() { const s = new THREE.Shape(); [[3, 0.1], [0.5, 1], [0.7, 0.3
 export const HP = 1000, POWER_COST = 30;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-export const noInput = () => ({ x: 0, z: 0, punch: 0, kick: 0, power: 0, ult: 0, jump: 0, dash: 0, block: false });
+export const noInput = () => ({ x: 0, z: 0, punch: 0, kick: 0, power: 0, ult: 0, jump: 0, dash: 0, esp: 0, espK: 0, block: false });
 
 export class Fighter {
   constructor(def, side) { this.def = def; this.side = side; this.rig = new Rig(def); this.pos = this.rig.root.position; this.r = 0.45 * def.scale; this.in = noInput(); this.reset(); }
   reset() {
-    Object.assign(this, { hp: HP, shownHp: HP, energy: 35, guard: 100, vel: V(), y: 0, vy: 0, yaw: this.side ? Math.PI : 0, st: 'idle', t: 0, move: null, didHit: false, queue: null, stun: 0, inv: 0, dashCd: 0, combo: 0, comboT: 0, rooted: 0, flashT: 0, airUsed: false, blocking: false });
-    this.pos.set(0, 0, this.side ? 4 : -4); this.rig.spin = 0; this.in = noInput();
+    Object.assign(this, { hp: HP, shownHp: HP, energy: 35, guard: 100, vel: V(), y: 0, vy: 0, yaw: this.side ? Math.PI : 0, st: 'idle', t: 0, move: null, didHit: false, queue: null, stun: 0, inv: 0, dashCd: 0, combo: 0, comboT: 0, rooted: 0, flashT: 0, airUsed: false, blocking: false, espCd: 0, esp: null, jug: 0, bounced: false, cd: 0 });
+    this.pos.set(0, 0, this.side ? 4 : -4); this.rig.spin = this.rig.flip = 0; this.in = noInput();
   }
   get grounded() { return this.y <= 0.001; }
   get free() { return this.st === 'idle'; }
@@ -28,12 +29,12 @@ export class Fighter {
 
 export class Fight {
   constructor(scene, fx, a, b, o) {
-    Object.assign(this, { scene, fx, o, f: [a, b], objs: [], stop: 0, time: 0, cine: null, active: false, ev: o.on || (() => {}) });
+    Object.assign(this, { scene, fx, o, f: [a, b], objs: [], stop: 0, time: 0, cine: null, active: false, slowT: 0, slowF: null, ev: o.on || (() => {}) });
     scene.add(a.rig.root, b.rig.root); this.ai = [o.cpu[0] !== null ? new AI(this, a, o.cpu[0]) : null, o.cpu[1] !== null ? new AI(this, b, o.cpu[1]) : null];
   }
   foe(f) { return this.f[f === this.f[0] ? 1 : 0]; }
   dist() { return Math.hypot(this.f[0].pos.x - this.f[1].pos.x, this.f[0].pos.z - this.f[1].pos.z); }
-  resetRound() { this.clearObjs(); this.f.forEach(f => f.reset()); this.stop = 0; this.cine = null; }
+  resetRound() { this.clearObjs(); this.f.forEach(f => f.reset()); this.stop = 0; this.cine = null; this.slowT = 0; }
   clearObjs() { for (const o of this.objs) if (o.m) this.scene.remove(o.m); this.objs = []; }
   dispose() { this.clearObjs(); this.f.forEach(f => this.scene.remove(f.rig.root)); }
 
@@ -45,29 +46,29 @@ export class Fight {
       if (c.t > 1) { this.cine = null; c.f.set('cast'); c.f.castKind = 'after'; c.f.inv = 0.4; this.ult(c.f); }
       return;
     }
-    this.time += dt;
-    for (const i of [0, 1]) { if (this.ai[i] && this.active) this.ai[i].update(dt); this.step(this.f[i], dt); }
+    this.time += dt; if (this.slowT > 0) this.slowT -= dt;
+    for (const i of [0, 1]) { const d = this.slowT > 0 && this.slowF === this.f[i] ? dt * 0.3 : dt; if (this.ai[i] && this.active) this.ai[i].update(d); this.step(this.f[i], d); }
     // empurra os corpos para não se atravessarem
     const [a, b] = this.f, dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 0.01, m = a.r + b.r + 0.12;
     if (d < m && Math.abs(a.y - b.y) < 1.3 && a.st !== 'down' && b.st !== 'down') { const p = (m - d) / 2 / d; a.pos.x -= dx * p; a.pos.z -= dz * p; b.pos.x += dx * p; b.pos.z += dz * p; }
-    for (const f of this.f) { const r = Math.hypot(f.pos.x, f.pos.z); if (r > ARENA_R) { f.pos.x *= ARENA_R / r; f.pos.z *= ARENA_R / r; } }
+    for (const f of this.f) { const r = Math.hypot(f.pos.x, f.pos.z); if (r > ARENA_R) { f.pos.x *= ARENA_R / r; f.pos.z *= ARENA_R / r; const nx = f.pos.x / ARENA_R, nz = f.pos.z / ARENA_R, v = f.vel.x * nx + f.vel.z * nz; if (f.st === 'fly' && v > 3 && !f.bounced) { f.bounced = true; f.vel.x -= nx * v * 1.7; f.vel.z -= nz * v * 1.7; f.vy = Math.max(f.vy, 6); if (f.hp > 0) f.hp = Math.max(1, f.hp - 25); this.stop = 0.09; this.fx.shake = Math.max(this.fx.shake, 0.4); sfx('heavy'); this.fx.star(f.chest(), 0xffffff, 1); this.fx.burst(f.chest(), 0xffd23e, 18, 7); this.ev('wall', f); } } }
     for (const o of [...this.objs]) { o.t += dt; if (o.up(o, dt) === false || o.t > o.life) { if (o.m) this.scene.remove(o.m); this.objs.splice(this.objs.indexOf(o), 1); } }
   }
 
   step(f, dt) {
     const foe = this.foe(f), I = this.active ? f.in : noInput(); f.t += dt;
-    for (const k of ['inv', 'dashCd', 'rooted', 'flashT']) f[k] = Math.max(0, f[k] - dt);
+    for (const k of ['inv', 'dashCd', 'rooted', 'flashT', 'espCd']) f[k] = Math.max(0, f[k] - dt);
     if (f.comboT > 0 && (f.comboT -= dt) <= 0) f.combo = 0;
-    if (this.active) f.energy = Math.min(100, f.energy + dt * 3.6); if (f.st !== 'block') f.guard = Math.min(100, f.guard + dt * 16);
+    if (this.active) f.energy = Math.min(100, f.energy + dt * 4.6); if (f.st !== 'block') f.guard = Math.min(100, f.guard + dt * 16);
     f.shownHp += (f.hp - f.shownHp) * Math.min(1, dt * 2.5);
     const toFoe = Math.atan2(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z);
-    if (['idle', 'block', 'cast'].includes(f.st) || (f.st === 'atk' && f.t < 0.12)) f.yaw += angDiff(toFoe, f.yaw) * Math.min(1, dt * 14);
+    if (['idle', 'block', 'cast'].includes(f.st) || (f.st === 'atk' && (f.t < 0.12 || f.move.air)) || (f.st === 'esp' && f.t < 0.12)) f.yaw += angDiff(toFoe, f.yaw) * Math.min(1, dt * 14);
 
     let pose = POSES.stance, rate = 13, mv = null; const len = Math.hypot(I.x, I.z);
     if (f.st === 'idle' || f.st === 'block') {
       f.blocking = I.block && f.grounded && f.guard > 0;
       if (f.blocking !== (f.st === 'block')) f.set(f.blocking ? 'block' : 'idle');
-      const sp = f.blocking || f.rooted > 0 ? 0 : f.def.speed;
+      const sp = f.blocking || f.rooted > 0 ? 0 : f.def.speed * 1.12;
       if (f.grounded) { const k = Math.min(1, dt * 14); f.vel.x += (I.x * sp - f.vel.x) * k; f.vel.z += (I.z * sp - f.vel.z) * k; } else { f.vel.x += I.x * dt * 9; f.vel.z += I.z * dt * 9; }
       if (f.blocking) pose = POSES.block; else if (!f.grounded) pose = POSES.jump;
       else if (len > 0.1 && sp) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); mv = { f: I.x * s + I.z * c, r: I.x * c - I.z * s }; }
@@ -78,17 +79,20 @@ export class Fight {
       if (f.t < m.hit) { const d = this.dist(), w = d > m.range * 0.7 ? m.lunge : 0.5, v = f.fwd(); f.vel.x = v.x * w; f.vel.z = v.z * w; } else if (f.grounded) f.vel.multiplyScalar(Math.max(0, 1 - dt * 12));
       if (!f.didHit && f.t >= m.hit) { f.didHit = true; this.strike(f, m); }
       for (const k of ['punch', 'kick']) if (I[k] > 0) { f.queue = k; I[k] = 0; }
-      if (f.t > m.hit + 0.1 && f.queue && m.next?.[f.queue]) { this.start(f, m.next[f.queue]); return this.finish(f, dt, pose, rate, mv); }
-      if (f.t > m.hit + 0.08 && I.dash > 0) this.dash(f, I);
+      if (f.t > m.hit + 0.1 && f.queue && m.next?.[f.queue] && (m.next[f.queue] !== 'chase' || foe.st === 'fly')) { this.start(f, m.next[f.queue]); return this.finish(f, dt, pose, rate, mv); }
+      if (f.didHit && I.esp > 0 && f.grounded && f.espCd <= 0) { I.esp = 0; startEsp(this, f, I.espK); }
+      else if (f.t > m.hit + 0.08 && I.dash > 0) this.dash(f, I);
       else if (f.t >= m.dur) { f.rig.spin = 0; f.set('idle'); }
+      if (m.air && f.vel.lengthSq() < 40 && f.t < m.hit) f.vel.multiplyScalar(1.02);
     } else if (f.st === 'cast') {
       f.vel.multiplyScalar(Math.max(0, 1 - dt * 10)); const slam = f.def.id === 'tobias' || f.def.id === 'barao';
       pose = f.castKind === 'after' ? POSES.slamB : f.t < 0.2 ? (slam ? POSES.slamA : POSES.castA) : (slam ? POSES.slamB : POSES.castB); rate = 22;
       if (f.castKind === 'power' && !f.didHit && f.t > 0.24) { f.didHit = true; this.power(f); }
       if (f.t > (f.castKind === 'after' ? 0.75 : 0.55)) f.set('idle');
-    } else if (f.st === 'dash') { pose = POSES.dash; rate = 24; if (Math.random() < 0.7) this.fx.part(f.pos.x, rand(0.2, 1.5), f.pos.z, 0, 0, 0, 0.25, 0.5, f.def.color); if (f.t > 0.24) { f.vel.multiplyScalar(0.35); f.set('idle'); } }
-    else if (f.st === 'hit') { pose = f.alt ? POSES.hit2 : POSES.hit; rate = 24; f.vel.multiplyScalar(Math.max(0, 1 - dt * 7)); if (f.t > f.stun) f.set('idle'); }
-    else if (f.st === 'fly') { pose = POSES.fly; rate = 12; if (f.grounded && f.t > 0.12) { f.set('down'); sfx('hit'); this.fx.ring(V(f.pos.x, 0.05, f.pos.z), 0xd8b8a0, 0.3, 2, 0.4, 0.5); this.fx.shake = Math.max(this.fx.shake, 0.16); } }
+    } else if (f.st === 'esp') { [pose, rate] = stepEsp(this, f, dt); }
+    else if (f.st === 'dash') { pose = f.roll ? POSES.roll : POSES.dash; rate = 24; if (Math.random() < 0.7) this.fx.part(f.pos.x, rand(0.2, 1.5), f.pos.z, 0, 0, 0, 0.25, 0.5, f.def.color); if (f.t > 0.24) { f.vel.multiplyScalar(0.35); f.set('idle'); } }
+    else if (f.st === 'hit') { pose = f.alt ? POSES.hit2 : POSES.hit; rate = 24; f.vel.multiplyScalar(Math.max(0, 1 - dt * 7)); if (f.t > f.stun) { f.set('idle'); f.jug = 0; } }
+    else if (f.st === 'fly') { pose = POSES.fly; rate = 12; if (f.grounded && f.t > 0.12) { f.set('down'); f.jug = 0; f.bounced = false; sfx('hit'); this.fx.ring(V(f.pos.x, 0.05, f.pos.z), 0xd8b8a0, 0.3, 2, 0.4, 0.5); this.fx.shake = Math.max(this.fx.shake, 0.16); } }
     else if (f.st === 'down') { pose = POSES.down; rate = 14; f.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); f.inv = 0.3; if (f.t > (f.hp <= 0 ? 1e9 : 0.6)) f.set('rise'); }
     else if (f.st === 'rise') { pose = f.t < 0.2 ? POSES.rise : POSES.stance; f.inv = 0.45; if (f.t > 0.4) f.set('idle'); }
     else if (f.st === 'win') { pose = POSES.win; rate = 6; f.vel.set(0, 0, 0); }
@@ -99,12 +103,12 @@ export class Fight {
     const st = f.st, foe = this.foe(f), low = f.hp < HP * 0.25;
     if (f.hp <= 0) return st === 'fly' ? 'fear' : 'ko'; if (st === 'win') return 'win';
     if (st === 'hit') return f.stun > 0.9 ? 'dizzy' : 'hurt'; if (st === 'fly') return 'fear'; if (st === 'down') return 'dizzy'; if (st === 'rise') return 'punch';
-    if (st === 'cast') return 'roar'; if (st === 'atk') return f.move.heavy || f.move.air ? 'roar' : 'punch'; if (st === 'block') return 'guard'; if (st === 'dash') return 'punch';
+    if (st === 'cast' || st === 'esp') return 'roar'; if (st === 'atk') return f.move.heavy || f.move.air ? 'roar' : 'punch'; if (st === 'block') return 'guard'; if (st === 'dash') return 'punch';
     if (foe.st === 'down' || foe.st === 'fly') return 'mock'; return low ? 'tired' : 'focus';
   }
   finish(f, dt, pose, rate, mv) {
     if (!f.grounded || f.vy > 0) { f.vy -= 21 * dt; f.y = Math.max(0, f.y + f.vy * dt); if (f.y === 0) { f.vy = 0; f.airUsed = false; } }
-    f.pos.x += f.vel.x * dt; f.pos.z += f.vel.z * dt; f.pos.y = f.y; f.rig.root.rotation.y = f.yaw; f.rig.update(dt, pose, rate, mv, this.mood(f));
+    f.pos.x += f.vel.x * dt; f.pos.z += f.vel.z * dt; f.pos.y = f.y; f.rig.root.rotation.y = f.yaw; f.rig.air = !f.grounded; f.rig.update(dt, pose, rate, mv, this.mood(f));
     f.rig.setFlash(f.flashC || 0xffffff, f.flashT > 0 ? 0.32 : 0);
     if (f.def.boss && Math.random() < 0.2) this.fx.part(f.pos.x + rand(-0.5, 0.5), f.y + rand(0.8, 2.2), f.pos.z + rand(-0.4, 0.4), rand(-0.3, 0.3), 1.4, rand(-0.3, 0.3), 0.8, 0.22, 0xff6a20);
   }
@@ -114,41 +118,50 @@ export class Fight {
     if (f.blocking) { if (I.dash > 0) { f.blocking = false; this.dash(f, I); } return; }
     if (f.energy >= 100 && f.grounded && use('ult')) { f.energy = 0; f.vel.set(0, 0, 0); this.cine = { f, t: 0 }; sfx('charge'); this.ev('ult', f); return; }
     if (f.energy >= POWER_COST && f.grounded && use('power')) { f.energy -= POWER_COST; f.castKind = 'power'; f.didHit = false; f.set('cast'); return; }
+    if (I.esp > 0 && f.grounded && f.espCd <= 0) { I.esp = 0; return startEsp(this, f, I.espK); }
     if (!f.grounded) { if (!f.airUsed && (use('kick') || use('punch'))) { f.airUsed = true; this.start(f, 'air'); } return; }
     if (I.dash > 0) return this.dash(f, I);
     if (use('jump')) { f.vy = 8.4; f.y = 0.01; sfx('jump'); return; }
     if (use('punch')) return this.start(f, 'p1'); if (use('kick')) return this.start(f, 'k1');
   }
-  start(f, k) { f.move = MOVES[k]; f.didHit = false; f.queue = null; f.rig.spin = 0; f.set('atk'); sfx('whoosh'); }
+  start(f, k) {
+    // perseguição: depois de lançar o rival, sobe atrás dele
+    if (k === 'chase') { const t = this.foe(f), d = V(t.pos.x - f.pos.x, 0, t.pos.z - f.pos.z); f.vy = 8.2; f.y = Math.max(f.y, 0.02); f.airUsed = true; t.vy = Math.max(t.vy, 5.2); f.vel.copy(d.normalize().multiplyScalar(6)); this.fx.ring(V(f.pos.x, 0.06, f.pos.z), f.def.color, 0.3, 1.8, 0.3); sfx('jump'); k = 'a1'; }
+    f.move = MOVES[k]; f.didHit = false; f.queue = null; f.rig.spin = 0; f.set('atk'); sfx('whoosh'); }
   dash(f, I) {
     if (f.dashCd > 0) return; I.dash = 0; const l = Math.hypot(I.x, I.z), d = l > 0.2 ? V(I.x / l, 0, I.z / l) : f.fwd();
-    f.vel.copy(d.multiplyScalar(15)); f.dashCd = 0.75; f.inv = 0.22; f.rig.spin = 0; f.set('dash'); sfx('dash'); this.fx.ring(V(f.pos.x, 0.06, f.pos.z), f.def.color, 0.3, 1.4, 0.25);
+    f.vel.copy(d.multiplyScalar(15)); f.dashCd = 0.75; f.inv = 0.22; f.rig.spin = 0; const w = f.fwd(); f.roll = d.dot(w) < 0 || Math.abs(d.x * w.z - d.z * w.x) > 10; f.dodged = false; f.set('dash'); sfx('dash'); this.fx.ring(V(f.pos.x, 0.06, f.pos.z), f.def.color, 0.3, 1.4, 0.25);
   }
   strike(f, m) {
     const foe = this.foe(f), dx = foe.pos.x - f.pos.x, dz = foe.pos.z - f.pos.z, d = Math.hypot(dx, dz) - (f.def.scale - 1) * 0.9 - (foe.def.scale - 1) * 0.5, c = f.chest();
     this.fx.slash(V(c.x + Math.sin(f.yaw) * 0.3, c.y - 0.1, c.z + Math.cos(f.yaw) * 0.3), f.yaw, f.def.color, m.range * 0.75 * f.def.scale, m.heavy ? 0.4 : rand(-0.3, 0.3));
     if (d < m.range && Math.abs(angDiff(Math.atan2(dx, dz), f.yaw)) < 1.1 && Math.abs(f.y - foe.y) < 1.7) {
-      if (this.hurt(foe, f, { dmg: m.dmg, stun: m.stun, knock: m.knock || 1.6, launch: m.launch, down: !!m.knock && m.heavy, heavy: m.heavy, dir: V(dx, 0, dz).normalize() })) f.energy = Math.min(100, f.energy + 5);
+      if (this.hurt(foe, f, { dmg: m.dmg, stun: m.stun, knock: m.knock || 1.6, launch: m.launch, down: !!m.knock && m.heavy, heavy: m.heavy, spike: m.spike, air: m.air, dir: V(dx, 0, dz).normalize() })) f.energy = Math.min(100, f.energy + 5);
     }
   }
   // aplica dano; devolve true se encostou
   hurt(t, by, h) {
+    if (t.inv > 0 && t.st === 'dash' && !t.dodged && this.active) { t.dodged = true; t.energy = Math.min(100, t.energy + 12); this.slowT = 0.55; this.slowF = by; t.dashCd = 0; this.ev('dodge', t); }
     if (t.inv > 0 || t.hp <= 0 || t.st === 'win' || !this.active) return false;
     const p = t.chest(), dir = h.dir || V(); const face = Math.abs(angDiff(Math.atan2(-dir.x, -dir.z), t.yaw)) < 1.7;
     let dmg = h.dmg * by.def.power * t.def.armor * (this.o.dmg?.[by.side] ?? 1);
+    if (t.st === 'block' && face && !h.unblock && t.t < 0.15 && (!this.ai[t.side] || Math.random() < 0.15)) {
+      t.energy = Math.min(100, t.energy + 15); this.stop = 0.13; sfx('parry'); this.fx.ring(p, 0xffe04a, 0.2, 1.6, 0.3); this.fx.star(p, 0xffe04a, 0.9); if (['atk', 'esp'].includes(by.st) && this.dist() < 3) { by.stun = 0.75; by.rig.spin = by.rig.flip = 0; by.vel.set(dir.x * -4, 0, dir.z * -4); by.set('hit'); } this.ev('parry', t); return true;
+    }
     if (t.st === 'block' && face && !h.unblock) {
       t.guard -= h.dmg * (h.heavy ? 0.6 : 0.4); t.hp = Math.max(1, t.hp - dmg * 0.12); t.vel.set(dir.x * 3, 0, dir.z * 3); this.stop = 0.03; sfx('block'); this.fx.ring(p, 0xffffff, 0.2, 0.8, 0.2); this.fx.burst(p, 0x9fd8ff, 6, 3, 0.2, 0.25);
       if (t.guard <= 0) { t.guard = 45; t.blocking = false; t.stun = 1.1; t.set('hit'); sfx('heavy'); this.ev('guard', t); }
       return true;
     }
+    const cnt = (t.st === 'atk' || t.st === 'esp') && !t.didHit && t.st === 'atk'; if (cnt) { dmg *= 1.25; this.ev('counter', by); }
     if (by.comboT > 0) by.combo++; else by.combo = 1; by.comboT = 1.15; dmg *= Math.max(0.45, 1 - (by.combo - 1) * 0.055);
-    t.hp = Math.max(0, t.hp - dmg); by.dealt = (by.dealt || 0) + dmg; t.energy = Math.min(100, t.energy + 3); t.rig.spin = 0; t.flashT = 0.07; t.flashC = h.heavy ? 0xffe0b0 : 0xffffff; t.alt = !t.alt;
+    t.hp = Math.max(0, t.hp - dmg); by.dealt = (by.dealt || 0) + dmg; t.energy = Math.min(100, t.energy + 3); t.rig.spin = t.rig.flip = 0; t.flashT = 0.07; t.flashC = h.heavy ? 0xffe0b0 : 0xffffff; t.alt = !t.alt;
     this.stop = Math.max(this.stop, h.stop ?? (h.heavy ? 0.1 : 0.045)); this.fx.shake = Math.max(this.fx.shake, h.heavy ? 0.42 : 0.13); sfx(h.heavy ? 'heavy' : 'hit');
-    this.fx.flash(p, h.heavy ? 0xffc060 : 0xffffff, h.heavy ? 0.75 : 0.42); this.fx.burst(p, by.def.color, h.heavy ? 26 : 11, h.heavy ? 8 : 5);
+    this.fx.flash(p, h.heavy ? 0xffc060 : 0xffffff, h.heavy ? 0.75 : 0.42); this.fx.star(p, h.heavy ? 0xffe04a : 0xffffff, h.heavy ? 1.05 : 0.5); this.fx.burst(p, by.def.color, h.heavy ? 18 : 8, h.heavy ? 8 : 5);
     this.ev('hit', by, h.heavy);
     const ko = t.hp <= 0, armor = t.def.boss && !h.heavy && !ko && t.st === 'atk'; if (armor) return true;
     t.vel.set(dir.x * (h.knock || 0), 0, dir.z * (h.knock || 0));
-    if (h.down || h.launch || ko || !t.grounded) { t.vy = h.launch || (ko ? 5.5 : 3.4); t.y = Math.max(t.y, 0.02); t.set('fly'); if (ko) { t.vel.set(dir.x * 7, 0, dir.z * 7); this.stop = 0.18; } } else { t.stun = h.stun || 0.35; t.set('hit'); }
+    if (h.down || h.launch || ko || !t.grounded) { if (!t.grounded) t.jug++; t.vy = h.spike ? -11 : (h.launch || (ko ? 5.5 : h.air ? 4.2 : 3.6)) * Math.max(0.35, 1 - t.jug * 0.07); if (h.air && !h.spike) by.vy = Math.max(by.vy, 3.4); if (t.jug > 8) t.inv = 0.5; t.y = Math.max(t.y, 0.02); t.set('fly'); if (ko) { t.vel.set(dir.x * 7, 0, dir.z * 7); this.stop = 0.18; } } else { t.stun = h.stun || 0.35; t.set('hit'); }
     if (ko) this.ev('ko', t); return true;
   }
 
@@ -157,12 +170,14 @@ export class Fight {
   glow(geo, color, op = 0.85) { return new THREE.Mesh(typeof geo === 'string' ? this.fx.geos[geo] : geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); }
   near(t, p, r) { const c = Math.max(t.y, Math.min(t.y + t.h, p.y)); return (t.pos.x - p.x) ** 2 + (t.pos.z - p.z) ** 2 < (r + t.r) ** 2 && Math.abs(c - p.y) < r + 0.1; }
   shot(f, pos, vel, o) {
-    const m = o.shard ? new THREE.Mesh(this.shGeo ||= boltGeo(), new THREE.MeshBasicMaterial({ color: f.def.color, fog: false })) : this.glow('ball', o.color || f.def.color), foe = this.foe(f); m.scale.setScalar(o.r); m.position.copy(pos);
-    const core = new THREE.Mesh(this.fx.geos.ball, new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false })); core.scale.setScalar(0.55); if (o.shard) { core.geometry = this.shGeo; core.scale.set(2, 0.5, 0.92); } m.add(core);
-    this.add({ m, life: o.life || 2.5, threat: f, up: (q, dt) => {
+    const m = o.m || (o.shard ? new THREE.Mesh(this.shGeo ||= boltGeo(), new THREE.MeshBasicMaterial({ color: f.def.color, fog: false })) : this.glow('ball', o.color || f.def.color)), foe = this.foe(f); m.scale.setScalar(o.r); m.position.copy(pos);
+    const core = new THREE.Mesh(this.fx.geos.ball, new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false })); core.scale.setScalar(0.55); if (o.shard) { core.geometry = this.shGeo; core.scale.set(2, 0.5, 0.92); } if (!o.m) m.add(core); else m.lookAt(pos.x + vel.x, pos.y, pos.z + vel.z);
+    this.add({ m, life: o.life || 2.5, threat: f, clash: o.clash && f, up: (q, dt) => {
+      if (o.clash) for (const w of this.objs) if (w.clash && w.clash !== f && w.m.position.distanceToSquared(m.position) < 1) { w.life = 0; sfx('boom'); this.fx.star(m.position, 0xffffff, 1.3); this.fx.ring(m.position, f.def.color, 0.3, 2.6, 0.35); this.fx.burst(m.position, w.clash.def.color, 20, 8); return false; }
+      if (o.spinZ) { m.rotation.x += dt * o.spinZ; }
       if (o.delay && q.t < o.delay) return; if (o.g) vel.y -= o.g * dt;
       if (o.home && q.t < (o.homeT || 1.2)) { const s = vel.length(), w = foe.chest().sub(m.position).normalize().multiplyScalar(s); vel.lerp(w, Math.min(1, dt * o.home)).setLength(s); }
-      m.position.addScaledVector(vel, dt); if (o.shard) { m.lookAt(m.position.x + vel.x, m.position.y + vel.y, m.position.z + vel.z); m.rotateZ(q.t * 9); } this.fx.part(m.position.x, m.position.y, m.position.z, rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4), 0.28, o.r * 1.9, o.color || f.def.color);
+      m.position.addScaledVector(vel, dt); if (o.shard) { m.lookAt(m.position.x + vel.x, m.position.y + vel.y, m.position.z + vel.z); m.rotateZ(q.t * 9); } this.fx.part(m.position.x, m.position.y, m.position.z, rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4), 0.28, o.r * 1.7, o.trail || o.color || f.def.color);
       const hit = this.near(foe, m.position, o.r) && foe.inv <= 0;
       if (hit) this.hurt(foe, f, { dir: V(vel.x, 0, vel.z).normalize(), ...o.h });
       if (hit || m.position.y < 0.05) { if (o.boom) this.blast(f, V(m.position.x, 0.1, m.position.z), o.boom, hit ? null : o.h, o.color); else this.fx.burst(m.position, f.def.color, 8, 4); return false; }
@@ -219,7 +234,7 @@ const LV = [{ re: 0.55, agg: 0.35, blk: 0.12, ev: 0.08, chain: 0.35, pow: 0.25 }
 export class AI {
   constructor(g, f, lv) { this.g = g; this.f = f; this.lv = lv; this.t = 0; this.mode = 'in'; this.dir = 1; this.blockT = 0; this.seen = null; }
   update(dt) {
-    const f = this.f, foe = this.g.foe(f), I = f.in; for (const k of ['punch', 'kick', 'power', 'ult', 'jump', 'dash']) I[k] = Math.max(0, I[k] - dt);
+    const f = this.f, foe = this.g.foe(f), I = f.in; for (const k of ['punch', 'kick', 'power', 'ult', 'jump', 'dash', 'esp']) I[k] = Math.max(0, I[k] - dt);
     if (typeof this.lv === 'string') { I.x = I.z = 0; I.block = this.lv === 'block'; return; }
     const L = LV[this.lv], dx = foe.pos.x - f.pos.x, dz = foe.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = 1.7 + (f.def.scale - 1);
     this.t -= dt; this.blockT -= dt; I.block = this.blockT > 0;
@@ -233,12 +248,15 @@ export class AI {
       const open = ['idle', 'atk', 'cast', 'hit'].includes(foe.st);
       if (f.energy >= 100 && open && d < 8 && Math.random() < 0.3 + L.pow * 0.6) I.ult = 0.2;
       else if (f.energy >= POWER_COST + 5 && open && d > 2.4 && d < 9 && Math.random() < L.pow * 0.55) I.power = 0.2;
+      else if (f.espCd <= 0 && open && d > 3.2 && d < 11 && Math.random() < 0.1 + L.pow * 0.32) { I.esp = 0.2; I.espK = 0; }
+      else if (f.espCd <= 0 && open && d > 1.8 && d < 4.2 && Math.random() < L.pow * 0.3) { I.esp = 0.2; I.espK = 1; }
+      else if (f.espCd <= 0 && d < 2 && (foe.st === 'atk' || !foe.grounded) && Math.random() < L.pow * 0.35) { I.esp = 0.2; I.espK = 2; }
       else if (this.mode === 'in' && d > 5 && Math.random() < L.agg * 0.35) I.dash = 0.15;
       else if (d < 3.6 && d > 2 && Math.random() < 0.12 * L.agg) { I.jump = 0.2; this.air = 0.32; }
       if (this.mode === 'hit') I[Math.random() < 0.68 ? 'punch' : 'kick'] = 0.2;
     }
     if (this.air > 0 && (this.air -= dt) <= 0) I.kick = 0.15;
-    if (f.st === 'atk' && f.didHit && !f.queue && f.t < f.move.hit + 0.06 && Math.random() < L.chain * 0.55) I[Math.random() < 0.7 ? 'punch' : 'kick'] = 0.15;
+    if (f.st === 'atk' && f.didHit && !f.queue && f.t < f.move.hit + 0.06 && Math.random() < L.chain * 0.55) { if (f.espCd <= 0 && f.grounded && f.move.hit > 0.12 && Math.random() < L.pow * 0.3) { I.esp = 0.15; I.espK = Math.random() < 0.6 ? 1 : 2; } else I[Math.random() < 0.7 ? 'punch' : 'kick'] = 0.15; }
     const s = this.dir, m = this.mode; I.x = I.z = 0;
     if (m === 'in') { I.x = ux * 0.95 - uz * s * 0.25; I.z = uz * 0.95 + ux * s * 0.25; if (d < reach * 0.8) this.t = Math.min(this.t, 0.05); } if (m === 'out') { I.x = -ux * 0.8; I.z = -uz * 0.8; } if (m === 'side') { I.x = -uz * s * 0.7 + ux * 0.15; I.z = ux * s * 0.7 + uz * 0.15; }
   }
