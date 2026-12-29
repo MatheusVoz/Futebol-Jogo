@@ -36,7 +36,7 @@ function studio() {
   return { s, c };
 }
 // corpo recortado para a tela de confronto
-const TOP = { faisca: 2.02, guara: 2.16, monolito: 1.8, barbatana: 2.12, eclipse: 2.14, zarkun: 2.36 };
+const TOP = { tomada: 2.0, caramelo: 2.12, tonhao: 1.86, peixoto: 2.06, soneca: 2.3, zarkun: 2.36 };
 function bust(d, side) {
   const k = d.id + side; if (busts[k]) return busts[k]; const { s, c } = studio(), r = new Rig(d), z = d.scale, H = (d.boss ? 2.3 : 2.05) * z, y = TOP[d.id] * z - H / 2; R.setPixelRatio(1); R.setSize(720, 720, false); R.setClearColor(0, 0);
   s.add(r.root); r.update(1, d.boss ? POSES.slamT : side ? POSES.stance : POSES.block2, 99); r.root.rotation.y = side ? -0.62 : 0.62; c.fov = 28; c.updateProjectionMatrix(); c.position.set(0, y, H / 2 / Math.tan(0.2443)); c.lookAt(0, y, 0); R.render(s, c); busts[k] = R.domElement.toDataURL('image/png'); size(); return busts[k];
@@ -44,7 +44,7 @@ function bust(d, side) {
 // o elenco reunido para a tela de abertura
 function crew() {
   const { s, c } = studio(); R.setPixelRatio(1); R.setSize(1280, 1000, false); R.setClearColor(0, 0);
-  for (const [id, x, z, w, p] of [['zarkun', 0.1, -1.7, 0, 'slamT'], ['monolito', 1.85, -0.6, -0.45, 'slamT'], ['eclipse', -1.5, -0.7, 0.35, 'castB'], ['barbatana', 1.2, 0.8, -0.5, 'stance'], ['guara', -0.95, 0.85, 0.5, 'stance'], ['faisca', 0.12, 1.5, 0.15, 'block2']]) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.update(1, POSES[p], 99); r.root.rotation.y = w; s.add(r.root); }
+  for (const [id, x, z, w, p] of [['zarkun', 0.1, -1.7, 0, 'slamT'], ['tonhao', 1.85, -0.6, -0.45, 'slamT'], ['soneca', -1.5, -0.7, 0.35, 'castB'], ['peixoto', 1.2, 0.8, -0.5, 'stance'], ['caramelo', -0.95, 0.85, 0.5, 'stance'], ['tomada', 0.12, 1.5, 0.15, 'block2']]) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.update(1, POSES[p], 99); r.root.rotation.y = w; s.add(r.root); }
   c.aspect = 1.28; c.fov = 26; c.updateProjectionMatrix(); c.position.set(0.1, 1.5, 9.1); c.lookAt(0.1, 1.62, 0); R.render(s, c); $('#crew').src = R.domElement.toDataURL('image/png'); size();
 }
 // render de conferência usado pelas ferramentas de teste
@@ -54,7 +54,7 @@ function probe(d, yaw, mode) {
 }
 function portrait(d) {
     const { s, c } = studio(); R.setPixelRatio(1); R.setSize(320, 320, false); const r = new Rig(d); s.background = new THREE.Color(d.color).multiplyScalar(0.62); s.add(r.root); r.update(1, POSES.stance, 99); r.root.rotation.y = 0.45; r.root.updateMatrixWorld(true);
-    const h = r.j.hd.getWorldPosition(V(0, 0, 0)); const q = { monolito: 0.12, zarkun: 0.32, guara: 0.24 }[d.id] ?? 0.19; c.position.set(h.x, h.y + q, h.z + (d.boss ? 3.4 : 1.9)); c.lookAt(h.x, h.y + q, h.z); R.render(s, c); faces[d.id] = `url(${R.domElement.toDataURL('image/jpeg', 0.86)})`; s.remove(r.root);
+    const h = r.j.hd.getWorldPosition(V(0, 0, 0)); const q = { tonhao: 0.2, zarkun: 0.32, tomada: 0.28, soneca: 0.2, peixoto: 0.24 }[d.id] ?? 0.19; c.position.set(h.x, h.y + q, h.z + (d.boss ? 3.4 : 1.9)); c.lookAt(h.x, h.y + q, h.z); R.render(s, c); faces[d.id] = `url(${R.domElement.toDataURL('image/jpeg', 0.86)})`; s.remove(r.root);
 }
 
 // ------------------------------------------------------------ estado
@@ -64,7 +64,7 @@ function clearShow() { for (const r of G.show) scene.remove(r.root); G.show = []
 function endFight() { if (G.fight) { G.fight.dispose(); G.fight = null; } fx.clear(); }
 function stand(id, x, z, yaw, pose) { const r = new Rig(byId(id)); r.root.position.set(x, 0, z); r.root.rotation.y = yaw; r.pose = pose; scene.add(r.root); G.show.push(r); return r; }
 
-const MENU = [['arcade', 'Arcade', 'faisca', 'Vença quatro rivais e derrube Zarkun, o devorador de planetas.'], ['versus', 'Versus CPU', 'guara', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'monolito', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'barbatana', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'eclipse', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'zarkun', 'Botões, som, gráficos e tempo de luta.']];
+const MENU = [['arcade', 'Arcade', 'tomada', 'Vença quatro rivais e derrube o Chef Zarkun, o devorador de planetas.'], ['versus', 'Versus CPU', 'caramelo', 'Escolha os dois lutadores e a dificuldade.'], ['pratica', 'Prática', 'tonhao', 'Treine combos com energia infinita.'], ['galeria', 'Lutadores', 'peixoto', 'Conheça a história e os poderes de cada um.'], ['como', 'Como jogar', 'soneca', 'Golpes na tela e no controle.'], ['opcoes', 'Opções', 'zarkun', 'Botões, som, gráficos e tempo de luta.']];
 let mi = 0;
 function splash() { endFight(); clearShow(); show('splash'); }
 function start() { if (G.scr !== 'splash') return; sfx('ok'); title(); }
@@ -83,7 +83,7 @@ function drawSelect() {
   const d = ROSTER[G.pick]; clearShow(); const r = stand(d.id, 0, 0, 0.35, POSES.proud); r.update(1, POSES.proud, 99);
   const gal = G.mode === 'galeria'; $('#who').textContent = gal ? 'Lutadores' : G.step ? 'Escolha o rival' : 'Escolha seu lutador'; $('#info').style.setProperty('--c', d.css);
   $('#info').innerHTML = `<h2>${d.name}</h2><div>${d.title}</div>${gal ? `<p class="lore">${d.lore}</p>` : ''}<dl${gal ? ' hidden' : ''}>${['Força', 'Velocidade', 'Poder'].map((n, i) => `<dt>${n}</dt><dd><i style="width:${d.stats[i] * 20}%"></i></dd>`).join('')}</dl><div class="pw">${ICON[d.id]}<p><b>${d.pName}</b><br>${d.pDesc}</p></div><div class="pw u">${ICON[d.id]}<p><b>${d.uName}</b><br>${d.uDesc}</p></div>`;
-  $('#row').innerHTML = ROSTER.map((e, i) => `<button class="face${i === G.pick ? ' on' : ''}${lockd(i) ? ' lock' : ''}" aria-label="${e.name}" data-i="${i}" style="--c:${e.css}"><span style="background-image:${faces[e.id]}"></span><em>${lockd(i) ? '???' : e.name}</em></button>`).join('') + `<button class="btn dim" data-a="back">Voltar</button>${gal ? '' : '<button class="btn hot" data-a="ok">Confirmar</button>'}`; refocus();
+  $('#row').innerHTML = ROSTER.map((e, i) => `<button class="face${i === G.pick ? ' on' : ''}${lockd(i) ? ' lock' : ''}" aria-label="${e.name}" data-i="${i}" style="--c:${e.css}"><span style="background-image:${faces[e.id]}"></span><em>${lockd(i) ? '???' : e.name.split(' ').pop()}</em></button>`).join('') + `<button class="btn dim" data-a="back">Voltar</button>${gal ? '' : '<button class="btn hot" data-a="ok">Confirmar</button>'}`; refocus();
 }
 $('#row').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -273,7 +273,7 @@ const OPAQUE = ['splash', 'title', 'vs', 'opts', 'how'];
 function draw(dt) { camera(dt); arena.update(dt, G.t, G.fight ? G.fight.f[0].pos.clone().lerp(G.fight.f[1].pos, 0.5) : ct); if (G.fight && G.scr === 'hud') drawHud(); if (!OPAQUE.includes(G.scr)) R.render(scene, cam); }
 
 // carregamento em etapas, com progresso de verdade
-const TIPS = ['Segure o botão do punho para emendar o combo inteiro.', 'Um toque rápido no escudo atravessa ataques e poderes.', 'Quando o anel do poder se completa, ele vira o seu Especial.', 'Deslize o punho para cima para dar uma voadora.', 'O Bote do Guará cruza a arena num salto. Esquive para o lado!', 'Conecte um controle no celular: os botões da tela somem sozinhos.'];
+const TIPS = ['Segure o botão do punho para emendar o combo inteiro.', 'Um toque rápido no escudo atravessa ataques e poderes.', 'Quando o anel do poder se completa, ele vira o seu Especial.', 'Deslize o punho para cima para dar uma voadora.', 'O Caramelo cruza a arena num salto. Esquive para o lado!', 'Conecte um controle no celular: os botões da tela somem sozinhos.'];
 async function boot() {
   $('#tip').textContent = TIPS[Math.random() * TIPS.length | 0]; const [a, b] = document.querySelectorAll('#pct span'), n = ROSTER.length + 4; let i = 0;
   const step = async (t, f) => { a.textContent = t; await new Promise(r => setTimeout(r, 30)); await f(); i++; $('#prog i').style.transform = `scaleX(${i / n})`; b.textContent = Math.round(i / n * 100) + '%'; };

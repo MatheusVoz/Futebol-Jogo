@@ -2,17 +2,26 @@
 const K = '#15121c', W = '#fff3da';
 const art = (inner, fill = W, extra = '') => `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="${K}" stroke="${K}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">${inner}</g><g fill="${fill}">${inner}</g>${extra}</svg>`;
 const p = d => `<path d="${d}"/>`, cut = (d, w = 5) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+// poderes: cena do ataque em camadas [forma, cor]; a classe liga a animação de cada um
+const scene = (id, layers, extra = '') => `<svg class="pw a-${id}" viewBox="0 0 100 100" aria-hidden="true">${layers.map(([d, c]) => `<g fill="${K}" stroke="${K}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">${d}</g><g fill="${c}">${d}</g>`).join('')}${extra}</svg>`;
+const bolt = t => `<path transform="${t}" d="M14-50L-28 6H-4L-14 50 32-12H8Z"/>`;
 export const ICON = {
   punch: art(`<g transform="rotate(-12 50 50)">${p('M12 28q0-9 9-9 4 0 7 2 2-9 11-9 6 0 9 4 3-5 9-5 8 0 10 8 3-2 7-2 11 0 11 11V58Q85 72 74 79V94H32V79Q12 70 12 50Z')}</g>`, W, `<g transform="rotate(-12 50 50)">${cut('M30 22V44M49 18V44M68 20V44M14 46H58q10 0 10 9t-10 9H42')}</g>`),
   kick: art(`<g transform="rotate(-14 50 50)">${p('M22 8H56V44Q60 53 74 56 94 60 94 78V90H22Z')}</g>`, W, `<g transform="rotate(-14 50 50)">${cut('M22 76H93')}</g>`),
   guard: art(p('M50 6q18 13 38 13 2 53-38 76Q10 72 12 19q20 0 38-13Z')),
   jump: art(p('M50 8L90 50H66V92H34V50H10Z')),
   dash: art(p('M10 14L46 50 10 86V60L18 50 10 40Z') + p('M50 14L92 50 50 86V60L58 50 50 40Z')),
-  faisca: art(p('M62 2L18 56H44L34 98 84 40H56Z'), '#ffe23a'),
-  guara: art('<ellipse cx="15" cy="46" rx="10" ry="14"/><ellipse cx="37" cy="22" rx="11" ry="15"/><ellipse cx="63" cy="22" rx="11" ry="15"/><ellipse cx="85" cy="46" rx="10" ry="14"/>' + p('M50 46Q66 46 76 66 86 88 68 92 59 94 50 89 41 94 32 92 14 88 24 66 34 46 50 46Z')),
-  monolito: art(p('M50 8L98 88H2Z'), '#8fa0dc', `<path d="M50 8L68 38 58 34 50 44 42 34 32 38Z" fill="#fff"/>`),
-  barbatana: art(p('M12 70Q26 16 84 8 66 36 82 70Z'), W, `<path d="M2 86q12-12 24 0t24 0 24 0 24 0" fill="none" stroke="${K}" stroke-width="18" stroke-linecap="round"/><path d="M2 86q12-12 24 0t24 0 24 0 24 0" fill="none" stroke="#4fd0ff" stroke-width="8" stroke-linecap="round"/>`),
-  eclipse: art(p('M62 6A45 45 0 1094 68 38 38 0 0162 6Z'), '#ffe23a'),
-  zarkun: art(p('M52 2q4 20 19 33t15 32q-3 29-36 29T14 67q0-16 13-28 1 11 9 13Q29 24 52 2Z'), '#ff8a2a'),
+  // três raios caindo juntos
+  tomada: scene('tomada', [[bolt('translate(15 44) rotate(16) scale(.56)') + bolt('translate(87 44) rotate(-4) scale(.56)'), W], [bolt('translate(49 52) rotate(6) scale(1.02)'), '#ffe23a']]),
+  // patada com o rastro das garras
+  caramelo: scene('caramelo', [[p('M-6 72Q14 66 30 40 28 72-6 72Z') + p('M2 96Q30 86 44 56 44 90 2 96Z') + p('M34 104Q56 92 62 68 68 94 34 104Z'), W], ['<g transform="translate(60 40) rotate(38) scale(.82) translate(-50 -50)"><path d="M8 34L10 14 24 32ZM30 10L36-12 46 8ZM54 8L64-12 70 10ZM76 32L90 14 92 34Z"/></g>', '#fff'], ['<g transform="translate(60 40) rotate(38) scale(.82) translate(-50 -50)"><ellipse cx="15" cy="46" rx="11" ry="15"/><ellipse cx="37" cy="22" rx="12" ry="16"/><ellipse cx="63" cy="22" rx="12" ry="16"/><ellipse cx="85" cy="46" rx="11" ry="15"/><path d="M50 46Q66 46 76 66 86 88 68 92 59 94 50 89 41 94 32 92 14 88 24 66 34 46 50 46Z"/></g>', '#ff8a2a']]),
+  // punho de pedra quebrando o chão
+  tonhao: scene('tonhao', [[p('M-4 76L24 74 34 84 50 76 66 84 76 74 104 76Q92 96 72 104 50 110 28 104 8 96-4 76Z'), '#b5622a'], [p('M2 62L-4 48 10 46 14 58Z') + p('M98 62L104 48 90 46 86 58Z') + p('M10 34L16 22 26 32Z') + p('M90 34L84 22 74 32Z'), W], ['<g transform="translate(50 36) rotate(180) scale(.8) translate(-50 -52)"><path d="M12 28q0-9 9-9 4 0 7 2 2-9 11-9 6 0 9 4 3-5 9-5 8 0 10 8 3-2 7-2 11 0 11 11V58Q85 72 74 79V104H32V79Q12 70 12 50Z"/></g>', '#a9b6e6']], `<g transform="translate(50 36) rotate(180) scale(.8) translate(-50 -52)">${cut('M30 22V44M49 18V44M68 20V44M14 46H58q10 0 10 9t-10 9H42')}</g>${cut('M50 80L44 90 52 100M28 82L22 96M72 82L78 96', 4)}`),
+  // peixoto rasgando a água
+  peixoto: scene('peixoto', [[p('M2 82Q0 34 38 14 72-2 92 24 102 40 94 54 86 40 72 42 56 46 60 62 66 78 96 78 88 94 66 102 32 110 2 82Z'), '#38b6ff']], `${p('M38 14Q72-2 92 24 102 40 94 54 88 44 80 46 76 34 66 38 58 26 48 34 40 24 28 34 30 20 38 14Z').replace('/>', ` fill="#fff" stroke="${K}" stroke-width="4" stroke-linejoin="round"/>`)}<path d="M18 80Q18 60 28 48M38 88Q34 70 42 56" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`),
+  // lua e estrela
+  soneca: scene('soneca', [[p('M44 6A46 46 0 1094 66 40 40 0 0144 6Z'), '#ffe23a'], [p('M78 6L83 21 98 26 83 31 78 46 73 31 58 26 73 21Z'), '#fff']]),
+  // bola de magma voando
+  zarkun: scene('zarkun', [[p('M12 46Q38 32 52 2 56 16 62 24 80 14 102-4 92 18 80 36 90 40 102 38 82 56 60 86 44 104 22 94 -4 78 12 46Z'), '#ff6a1f']], '<circle cx="36" cy="66" r="18" fill="#ffe23a"/>'),
 };
 export const HELP = [['Andar', 'Alavanca da tela', 'Analógico ou setas'], ['Combo', 'Punho: toque ou segure', 'X'], ['Chute', 'Entra sozinho no combo', 'Y'], ['Voadora', 'Deslize o punho para cima', 'A e depois Y'], ['Poder', 'Toque no símbolo do herói', 'B'], ['Especial', 'O símbolo com o anel cheio', 'B ou RT'], ['Defesa', 'Escudo: segure', 'LB ou LT'], ['Esquiva', 'Escudo: toque rápido', 'RB'], ['Pausa', 'Botão no topo', 'Start']];
