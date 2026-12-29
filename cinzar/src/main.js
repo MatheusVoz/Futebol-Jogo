@@ -122,9 +122,9 @@ function event(k, f, heavy) {
 }
 
 // ------------------------------------------------------------ placar e botões
-const BTN = [['punch', 'Soco', 13, 4, 3.5, '#e23b2a', '#b3261f', 'atk'], ['kick', 'Chute', 12, 18.5, 3.5, '#f07a1c', '#c4570f', 'atk'], ['jump', 'Pulo', 10.5, 3.5, 19, '#3a86d8', '#2766ad'], ['power', 'Poder', 11.5, 16, 17.5, '#8a45e0', '#6730b3', 'en3'], ['ult', 'Especial', 10, 30, 28, '#8a45e0', '#6730b3'], ['dash', 'Esquiva', 10, 32.5, 3.5, '#2f9e6c', '#1f7a51'], ['block', 'Defesa', 10, 30, 15.6, '#3a86d8', '#2766ad']];
+const BTN = [['punch', 'Soco', 13, 4, 3.5, '#e23b2a', '#b3261f'], ['kick', 'Chute', 12, 18.5, 3.5, '#f07a1c', '#c4570f'], ['jump', 'Pulo', 10.5, 3.5, 19, '#3a86d8', '#2766ad'], ['power', 'Poder', 11.5, 16, 17.5, '#8a45e0', '#6730b3', 'en3'], ['ult', 'Especial', 10, 30, 28, '#8a45e0', '#6730b3'], ['dash', 'Esquiva', 10, 32.5, 3.5, '#2f9e6c', '#1f7a51'], ['block', 'Defesa', 10, 30, 15.6, '#3a86d8', '#2766ad']];
 // controle simples: três botões que fazem tudo
-const BTN3 = [['attack', 'Golpe', 19, 4, 4, '#e23b2a', '#b3261f', 'atk'], ['magic', 'Poder', 14, 13, 23.2, '#8a45e0', '#6730b3', 'en3'], ['guard', 'Defesa', 13, 26.5, 3.5, '#3a86d8', '#2766ad']];
+const BTN3 = [['attack', 'Golpe', 18, 4, 3.5, '#e23b2a', '#b3261f'], ['magic', 'Poder', 14, 12, 23.8, '#8a45e0', '#6730b3', 'en3'], ['guard', 'Defesa', 13, 26.5, 3.5, '#3a86d8', '#2766ad']];
 let U = null;
 function buildHud() {
   const f = G.fight.f; const bar = (i, s) => `<div class="bar ${s}" style="--c:${f[i].def.css}"><div class="pic" style="background-image:${faces[f[i].def.id]}"></div><div class="in"><b>${f[i].def.name}</b><span class="wins">${'<s></s>'.repeat(G.mode === 'pratica' ? 0 : cfg.rounds)}</span><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="en"><i></i></div><div class="gd"><i></i></div></div></div>`;
