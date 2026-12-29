@@ -22,7 +22,8 @@ echo "== 1/7 bundle JS"
 node tools/build.mjs
 rm -rf "$B"; mkdir -p "$B/res" "$B/compiled" "$B/classes" "$B/dex" "$B/assets"
 cp -r android/res/. "$B/res/"
-cp -r dist/index.html dist/game.js dist/musica-*.js dist/arte "$B/assets/"
+cp -r dist/. "$B/assets/"
+diff -r dist "$B/assets" || { echo "faltou arquivo no pacote"; exit 1; }
 
 echo "== 2/7 icons"
 node android/make_icons.mjs "$B/res"

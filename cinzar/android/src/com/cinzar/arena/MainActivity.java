@@ -75,6 +75,14 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) { pushSafeArea(); if (hasPad()) js("conn(1)"); }
+
+            /** Faltou memória no celular: reabre o jogo em vez de fechar o app. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                if (web != null) { web.destroy(); web = null; }
+                recreate();
+                return true;
+            }
         });
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
             lastInsets = insets;

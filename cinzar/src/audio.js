@@ -8,7 +8,7 @@ export function unlock() {
     const c = ac.createDynamicsCompressor(); c.connect(ac.destination); master = ac.createGain(); master.gain.value = 0.8; master.connect(c);
     sfxG = ac.createGain(); musG = ac.createGain(); sfxG.connect(master); musG.connect(master); setVol();
     noiseB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    play();
+    setTimeout(play, 900);
   }
   if (ac.state === 'suspended' && !document.hidden) ac.resume();
 }
@@ -50,10 +50,10 @@ export function sfx(n) { if (ac && ac.state === 'running' && FX[n]) FX[n](ac.cur
 // trilha: três músicas próprias (tools/musica.py), cada uma num arquivo carregado só quando precisa
 const buf = {}; let src = null, srcG = null, playing = null;
 function load(m) { return buf[m] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = `musica-${m}.js`; e.onerror = no; e.onload = () => { const b = atob(window.__MUS[m]), a = new Uint8Array(b.length); delete window.__MUS[m]; for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); ac.decodeAudioData(a.buffer, ok, no); }; document.head.append(e); }); }
-export function music(m) { mode = m; if (ac) play(); }
+export function music(m) { mode = m; if (ac) setTimeout(play, m === 'menu' ? 700 : 0); }
 export const nowPlaying = () => playing;
 async function play() {
   const m = mode; if (!m || playing === m) return; let b; try { b = await load(m); } catch { delete buf[m]; return; } if (mode !== m || playing === m) return; const t = ac.currentTime;
   if (src) { srcG.gain.setValueAtTime(1, t); srcG.gain.linearRampToValueAtTime(0.0001, t + 0.4); src.stop(t + 0.45); }
-  src = ac.createBufferSource(); srcG = ac.createGain(); src.buffer = b; src.loop = true; src.connect(srcG); srcG.connect(musG); src.start(t); playing = m; if (m === 'menu') load('luta').catch(() => {});
+  src = ac.createBufferSource(); srcG = ac.createGain(); src.buffer = b; src.loop = true; src.connect(srcG); srcG.connect(musG); src.start(t); playing = m; if (m === 'menu') setTimeout(() => load('luta').catch(() => {}), 5000);
 }

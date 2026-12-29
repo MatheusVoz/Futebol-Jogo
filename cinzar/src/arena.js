@@ -1,9 +1,7 @@
 // Cinzar: planeta destruído. Chão rachado com lava, cidade em ruínas e céu pintado como capa de gibi.
 import * as THREE from 'three';
+import { abre, empacota, traz } from './assado.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import chao from '../assets/chao.jpg';
-import rocha from '../assets/rocha.jpg';
-import ruina from '../assets/ruina.jpg';
 
 export const ARENA_R = 15;
 
@@ -11,7 +9,7 @@ let seed = 7;
 const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r = seed / 2147483647; return b === undefined ? r * a : a + r * (b - a); };
 
 function load(src, rep) {
-  const t = new THREE.TextureLoader().load(src);
+  const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; traz('pedra').then(() => { i.src = window.__TEX[src]; });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; void rep;
   return t;
 }
@@ -91,16 +89,22 @@ gl_FragColor=vec4(mix(o,f,n),1.);
 }
 const nMat = new THREE.Matrix3(), tv = new THREE.Vector3();
 // junta várias peças em poucas malhas, uma por fatia do horizonte: o que está atrás da câmera nem é enviado
+// as malhas da arena também vêm prontas; "feitas" guarda as montadas aqui para a ferramenta gravar
+let forno = null, fi = 0; const feitas = [], poe = (g, mat, k) => { const M = new THREE.Mesh(k, mat); M.matrixAutoUpdate = false; g.add(M); };
+export const assaArena = () => { const a = {}; feitas.forEach((k, i) => { a['p' + i] = k.attributes.position.array; a['u' + i] = k.attributes.uv.array; a['c' + i] = k.attributes.c.array; a['i' + i] = k.index.array; }); return empacota({ n: feitas.map(k => k.fila) }, a); };
+let fila = 0;
 function junta(g, mat, list, tint, fatias = 8) {
+  const q0 = fila++; if (forno) { for (; fi < forno.meta.n.length && forno.meta.n[fi] === q0; fi++) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(forno['p' + fi], 3)); o.setAttribute('uv', new THREE.BufferAttribute(forno['u' + fi], 2)); o.setAttribute('c', new THREE.BufferAttribute(forno['c' + fi], 3, true)); o.setIndex(new THREE.BufferAttribute(forno['i' + fi], 1)); poe(g, mat, o); } return; }
   const B = Array.from({ length: fatias }, () => ({ p: [], u: [], c: [] })), T = new THREE.Color(tint);
   for (const [geo, m] of list) {
     const q = geo.index ? geo.toNonIndexed() : geo, a = q.attributes.position, nr = q.attributes.normal, uv = q.attributes.uv; nMat.getNormalMatrix(m); const e = m.elements, s = B[fatias === 1 ? 0 : Math.min(fatias - 1, Math.floor((Math.atan2(e[14], e[12]) / 6.2832 + 0.5) * fatias))];
     for (let i = 0; i < a.count; i++) { tv.fromBufferAttribute(a, i).applyMatrix4(m); s.p.push(tv.x, tv.y, tv.z); s.u.push(uv.getX(i), uv.getY(i)); tv.fromBufferAttribute(nr, i).applyMatrix3(nMat).normalize(); const d = Math.max(0, tv.dot(SOL)), h = tv.y * 0.5 + 0.5; for (const k of ['r', 'g', 'b']) s.c.push(Math.min(255, gam(T[k] * (SC[k] * d + PI_[k] + (CE[k] - PI_[k]) * h)) * 127.5)); }
   }
-  for (const s of B) if (s.p.length) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); o.setAttribute('c', new THREE.BufferAttribute(new Uint8Array(s.c), 3, true)); const k = mergeVertices(o, 1e-3), M = new THREE.Mesh(k, mat); M.matrixAutoUpdate = false; g.add(M); }
+  for (const s of B) if (s.p.length) { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(s.p, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(s.u, 2)); o.setAttribute('c', new THREE.BufferAttribute(new Uint8Array(s.c), 3, true)); const k = mergeVertices(o, 1e-3); k.fila = q0; feitas.push(k); poe(g, mat, k); }
 }
 
 export function buildArena(scene) {
+  forno = abre('arena');
   scene.userData.luz = 'arena'; const W = { group: new THREE.Group(), float: [] }; scene.add(W.group); const g = W.group, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
   const mt = (x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sc.set(sx, sy, sz));
 
@@ -111,12 +115,12 @@ export function buildArena(scene) {
   // chão com a lava na mesma pintura
   const gg = new THREE.PlaneGeometry(200, 200, 40, 40); gg.rotateX(-Math.PI / 2);
   const gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) gp.setY(i, height(gp.getX(i), gp.getZ(i))); gg.computeVertexNormals();
-  const gm = pronto(load(chao, 26), crackTexture()); junta(g, gm, [[gg, new THREE.Matrix4()]], 0xd6b5a2, 1); g.children[g.children.length - 1].renderOrder = 4;
+  const gm = pronto(load('chao', 26), crackTexture()); junta(g, gm, [[gg, new THREE.Matrix4()]], 0xd6b5a2, 1); g.children[g.children.length - 1].renderOrder = 4;
   const edge = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 0.35, ARENA_R + 0.5, 72), new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
   edge.rotation.x = -Math.PI / 2; edge.position.y = 0.025; g.add(edge);
 
   // pedras na borda, ao longe e flutuando
-  const rg = rockGeo(1), rm = pronto(load(rocha, 1)), rk = [];
+  const rg = rockGeo(1), rm = pronto(load('rocha', 1)), rk = [];
   for (let i = 0; i < 80; i++) {
     const a = rnd(6.28), near = i < 40, r = near ? ARENA_R + rnd(1.6, 4) : rnd(22, 85), x = Math.cos(a) * r, z = Math.sin(a) * r, s = near ? rnd(0.3, 1.05) : rnd(0.6, 3.5);
     rk.push([rg, mt(x, height(x, z), z, rnd(6), rnd(6), rnd(6), s, s * rnd(0.6, 1.2), s)]);
@@ -125,7 +129,7 @@ export function buildArena(scene) {
   junta(g, rm, rk, 0xffe2d2);
 
   // cidade em ruínas: esqueletos de prédios que vão se desfazendo no topo
-  const bm = pronto(load(ruina, 1)), box = new THREE.BoxGeometry(1, 1, 1), items = [];
+  const bm = pronto(load('ruina', 1)), box = new THREE.BoxGeometry(1, 1, 1), items = [];
   for (let b = 0; b < 16; b++) {
     const a = b / 16 * 6.28 + rnd(0.18), r = rnd(30, 66), cx = Math.cos(a) * r, cz = Math.sin(a) * r, n = 2, fl = 3 + Math.floor(rnd(6)), ry = rnd(6.28), tl = rnd() < 0.35 ? rnd(-0.3, 0.3) : rnd(-0.05, 0.05), y0 = height(cx, cz) - 1, base = mt(cx, y0, cz, tl, ry, tl * 0.6, 1);
     for (let f = 0; f < fl; f++) {

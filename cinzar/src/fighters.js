@@ -1,5 +1,6 @@
 // Lutadores originais: corpo montado por código + animação por poses.
 // Convenção: o modelo olha para +Z; o lado esquerdo dele fica em +X.
+import { abre, empacota } from './assado.js';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -291,6 +292,7 @@ export const POSES = {
   rise: P({ y: -0.42, sp: [0.7, 0, 0], aL: [-0.7, 0, 0.3], eL: -0.3, aR: [-0.5, 0, -0.3], eR: -0.9, lL: [-1.5, 0, 0.1], kL: 1.9, lR: [0.1, 0, -0.1], kR: 1.5 }),
   dash: S({ y: -0.2, sp: [0.65, 0, 0], hd: [-0.45, 0, 0], aL: [0.8, 0, 0.35], eL: -0.4, aR: [0.8, 0, -0.35], eR: -0.4, lL: [-1.1, 0, 0.1], kL: 1.2, lR: [0.7, 0, -0.1], kR: 0.6 }),
   roll: P({ sp: [1, 0, 0], hd: [0.5, 0, 0], aL: [-1.2, 0, 0.2], eL: -1.6, aR: [-1.2, 0, -0.2], eR: -1.6, lL: [-2, 0, 0.1], kL: 2.1, lR: [-2, 0, -0.1], kR: 2.1, y: -0.35 }),
+  joelho: P({ y: -0.47, sp: [0.55, 0.1, 0], hd: [0.42, 0.1, 0], aL: [-0.75, 0, 0.12], eL: -0.3, aR: [-0.95, 0, -0.3], eR: -0.55, lL: [-1.45, 0, 0.16], kL: 1.62, lR: [0.18, 0, -0.12], kR: 1.72 }),
   win: P({ sp: [-0.18, 0, 0], hd: [-0.15, 0, 0], aL: [0.2, 0, 0.5], eL: -1.2, aR: [-2.9, 0, -0.15], eR: -0.15, lL: [0, 0, 0.18], lR: [0, 0, -0.18] }),
   castA: S({ sp: [-0.2, 0.6, 0], aL: [-1.2, 0, 0.3], eL: -0.6, aR: [0.9, 0, -0.5], eR: -1.4 }),
   castB: S({ y: -0.12, sp: [0.3, -0.2, 0], aL: [-1.6, 0, 0.12], eL: -0.05, aR: [-1.6, 0, -0.12], eR: -0.05, lL: [-0.7, 0, 0.12], kL: 0.75 }),
@@ -336,9 +338,21 @@ const TROCA = {
 };
 export const variante = d => { const v = TROCA[d.id]; return v._ ||= { ...d, alt: v.t, art: d.id + '-b', color: v.color, css: v.css, hot: v.hot }; };
 
-const made = {};
-function build(def) {
-  const ch = def.art || def.id; if (made[ch]) return made[ch]; const { root, j } = def.make(), nodes = [], meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); else nodes.push(o); }); if (nodes.length > NJ) throw new Error('juntas demais: ' + nodes.length);
+const made = {}, cru = {};
+const geos = (P, N, C, I, body) => { const g = new THREE.BufferGeometry(), sh = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('nb', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('c', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); for (const k of ['position', 'nb']) sh.setAttribute(k, g.attributes[k]); sh.setIndex(g.index); sh.setDrawRange(0, body); return { g, sh }; };
+// lê o lutador já montado (malha-*.js); a variante só troca as cores
+function pronto(def) {
+  const e = cru[def.id] ||= abre(def.id); if (!e) return null; const m = e.meta, ns = m.nos.map(([p, ...t]) => { const o = new THREE.Object3D(); o.position.fromArray(t, 0); o.quaternion.fromArray(t, 3); o.scale.fromArray(t, 7); if (p >= 0) o.pai = p; return o; }); ns.forEach(o => { if (o.pai !== undefined) { ns[o.pai].add(o); delete o.pai; } });
+  return { root: ns[0], ...geos(e.P, e.N, def.alt ? e.D : e.C, e.I, m.body), jm: m.jm, fm: m.fm, tris: e.I.length / 3, n: ns.length, assado: 1 };
+}
+export const preparar = def => { build(def); }, montado = build;
+// usado por tools/arte.mjs para gravar a malha
+export function assa(def) {
+  const a = build(def, true), b = build(variante(def), true), nos = []; a.root.traverse(o => nos.push(o)); const at = (o, k) => o.g.attributes[k].array;
+  return empacota({ nos: nos.map(o => [nos.indexOf(o.parent), ...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()]), jm: a.jm, fm: a.fm, body: a.sh.drawRange.count }, { P: at(a, 'position'), N: at(a, 'nb'), C: at(a, 'c'), D: at(b, 'c'), I: a.g.index.array });
+}
+function build(def, novo) {
+  const ch = def.art || def.id; if (!novo) { if (made[ch]) return made[ch]; const p = pronto(def); if (p) return made[ch] = p; } const { root, j } = def.make(), nodes = [], meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); else nodes.push(o); }); if (nodes.length > NJ) throw new Error('juntas demais: ' + nodes.length);
   const P = [], N = [], C = [], I = [], col = new THREE.Color(), put = (g, m, bone, hex, lit, out) => {
     const a = g.attributes.position, q = g.attributes.normal, base = P.length / 3; nm.getNormalMatrix(m); col.set(hex).convertLinearToSRGB(); const flip = (m.determinant() < 0) !== !!out;
     for (let i = 0; i < a.count; i++) { vv.fromBufferAttribute(a, i); if (out) { const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1; vv.x += q.getX(i) / l * out; vv.y += q.getY(i) / l * out; vv.z += q.getZ(i) / l * out; } vv.applyMatrix4(m); P.push(vv.x, vv.y, vv.z); vv.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); N.push(Math.round(vv.x * 127), Math.round(vv.y * 127), Math.round(vv.z * 127), bone); C.push(Math.round(col.r * 255), Math.round(col.g * 255), Math.round(col.b * 255), lit ? 255 : 0); }
@@ -347,10 +361,9 @@ function build(def) {
   const slim = g => { const k = g.clone(); k.deleteAttribute('uv'); return mergeVertices(k, 1e-4); }, info = meshes.map(m => { m.updateMatrix(); return { m, g: slim(m.geometry), bone: nodes.indexOf(m.parent), face: !m.userData.line, fino: !m.userData.line ? 2 : /Torus|Box|Capsule|Cone/.test(m.geometry.type) ? 1 : 0 }; }).sort((a, b) => a.fino - b.fino);
   let body = 0; for (const e of info) { put(e.g, e.m.matrix, e.bone, def.alt?.[e.m.userData.mat.color] ?? e.m.userData.mat.color, e.m.userData.mat.lit); if (!e.fino) body = I.length; } // a sombra usa só as peças grandes
   for (const e of info) if (!e.face) put(slim(shell(e.m.geometry)), e.m.matrix, e.bone, 0x0d0f14, 0, 0.0135);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nb', new THREE.BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('c', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setIndex(new THREE.BufferAttribute(P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
-  const sh = new THREE.BufferGeometry(); for (const k of ['position', 'nb']) sh.setAttribute(k, g.attributes[k]); sh.setIndex(g.index); sh.setDrawRange(0, body);
+  const { g, sh } = geos(new Float32Array(P), new Int8Array(N), new Uint8Array(C), P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I), body);
   const f = j.hd.userData.face, ix = o => nodes.indexOf(o), jm = Object.fromEntries(Object.entries(j).map(([k, o]) => [k, ix(o)])), fm = { ...f, eyes: f.eyes.map(E => Object.fromEntries(Object.entries(E).map(([k, o]) => [k, ix(o)]))), brows: f.brows.map(ix), mouths: Object.fromEntries(Object.entries(f.mouths).map(([k, o]) => [k, ix(o)])), drop: ix(f.drop) };
-  for (const m of meshes) m.removeFromParent(); j.hd.userData = {}; return made[ch] = { root, g, sh, jm, fm, tris: I.length / 3, n: nodes.length };
+  for (const m of meshes) m.removeFromParent(); j.hd.userData = {}; const r = { root, g, sh, jm, fm, tris: I.length / 3, n: nodes.length }; return novo ? r : made[ch] = r;
 }
 
 export class Rig {
@@ -361,7 +374,7 @@ export class Rig {
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: u }); const m = this.mesh = new THREE.Mesh(B.g, this.mat);
     const s = this.sh = new THREE.Mesh(B.sh, new THREE.ShaderMaterial({ vertexShader: VSS, fragmentShader: 'void main(){ gl_FragColor=vec4(.09,.02,.08,.5); }', uniforms: { J: u.J, sol: u.sol }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp })); s.visible = false; s.renderOrder = -1;
     for (const q of [m, s]) { q.frustumCulled = false; q.matrixAutoUpdate = false; q.onBeforeRender = (r, sc) => { const l = LUZ[sc.userData.luz || 'estudio']; u.sol.value = l.sol; u.luz.value = l.luz; u.ceu.value = l.ceu; u.piso.value = l.piso; if (q === m || r.info.render.frame !== this.fr) { this.fr = r.info.render.frame; this.fill(); } q.material.uniformsNeedUpdate = true; }; this.root.add(q); }
-    this.root.scale.setScalar(def.scale); this.base = this.j.hips.position.y; this.cur = structuredClone(stance); this.t = Math.random() * 9; this.spin = 0; this.flip = 0; this.ct = 0; this.hy = this.base; this.gust = this.open = 0; this.leg = (this.base - 0.09) / 2;
+    this.root.scale.setScalar(def.scale); this.base = this.j.hips.position.y; this.cur = JSON.parse(JSON.stringify(stance)); this.t = Math.random() * 9; this.spin = 0; this.flip = 0; this.ct = 0; this.hy = this.base; this.gust = this.open = 0; this.leg = (this.base - 0.09) / 2;
   }
   fill() { const J = this.J, L = this.L; for (let i = 0, o = 0; i < this.B.n; i++, o += 12) { if (!L[i].visible) { J.fill(0, o, o + 12); continue; } const e = L[i].matrixWorld.elements; J[o] = e[0]; J[o + 1] = e[4]; J[o + 2] = e[8]; J[o + 3] = e[12]; J[o + 4] = e[1]; J[o + 5] = e[5]; J[o + 6] = e[9]; J[o + 7] = e[13]; J[o + 8] = e[2]; J[o + 9] = e[6]; J[o + 10] = e[10]; J[o + 11] = e[14]; } }
   dispose() { this.mat.dispose(); this.sh.material.dispose(); }
@@ -403,4 +416,4 @@ export class Rig {
     if (id === 'zeca' && this.ct > 0.25) { const g = Math.sin(t * 3.1); o.sp = [0.22, 0.25 + g * 0.3, g * 0.1]; o.hd = [-0.12, -0.2 - g * 0.25, 0]; o.lL = [-0.42 + g * 0.22, 0, 0.14]; o.lR = [0.2 - g * 0.3, 0, -0.14]; o.kL = 0.55 - g * 0.15; o.kR = 0.55 + g * 0.2; } return o;
   }
 }
-const IDLE = structuredClone(stance), WALK = { ...structuredClone(stance), eL: -1.4, eR: -1.4 };
+const IDLE = JSON.parse(JSON.stringify(stance)), WALK = { ...JSON.parse(JSON.stringify(stance)), eL: -1.4, eR: -1.4 };
