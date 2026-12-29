@@ -1,4 +1,4 @@
-// Ícone do app: o Caramelo do próprio jogo sobre raios de brasa e a lua partida. Gera o adaptável (Android 8+) e os comuns.
+// Ícone do app: Maia do próprio jogo sobre raios de brasa e a lua partida. Gera o adaptável (Android 8+) e os comuns.
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright'); const out = process.argv[2];
 const b = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();

@@ -2,7 +2,7 @@
 
 Luta 3D em arena num planeta destruído, para Android. APK pronto: [`release/FuriaDeCinzar.apk`](../release/FuriaDeCinzar.apk) (offline).
 
-Modos: Arcade (4 rivais e o chefão), Versus CPU e Prática. Vencer o Arcade libera o Zarkun.
+Modos: Arcade (4 rivais e o chefão), Versus CPU e Prática. Vencer o Arcade libera o Barão.
 
 | Ação | Celular | Controle | Teclado |
 |---|---|---|---|
